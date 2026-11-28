@@ -57,7 +57,6 @@ type Config struct {
 	APIKey              string
 	RequireSecureCookie bool
 	AdminHandler        http.Handler
-	AdminHTML           []byte
 	DashboardHTML       []byte
 	SessionSecret       []byte
 	HTTPClient          *http.Client
@@ -131,15 +130,6 @@ func (h *Handler) Mux() http.Handler {
 	mux.HandleFunc("/api/sync/me", h.handleMe)
 	mux.HandleFunc("/api/sync/data", h.handleSyncData)
 
-	adminPage := h.cfg.AdminHTML
-	if len(adminPage) == 0 {
-		adminPage = h.cfg.DashboardHTML
-	}
-	if len(adminPage) > 0 {
-		protectedAdmin := h.requireAdminPage(adminPage)
-		mux.Handle("/admin", protectedAdmin)
-		mux.Handle("/admin/", protectedAdmin)
-	}
 	if len(h.cfg.DashboardHTML) > 0 {
 		protectedDash := h.requireAdminPage(h.cfg.DashboardHTML)
 		mux.Handle("/admin/dashboard", protectedDash)

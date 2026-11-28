@@ -1,6 +1,6 @@
 # TODO-13: 可視化構成に基づく無駄なパス・ポート・レガシー資産の整理
 
-- **ステータス**: 未着手（セルフレビュー起票）
+- **ステータス**: 完了（レガシー HTML/ルート廃止、Nginx 設定統合、休止 CronJob/CI ビルド削除、`system-graph.yaml` 同期済み）
 - **優先度**: 中（保守性・構成簡素化・ビルド/運用コスト削減）
 - **目的**: `docs/system-graph.yaml` で可視化した現行経路を基準に、重複した HTML・HTTP ポート・リバースプロキシ定義・休止中マニフェスト・CI イメージビルドを整理し、保守対象を最小化する。
 
@@ -36,6 +36,6 @@
 
 ## 検証条件
 
-- [ ] 管理エンドポイントと SPA ルートの二重定義が解消され、`/admin`・`/graph`・`/arch`・`/api/admin/*`・`/api/sync/*` が単一統合経路で動作すること。
-- [ ] 不要なコンテナビルドおよび休止リソースが整理され、CI デプロイ時間が短縮または依存が削減されていること。
-- [ ] `node scripts/gen-system-graph.mjs --check`（`npm test`）および `./scripts/verify.sh`、`go test -count=1 ./...` がすべて通過すること。
+- [x] 管理エンドポイントと SPA ルートの二重定義が解消され、`/admin`・`/graph`・`/arch`・`/api/admin/*`・`/api/sync/*` が単一統合経路で動作すること（`internal/monitor/admin.html` および `/`, `/register`, `/admin` のレガシー HTML ハンドラを廃止し、`syncapi` は `/admin/dashboard` のみ RBAC 付き最小維持）。
+- [x] 不要なコンテナビルドおよび休止リソースが整理され、CI デプロイ時間が短縮または依存が削減されていること（`access-report-cronjob.yaml`、`crawler-cronjob.yaml`、`deploy/access-report.Dockerfile` と `Deploy ribonclock` の該当ビルドを削除）。
+- [x] `node scripts/gen-system-graph.mjs --check`（`npm test`）および `./scripts/verify.sh`、`go test -count=1 ./...` がすべて通過すること。

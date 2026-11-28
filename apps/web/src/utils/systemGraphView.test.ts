@@ -55,7 +55,7 @@ test('buildSvgEdgeLookup differentiates multi-edges by emission index', () => {
   const second = overviewLookup.get('monitor_api->gcs_data_groups#1');
   assert.equal(first?.op, 'read');
   assert.equal(second?.op, 'write');
-  assert.equal(second?.concurrency, 'none_put');
+  assert.equal(second?.concurrency, 'generation_lock');
 
   const dataflowLookup = buildSvgEdgeLookup(graph.edges, 'dataflow');
   assert.equal(dataflowLookup.has('web_spa->cloudflare_ingress#0'), false);

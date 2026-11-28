@@ -29,7 +29,7 @@ actors: "Data Readers & Writers (L1 - L3)" {
     style.stroke: "#fb7185"
     style.font-color: "#f8fafc"
   }
-  monitor_api: "Monitor / Admin API (:8082)\n[monitor_process]" {
+  monitor_api: "Monitor / Admin API (internal)\n[monitor_process]" {
     shape: rectangle
     style.border-radius: 10
     style.stroke-width: 2
@@ -99,17 +99,6 @@ actors: "Data Readers & Writers (L1 - L3)" {
     style.stroke: "#38bdf8"
     style.font-color: "#f8fafc"
   }
-  crawler_cron: "Playwright Crawler (CronJob, suspend) [SUSPENDED]" {
-    shape: rectangle
-    style.border-radius: 10
-    style.stroke-width: 2
-    style.font-size: 20
-    style.bold: true
-    style.fill: "#111827"
-    style.stroke: "#64748b"
-    style.font-color: "#94a3b8"
-    style.stroke-dash: 4
-  }
 }
 
 stores: "Data & State Stores (L4)" {
@@ -129,16 +118,6 @@ stores: "Data & State Stores (L4)" {
     style.fill: "#1e293b"
     style.stroke: "#34d399"
     style.font-color: "#f8fafc"
-  }
-  gcs_data_mirrors: "GCS Data: Legacy Root Mirrors [MIRROR]" {
-    shape: cylinder
-    style.border-radius: 10
-    style.stroke-width: 2
-    style.font-size: 20
-    style.bold: true
-    style.fill: "#111827"
-    style.stroke: "#64748b"
-    style.font-color: "#94a3b8"
   }
   gcs_data_events: "GCS Data: Events & Groups Meta" {
     shape: cylinder
@@ -216,13 +195,6 @@ actors.nginx_proxy -> stores.gcs_data_groups: "READ\ndata/groups/<id>/schedule.j
   style.font-color: "#cbd5e1"
   style.stroke-dash: 4
 }
-actors.nginx_proxy -> stores.gcs_data_mirrors: "READ\nschedule.json (+1)" {
-  style.stroke: "#94a3b8"
-  style.stroke-width: 2
-  style.font-size: 16
-  style.font-color: "#cbd5e1"
-  style.stroke-dash: 4
-}
 actors.nginx_proxy -> stores.gcs_data_events: "READ\ndata/groups.json (+1)" {
   style.stroke: "#94a3b8"
   style.stroke-width: 2
@@ -263,23 +235,17 @@ actors.monitor_api -> stores.gcs_data_groups: "READ\ndata/groups/<group>/schedul
   style.font-color: "#cbd5e1"
   style.stroke-dash: 4
 }
-actors.monitor_api -> stores.gcs_data_groups: "WRITE: PUT (No Lock) [MULTI]\ndata/groups/<group>/schedule.json" {
-  style.stroke: "#fb7185"
-  style.stroke-width: 4
+actors.monitor_api -> stores.gcs_data_groups: "WRITE: IfGen (Locked) [MULTI]\ndata/groups/<group>/schedule.json" {
+  style.stroke: "#34d399"
+  style.stroke-width: 3
   style.font-size: 16
-  style.font-color: "#fecdd3"
+  style.font-color: "#a7f3d0"
 }
-actors.monitor_api -> stores.gcs_data_mirrors: "WRITE: PUT (No Lock) [MULTI]\nschedule.json (+1)" {
-  style.stroke: "#fb7185"
-  style.stroke-width: 4
+actors.monitor_api -> stores.gcs_state_monitor: "RW: IfGen (Locked)\nscrape/state.json" {
+  style.stroke: "#34d399"
+  style.stroke-width: 3
   style.font-size: 16
-  style.font-color: "#fecdd3"
-}
-actors.monitor_api -> stores.gcs_state_monitor: "RW: PUT (No Lock)\nscrape/state.json" {
-  style.stroke: "#fb7185"
-  style.stroke-width: 4
-  style.font-size: 16
-  style.font-color: "#fecdd3"
+  style.font-color: "#a7f3d0"
 }
 actors.sync_api -> stores.gcs_state_auth: "RW: PUT (No Lock)\nauth/roles.json (+2)" {
   style.stroke: "#fb7185"
@@ -293,31 +259,13 @@ actors.timetree_sync -> stores.gcs_data_groups: "RW: IfGen (Locked) [MULTI]\ndat
   style.font-size: 16
   style.font-color: "#a7f3d0"
 }
-actors.timetree_sync -> stores.gcs_data_mirrors: "WRITE: IfGen (Locked) [MULTI]\nschedule.json (+1)" {
+actors.taite_reconcile -> stores.gcs_data_groups: "RW: IfGen (Locked) [MULTI]\ndata/groups/<group>/schedule.json" {
   style.stroke: "#34d399"
   style.stroke-width: 3
   style.font-size: 16
   style.font-color: "#a7f3d0"
-}
-actors.taite_reconcile -> stores.gcs_data_groups: "RW: PUT (No Lock) [MULTI]\ndata/groups/<group>/schedule.json" {
-  style.stroke: "#fb7185"
-  style.stroke-width: 4
-  style.font-size: 16
-  style.font-color: "#fecdd3"
-}
-actors.taite_reconcile -> stores.gcs_data_mirrors: "WRITE: PUT (No Lock) [MULTI]\nschedule.json (+1)" {
-  style.stroke: "#fb7185"
-  style.stroke-width: 4
-  style.font-size: 16
-  style.font-color: "#fecdd3"
 }
 actors.taite_resync_x -> stores.gcs_data_groups: "RW: IfGen (Locked) [MULTI]\ndata/groups/<group>/schedule.json" {
-  style.stroke: "#34d399"
-  style.stroke-width: 3
-  style.font-size: 16
-  style.font-color: "#a7f3d0"
-}
-actors.taite_resync_x -> stores.gcs_data_mirrors: "WRITE: IfGen (Locked) [MULTI]\nschedule.json (+1)" {
   style.stroke: "#34d399"
   style.stroke-width: 3
   style.font-size: 16
@@ -328,17 +276,4 @@ actors.taite_gcs_cli -> stores.gcs_data_groups: "RW: PUT (No Lock) [MULTI]\ndata
   style.stroke-width: 4
   style.font-size: 16
   style.font-color: "#fecdd3"
-}
-actors.taite_gcs_cli -> stores.gcs_data_mirrors: "WRITE: PUT (No Lock) [MULTI]\nschedule.json (+1)" {
-  style.stroke: "#fb7185"
-  style.stroke-width: 4
-  style.font-size: 16
-  style.font-color: "#fecdd3"
-}
-actors.crawler_cron -> stores.local_pvc: "data (suspended)\n/var/log/ribonclock/runs/*.json (+1)" {
-  style.stroke: "#64748b"
-  style.stroke-width: 2
-  style.font-size: 16
-  style.font-color: "#94a3b8"
-  style.stroke-dash: 5
 }

@@ -23,9 +23,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/aobaiwaki123/taite-board
-  ACCESS_REPORT_IMAGE_NAME: ghcr.io/aobaiwaki123/taite-board-access-report
   MONITOR_IMAGE_NAME: ghcr.io/aobaiwaki123/taite-board-monitor
-  CRAWLER_IMAGE_NAME: ghcr.io/aobaiwaki123/taite-board-crawler
 
 jobs:
   deploy:
@@ -73,22 +71,6 @@ jobs:
           docker push "${IMAGE_NAME}:${short_sha}"
           docker push "${IMAGE_NAME}:${tag_name}"
 
-      - name: Build and push access report image
-        run: |
-          set -euo pipefail
-          short_sha="sha-${GITHUB_SHA:0:7}"
-          app_ver="${{ steps.ver.outputs.app_version }}"
-          tag_name="${{ steps.ver.outputs.tag_name }}"
-          docker build \
-            --file deploy/access-report.Dockerfile \
-            --build-arg "APP_VERSION=${app_ver}" \
-            --build-arg "GIT_SHA=${GITHUB_SHA}" \
-            --tag "${ACCESS_REPORT_IMAGE_NAME}:${short_sha}" \
-            --tag "${ACCESS_REPORT_IMAGE_NAME}:${tag_name}" \
-            .
-          docker push "${ACCESS_REPORT_IMAGE_NAME}:${short_sha}"
-          docker push "${ACCESS_REPORT_IMAGE_NAME}:${tag_name}"
-
       - name: Build and push monitor image
         run: |
           set -euo pipefail
@@ -104,22 +86,6 @@ jobs:
             .
           docker push "${MONITOR_IMAGE_NAME}:${short_sha}"
           docker push "${MONITOR_IMAGE_NAME}:${tag_name}"
-
-      - name: Build and push crawler image
-        run: |
-          set -euo pipefail
-          short_sha="sha-${GITHUB_SHA:0:7}"
-          app_ver="${{ steps.ver.outputs.app_version }}"
-          tag_name="${{ steps.ver.outputs.tag_name }}"
-          docker build \
-            --file crawler/Dockerfile \
-            --build-arg "APP_VERSION=${app_ver}" \
-            --build-arg "GIT_SHA=${GITHUB_SHA}" \
-            --tag "${CRAWLER_IMAGE_NAME}:${short_sha}" \
-            --tag "${CRAWLER_IMAGE_NAME}:${tag_name}" \
-            crawler
-          docker push "${CRAWLER_IMAGE_NAME}:${short_sha}"
-          docker push "${CRAWLER_IMAGE_NAME}:${tag_name}"
 
       - name: Create Git tag and GitHub Release
         if: steps.ver.outputs.needs_tag == 'true'

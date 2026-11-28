@@ -10,8 +10,6 @@ resources:
   - servicemonitor.yaml
   - grafana-dashboard.yaml
   - tailscale-service.yaml
-  - access-report-cronjob.yaml
-  - crawler-cronjob.yaml
   - timetree-sync-cronjob.yaml
 
 images:
