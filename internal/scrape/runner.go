@@ -469,6 +469,9 @@ func mergeAICandidate(base, ai candidate.EventCandidate) candidate.EventCandidat
 	if ai.PhotoDevice != "" && base.PhotoDevice == "" {
 		base.PhotoDevice = ai.PhotoDevice
 	}
+	if ai.SpecialNotes != "" && base.SpecialNotes == "" {
+		base.SpecialNotes = ai.SpecialNotes
+	}
 	return base
 }
 
@@ -504,6 +507,7 @@ func applyUpsertFromCandidate(schedBytes []byte, cand candidate.EventCandidate, 
 		ImageURLs:        post.Images,
 		SourceTweetURL:   post.URL,
 		AdmissionBonus:   cand.AdmissionBonus,
+		SpecialNotes:     cand.SpecialNotes,
 		PhotoRule:        photoRule,
 		PhotoSong:        cand.PhotoSong,
 		PhotoSongNumber:  cand.PhotoSongNumber,

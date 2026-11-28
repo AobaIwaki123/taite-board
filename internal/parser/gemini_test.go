@@ -34,7 +34,7 @@ func TestGeminiClient_Parse_AIStudioMode(t *testing.T) {
 						Parts: []struct {
 							Text string `json:"text"`
 						}{
-							{Text: `{"date":"2026-11-04","venue_raw":"渋谷VIDENT","live_start_raw":"18:35","live_end_raw":"18:55"}`},
+							{Text: `{"date":"2026-11-04","venue_raw":"渋谷VIDENT","live_start_raw":"18:35","live_end_raw":"18:55","special_notes":"動員重要ライブ / クレジットカードのみ"}`},
 						},
 					},
 				},
@@ -59,6 +59,9 @@ func TestGeminiClient_Parse_AIStudioMode(t *testing.T) {
 	}
 	if resp.Candidate.LiveStartRaw != "18:35" {
 		t.Errorf("expected live_start_raw 18:35, got %s", resp.Candidate.LiveStartRaw)
+	}
+	if resp.Candidate.SpecialNotes != "動員重要ライブ / クレジットカードのみ" {
+		t.Errorf("expected special_notes preserved, got %q", resp.Candidate.SpecialNotes)
 	}
 }
 
@@ -88,7 +91,7 @@ func TestGeminiClient_Parse_VertexAIKeylessMode(t *testing.T) {
 						Parts: []struct {
 							Text string `json:"text"`
 						}{
-							{Text: `{"date":"2026-11-04","venue_raw":"渋谷VIDENT","live_start_raw":"18:35","live_end_raw":"18:55"}`},
+							{Text: `{"date":"2026-11-04","venue_raw":"渋谷VIDENT","live_start_raw":"18:35","live_end_raw":"18:55","special_notes":"動員重要ライブ / クレジットカードのみ"}`},
 						},
 					},
 				},

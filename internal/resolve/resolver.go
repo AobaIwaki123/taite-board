@@ -321,6 +321,17 @@ func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandida
 		})
 	}
 
+	// 6.5 Extract Special Notes (operational caveats, cashback, member lineup, multiple live slots)
+	if notes := ExtractSpecialNotes(text, SpecialNotesOptions{Title: cand.Title}); notes != "" {
+		cand.SpecialNotes = notes
+		evidences = append(evidences, candidate.Evidence{
+			Field:      "special_notes",
+			Source:     "text",
+			Quote:      notes,
+			Confidence: 0.85,
+		})
+	}
+
 	// If no live start time but perk or photo info is present, mark as patch
 	if cand.LiveStartRaw == "" && (cand.AdmissionBonus != "" || cand.PhotoSong != "" || cand.PhotoAllowed != nil) {
 		cand.IsPatch = true

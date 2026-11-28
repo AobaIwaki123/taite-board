@@ -513,10 +513,8 @@ func mergeReconciledSessions(dst, src map[string]interface{}, resolver *resolve.
 	}
 	dstNotes := stringField(dst, "special_notes")
 	srcNotes := stringField(src, "special_notes")
-	if dstNotes == "" && srcNotes != "" {
-		dst["special_notes"] = srcNotes
-	} else if srcNotes != "" && !strings.Contains(dstNotes, srcNotes) {
-		dst["special_notes"] = dstNotes + " / " + srcNotes
+	if merged := MergeSpecialNotes(dstNotes, srcNotes); merged != "" {
+		dst["special_notes"] = merged
 	}
 
 	// Ticket: fill missing URL/platform/prices

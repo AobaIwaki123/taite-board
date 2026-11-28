@@ -48,6 +48,7 @@ interface IntakeCandidate {
   photo_song?: string;
   photo_song_number?: number;
   photo_device?: string;
+  special_notes?: string;
 }
 
 interface IntakeItem {
@@ -199,7 +200,7 @@ function deriveFormFromItem(item: IntakeItem): QueueForm {
     photoSong: c.photo_song || '',
     photoSongNumber: c.photo_song_number ? String(c.photo_song_number) : '',
     photoDevice: c.photo_device || '',
-    notes: '',
+    notes: c.special_notes || '',
     targetSessionId: '',
   };
 }

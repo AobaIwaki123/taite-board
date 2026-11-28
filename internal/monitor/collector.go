@@ -408,6 +408,9 @@ func (c *Collector) UpdateIntakeAIResult(sourceID string, cand candidate.EventCa
 			if cand.VenueRaw != "" {
 				c.recentIntakes[i].Candidate.VenueRaw = cand.VenueRaw
 			}
+			if cand.SpecialNotes != "" && c.recentIntakes[i].Candidate.SpecialNotes == "" {
+				c.recentIntakes[i].Candidate.SpecialNotes = cand.SpecialNotes
+			}
 			c.recentIntakes[i].Evidence = append(c.recentIntakes[i].Evidence, evidence...)
 			c.recentIntakes[i].Status = candidate.StatusCompleted
 			c.recentIntakes[i].NeedsAI = false

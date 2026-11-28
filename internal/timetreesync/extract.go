@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/AobaIwaki123/taite-board/internal/resolve"
 	"github.com/AobaIwaki123/taite-board/internal/schedule"
@@ -109,6 +108,9 @@ func Extract(calendarID string, event timetree.Event) (schedule.AddSessionOption
 	}
 	opts.Title = cleanText(opts.Title)
 	opts.AdmissionBonus = cleanText(opts.AdmissionBonus)
+	opts.SpecialNotes = resolve.ExtractSpecialNotes(event.Description, resolve.SpecialNotesOptions{
+		Title: opts.Title,
+	})
 	if opts.Title == "" {
 		opts.Title = "ライブ出演 (" + opts.Date + ")"
 	}
@@ -123,12 +125,7 @@ func Extract(calendarID string, event timetree.Event) (schedule.AddSessionOption
 }
 
 func cleanText(s string) string {
-	return strings.TrimSpace(strings.Map(func(r rune) rune {
-		if (r >= 0x1f300 && r <= 0x1faff) || (r >= 0x2600 && r <= 0x27bf) || unicode.In(r, unicode.Variation_Selector) {
-			return -1
-		}
-		return r
-	}, s))
+	return resolve.StripDecorativeEmojis(s)
 }
 
 func explicitRange(line string) (string, string) {

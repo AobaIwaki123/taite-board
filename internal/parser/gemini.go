@@ -130,6 +130,7 @@ type extractedOutput struct {
 	PhotoSong       string                  `json:"photo_song"`
 	PhotoSongNumber int    `json:"photo_song_number"`
 	PhotoDevice     string `json:"photo_device"`
+	SpecialNotes    string `json:"special_notes"`
 	Evidence        []struct {
 		Field      string  `json:"field"`
 		Source     string  `json:"source"`
@@ -205,6 +206,7 @@ Extract the following JSON strictly:
   "photo_song": "Allowed song title if photo/video is allowed",
   "photo_song_number": 0,
   "photo_device": "still_only or video_ok or empty string",
+  "special_notes": "Important operational caveats (動員重要, cashback/early-bird, member absence/solo, attire, entry/payment notes; empty string if none; do NOT duplicate venue, prices, bonus, or photo rules)",
   "evidence": [
     {"field": "live_start_raw", "source": "image", "quote": "18:30", "confidence": 0.95}
   ]
@@ -327,6 +329,7 @@ If a field is not found, leave as empty string. Do not hallucinate.`,
 			PhotoSong:       out.PhotoSong,
 			PhotoSongNumber: out.PhotoSongNumber,
 			PhotoDevice:     out.PhotoDevice,
+			SpecialNotes:    strings.TrimSpace(out.SpecialNotes),
 		},
 		Evidence: evidences,
 		Usage: UsageStats{
