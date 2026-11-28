@@ -21,26 +21,24 @@ import (
 
 func main() {
 	var (
-		logPath       string
-		intakesPath   string
-		dataDir       string
-		statePath     string
-		dashboardPort int
-		syncPort      int
-		metricsPort   int
+		logPath     string
+		intakesPath string
+		dataDir     string
+		statePath   string
+		syncPort    int
+		metricsPort int
 	)
 
 	flag.StringVar(&logPath, "log-path", getEnv("LOG_PATH", "/var/log/ribonclock/access.log"), "Path to Nginx access log")
 	flag.StringVar(&intakesPath, "intakes-path", getEnv("INTAKES_PATH", "/var/log/ribonclock/intakes.json"), "Path to persisted intakes file")
 	flag.StringVar(&dataDir, "data-dir", getEnv("DATA_DIR", "data"), "Path to data directory for pipeline telemetry")
 	flag.StringVar(&statePath, "state-path", getEnv("PIPELINE_STATE_PATH", "/var/log/ribonclock/pipeline_state.json"), "Path to persisted pipeline state file")
-	flag.IntVar(&dashboardPort, "port", 8082, "Port for access dashboard and JSON API")
-	flag.IntVar(&syncPort, "sync-port", getEnvInt("SYNC_PORT", 8083), "Port for public user auth and sync API")
+	flag.IntVar(&syncPort, "sync-port", getEnvInt("SYNC_PORT", 8083), "Port for RBAC-protected admin API and user sync API")
 	flag.IntVar(&metricsPort, "metrics-port", 9090, "Port for Prometheus metrics")
 	flag.Parse()
 
 	ver := version.Get()
-	slog.Info("Starting Ribbon Clock Access Monitor", "version", ver, "logPath", logPath, "intakesPath", intakesPath, "dataDir", dataDir, "statePath", statePath, "dashboardPort", dashboardPort, "metricsPort", metricsPort)
+	slog.Info("Starting Ribbon Clock Access Monitor", "version", ver, "logPath", logPath, "intakesPath", intakesPath, "dataDir", dataDir, "statePath", statePath, "syncPort", syncPort, "metricsPort", metricsPort)
 
 	dataBucket := strings.TrimSpace(os.Getenv("GCS_DATA_BUCKET"))
 	stateBucket := strings.TrimSpace(os.Getenv("GCS_STATE_BUCKET"))
@@ -89,15 +87,6 @@ func main() {
 		CloudRunAPIBase: strings.TrimSpace(os.Getenv("CLOUD_RUN_API_BASE")),
 	})
 
-	// Dashboard Server (port 8082)
-	// WriteTimeout must exceed Cloud Run AI parser timeout (35s).
-	dashboardServer := &http.Server{
-		Addr:         fmt.Sprintf(":%d", dashboardPort),
-		Handler:      handler,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 60 * time.Second,
-	}
-
 	// Metrics Server (port 9090, separate port for internal Prometheus scraping)
 	metricsMux := http.NewServeMux()
 	metricsMux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
@@ -117,14 +106,16 @@ func main() {
 		WriteTimeout: 10 * time.Second,
 	}
 
+	// WriteTimeout must exceed Cloud Run AI parser timeout (35s).
 	syncHandler := syncapi.NewHandler(syncapi.Config{
-		Store:         gcsStore,
-		StateBucket:   stateBucket,
-		ProjectID:     getEnv("GCP_PROJECT_ID", "taite-board"),
-		APIKey:        strings.TrimSpace(os.Getenv("IDENTITY_PLATFORM_API_KEY")),
-		AdminHandler:  handler,
-		AdminHTML:     monitor.AdminHTML,
-		DashboardHTML: monitor.DashboardHTML,
+		Store:               gcsStore,
+		StateBucket:         stateBucket,
+		ProjectID:           getEnv("GCP_PROJECT_ID", "taite-board"),
+		APIKey:              strings.TrimSpace(os.Getenv("IDENTITY_PLATFORM_API_KEY")),
+		RequireSecureCookie: strings.EqualFold(strings.TrimSpace(os.Getenv("REQUIRE_SECURE_COOKIE")), "true"),
+		AdminHandler:        handler,
+		AdminHTML:           monitor.AdminHTML,
+		DashboardHTML:       monitor.DashboardHTML,
 	})
 	syncServer := &http.Server{
 		Addr:         fmt.Sprintf(":%d", syncPort),
@@ -134,14 +125,7 @@ func main() {
 	}
 
 	go func() {
-		slog.Info("Dashboard server listening", "addr", dashboardServer.Addr)
-		if err := dashboardServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			slog.Error("Dashboard server error", "err", err)
-		}
-	}()
-
-	go func() {
-		slog.Info("User sync server listening", "addr", syncServer.Addr)
+		slog.Info("Sync & RBAC server listening", "addr", syncServer.Addr)
 		if err := syncServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			slog.Error("User sync server error", "err", err)
 		}
@@ -160,7 +144,6 @@ func main() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 
-	_ = dashboardServer.Shutdown(shutdownCtx)
 	_ = syncServer.Shutdown(shutdownCtx)
 	_ = metricsServer.Shutdown(shutdownCtx)
 	slog.Info("Monitor cleanly stopped")

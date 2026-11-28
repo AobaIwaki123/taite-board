@@ -360,4 +360,95 @@ func TestAuthRegisterLoginAndSyncData(t *testing.T) {
 	if logoutRec.Code != http.StatusOK {
 		t.Errorf("expected 200 on logout, got %d", logoutRec.Code)
 	}
+
+	// 11. CSRF Origin / Referer / Sec-Fetch-Site checks block cross-origin state changes
+	crossOriginReq := httptest.NewRequest(http.MethodPost, "/api/admin/stats", nil)
+	crossOriginReq.Host = "ribonclock.iorin.net"
+	crossOriginReq.Header.Set("Origin", "https://evil.example.com")
+	crossOriginReq.AddCookie(sessionCookie)
+	crossOriginRec := httptest.NewRecorder()
+	mux.ServeHTTP(crossOriginRec, crossOriginReq)
+	if crossOriginRec.Code != http.StatusForbidden {
+		t.Errorf("expected 403 on cross-origin Origin, got %d", crossOriginRec.Code)
+	}
+
+	secFetchReq := httptest.NewRequest(http.MethodPut, "/api/sync/data", strings.NewReader(`{}`))
+	secFetchReq.Host = "ribonclock.iorin.net"
+	secFetchReq.Header.Set("Sec-Fetch-Site", "cross-site")
+	secFetchReq.AddCookie(sessionCookie)
+	secFetchRec := httptest.NewRecorder()
+	mux.ServeHTTP(secFetchRec, secFetchReq)
+	if secFetchRec.Code != http.StatusForbidden {
+		t.Errorf("expected 403 on Sec-Fetch-Site: cross-site, got %d", secFetchRec.Code)
+	}
+
+	sameOriginReq := httptest.NewRequest(http.MethodPost, "/api/admin/stats", nil)
+	sameOriginReq.Host = "ribonclock.iorin.net"
+	sameOriginReq.Header.Set("Origin", "https://ribonclock.iorin.net")
+	sameOriginReq.Header.Set("Sec-Fetch-Site", "same-origin")
+	sameOriginReq.AddCookie(sessionCookie)
+	sameOriginRec := httptest.NewRecorder()
+	mux.ServeHTTP(sameOriginRec, sameOriginReq)
+	if sameOriginRec.Code != http.StatusOK {
+		t.Errorf("expected 200 on matching same-origin POST, got %d: %s", sameOriginRec.Code, sameOriginRec.Body.String())
+	}
+
+	// 12. revoked_before in auth/roles.json invalidates previously issued cookies
+	revokeCutoff := now.Add(time.Hour).Unix()
+	rolesWithRevoke, _ := json.Marshal(map[string]any{
+		"roles":          map[string]string{"boss": "admin"},
+		"revoked_before": map[string]int64{"boss": revokeCutoff},
+	})
+	_ = store.PutObject(context.Background(), "taite-board-state", RolesObjectPath, "application/json", "", rolesWithRevoke)
+
+	revokedReq := httptest.NewRequest(http.MethodGet, "/api/admin/stats", nil)
+	revokedReq.AddCookie(sessionCookie)
+	revokedRec := httptest.NewRecorder()
+	mux.ServeHTTP(revokedRec, revokedReq)
+	if revokedRec.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401 for revoked session cookie, got %d", revokedRec.Code)
+	}
+}
+
+func TestRequireSecureCookieFlagAndHeader(t *testing.T) {
+	priv, certPEM := generateTestCertAndKey(t)
+	now := time.Unix(1700000000, 0)
+	adminJWT := signTestJWT(t, priv, "kid-1", "taite-board", "https://securetoken.google.com/taite-board", "uid-admin-999", "boss@users.taite.local", now.Add(time.Hour).Unix())
+	store := newMemStore()
+	_ = store.PutObject(context.Background(), "taite-board-state", RolesObjectPath, "application/json", "", []byte(`{"roles":{"boss":"admin"}}`))
+
+	h := NewHandler(Config{
+		Store:               store,
+		StateBucket:         "taite-board-state",
+		ProjectID:           "taite-board",
+		RequireSecureCookie: true,
+		GoogleCertsURL:      "https://certs.test/x509",
+		NowFunc:             func() time.Time { return now },
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				certsJSON, _ := json.Marshal(map[string]string{"kid-1": certPEM})
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewReader(certsJSON)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		},
+	})
+	req := httptest.NewRequest(http.MethodGet, "/api/sync/me", nil)
+	req.Header.Set("Authorization", "Bearer "+adminJWT)
+	rec := httptest.NewRecorder()
+	h.Mux().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /api/sync/me, got %d", rec.Code)
+	}
+	var gotSecure bool
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == SessionCookieName {
+			gotSecure = c.Secure
+		}
+	}
+	if !gotSecure {
+		t.Fatalf("expected Secure=true on taite_session cookie when RequireSecureCookie is enabled")
+	}
 }

@@ -67,6 +67,8 @@ spec:
               value: "taite-board-data"
             - name: GCS_STATE_BUCKET
               value: "taite-board-state"
+            - name: REQUIRE_SECURE_COOKIE
+              value: "true"
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: "/var/secrets/gcs/key.json"
             - name: GCP_PROJECT_ID
@@ -88,9 +90,6 @@ spec:
                   key: DISCORD_WEBHOOK_URL
                   optional: true
           ports:
-            - name: dashboard
-              containerPort: 8082
-              protocol: TCP
             - name: sync
               containerPort: 8083
               protocol: TCP

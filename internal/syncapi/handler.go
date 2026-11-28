@@ -45,21 +45,26 @@ const (
 
 var userIDRegex = regexp.MustCompile(`^[a-z0-9._-]{3,32}$`)
 
+type versionedPutStore interface {
+	PutObjectIfGeneration(ctx context.Context, bucket, object, contentType, cacheControl string, data []byte, generation string) error
+}
+
 // Config holds dependencies and configuration for the user sync API server.
 type Config struct {
-	Store              gcs.ObjectStore
-	StateBucket        string
-	ProjectID          string
-	APIKey             string
-	AdminHandler       http.Handler
-	AdminHTML          []byte
-	DashboardHTML      []byte
-	SessionSecret      []byte
-	HTTPClient         *http.Client
-	IdentityBaseURL    string
-	SecureTokenBaseURL string
-	GoogleCertsURL     string
-	NowFunc            func() time.Time
+	Store               gcs.ObjectStore
+	StateBucket         string
+	ProjectID           string
+	APIKey              string
+	RequireSecureCookie bool
+	AdminHandler        http.Handler
+	AdminHTML           []byte
+	DashboardHTML       []byte
+	SessionSecret       []byte
+	HTTPClient          *http.Client
+	IdentityBaseURL     string
+	SecureTokenBaseURL  string
+	GoogleCertsURL      string
+	NowFunc             func() time.Time
 }
 
 // SyncPayload represents the per-user expense and attendance data persisted in GCS.
@@ -144,7 +149,7 @@ func (h *Handler) Mux() http.Handler {
 		})))
 	}
 
-	return mux
+	return withCSRFSameOriginProtection(mux)
 }
 
 // NormalizeUserID validates a user-chosen handle and derives the synthetic Identity Platform email.
@@ -335,13 +340,15 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	clearSessionCookie(w, r)
+	h.clearSessionCookie(w, r)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "logged_out"})
 }
 
 func (h *Handler) authenticateRequest(r *http.Request) (uid, userID string, ok bool) {
-	if uid, userID, _, ok := h.verifySessionCookie(r); ok {
-		return uid, userID, true
+	if uid, userID, iat, _, ok := h.verifySessionCookie(r); ok {
+		if !h.isSessionRevoked(r.Context(), uid, userID, iat) {
+			return uid, userID, true
+		}
 	}
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
@@ -365,7 +372,7 @@ func (h *Handler) handleMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "トークンが無効または期限切れです")
 		return
 	}
-	if _, _, remaining, hasCookie := h.verifySessionCookie(r); !hasCookie || remaining < 23*24*time.Hour {
+	if _, _, _, remaining, hasCookie := h.verifySessionCookie(r); !hasCookie || remaining < 23*24*time.Hour {
 		h.setSessionCookie(r.Context(), w, r, uid, userID)
 	}
 	role := h.ResolveRole(r.Context(), uid, userID)
@@ -412,7 +419,7 @@ func (h *Handler) requireAdminPage(html []byte) http.HandlerFunc {
 			_, _ = w.Write([]byte(adminLoginGateHTML(userID, "現在ログイン中のアカウントには admin 権限がありません（roles.json で昇格が必要です）。")))
 			return
 		}
-		if _, _, remaining, hasCookie := h.verifySessionCookie(r); !hasCookie || remaining < 23*24*time.Hour {
+		if _, _, _, remaining, hasCookie := h.verifySessionCookie(r); !hasCookie || remaining < 23*24*time.Hour {
 			h.setSessionCookie(r.Context(), w, r, uid, userID)
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -422,19 +429,48 @@ func (h *Handler) requireAdminPage(html []byte) http.HandlerFunc {
 	}
 }
 
-// ResolveRole resolves the role ("user" or "admin") from gs://<state_bucket>/auth/roles.json.
-func (h *Handler) ResolveRole(ctx context.Context, uid, userID string) string {
+type rolesDoc struct {
+	Roles         map[string]string `json:"roles"`
+	RevokedBefore map[string]int64  `json:"revoked_before"`
+}
+
+func (h *Handler) loadRolesDoc(ctx context.Context) (rolesDoc, bool) {
 	if h.cfg.Store == nil || h.cfg.StateBucket == "" {
-		return RoleUser
+		return rolesDoc{}, false
 	}
 	data, err := h.cfg.Store.GetObject(ctx, h.cfg.StateBucket, RolesObjectPath)
 	if err != nil {
-		return RoleUser
+		return rolesDoc{}, false
 	}
-	var doc struct {
-		Roles map[string]string `json:"roles"`
+	var doc rolesDoc
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return rolesDoc{}, false
 	}
-	if err := json.Unmarshal(data, &doc); err != nil || doc.Roles == nil {
+	return doc, true
+}
+
+func (h *Handler) isSessionRevoked(ctx context.Context, uid, userID string, iat int64) bool {
+	doc, ok := h.loadRolesDoc(ctx)
+	if !ok || len(doc.RevokedBefore) == 0 {
+		return false
+	}
+	if uid != "" {
+		if ts, exists := doc.RevokedBefore[uid]; exists && iat <= ts {
+			return true
+		}
+	}
+	if userID != "" {
+		if ts, exists := doc.RevokedBefore[strings.ToLower(userID)]; exists && iat <= ts {
+			return true
+		}
+	}
+	return false
+}
+
+// ResolveRole resolves the role ("user" or "admin") from gs://<state_bucket>/auth/roles.json.
+func (h *Handler) ResolveRole(ctx context.Context, uid, userID string) string {
+	doc, ok := h.loadRolesDoc(ctx)
+	if !ok || doc.Roles == nil {
 		return RoleUser
 	}
 	if userID != "" && strings.EqualFold(strings.TrimSpace(doc.Roles[strings.ToLower(userID)]), RoleAdmin) {
@@ -784,10 +820,30 @@ func (h *Handler) getOrInitCookieSecret(ctx context.Context) ([]byte, error) {
 	}
 	if h.cfg.Store != nil && h.cfg.StateBucket != "" {
 		payload, _ := json.Marshal(map[string]string{"secret_hex": hex.EncodeToString(raw)})
-		_ = h.cfg.Store.PutObject(ctx, h.cfg.StateBucket, CookieSecretObjectPath, "application/json", "no-store", payload)
+		if vs, ok := h.cfg.Store.(versionedPutStore); ok {
+			if err := vs.PutObjectIfGeneration(ctx, h.cfg.StateBucket, CookieSecretObjectPath, "application/json", "no-store", payload, "0"); errors.Is(err, gcs.ErrGenerationMismatch) {
+				if data, gErr := h.cfg.Store.GetObject(ctx, h.cfg.StateBucket, CookieSecretObjectPath); gErr == nil {
+					var doc struct {
+						SecretHex string `json:"secret_hex"`
+					}
+					if json.Unmarshal(data, &doc) == nil && doc.SecretHex != "" {
+						if decoded, hexErr := hex.DecodeString(doc.SecretHex); hexErr == nil && len(decoded) >= 32 {
+							h.secretKey = decoded
+							return h.secretKey, nil
+						}
+					}
+				}
+			}
+		} else {
+			_ = h.cfg.Store.PutObject(ctx, h.cfg.StateBucket, CookieSecretObjectPath, "application/json", "no-store", payload)
+		}
 	}
 	h.secretKey = raw
 	return h.secretKey, nil
+}
+
+func (h *Handler) shouldSetSecureCookie(r *http.Request) bool {
+	return h.cfg.RequireSecureCookie || isSecureRequest(r)
 }
 
 func (h *Handler) setSessionCookie(ctx context.Context, w http.ResponseWriter, r *http.Request, uid, userID string) {
@@ -820,55 +876,107 @@ func (h *Handler) setSessionCookie(ctx context.Context, w http.ResponseWriter, r
 		Path:     "/",
 		MaxAge:   int(sessionCookieTTL.Seconds()),
 		HttpOnly: true,
-		Secure:   isSecureRequest(r),
+		Secure:   h.shouldSetSecureCookie(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func clearSessionCookie(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) clearSessionCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   isSecureRequest(r),
+		Secure:   h.shouldSetSecureCookie(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func (h *Handler) verifySessionCookie(r *http.Request) (uid, userID string, remaining time.Duration, ok bool) {
+func (h *Handler) verifySessionCookie(r *http.Request) (uid, userID string, iat int64, remaining time.Duration, ok bool) {
 	c, err := r.Cookie(SessionCookieName)
 	if err != nil || c == nil || c.Value == "" {
-		return "", "", 0, false
+		return "", "", 0, 0, false
 	}
 	parts := strings.SplitN(c.Value, ".", 2)
 	if len(parts) != 2 {
-		return "", "", 0, false
+		return "", "", 0, 0, false
 	}
 	secret, err := h.getOrInitCookieSecret(r.Context())
 	if err != nil {
-		return "", "", 0, false
+		return "", "", 0, 0, false
 	}
 	mac := hmac.New(sha256.New, secret)
 	_, _ = mac.Write([]byte(parts[0]))
 	expectedSig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 	if !hmac.Equal([]byte(parts[1]), []byte(expectedSig)) {
-		return "", "", 0, false
+		return "", "", 0, 0, false
 	}
 	claimsBytes, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
-		return "", "", 0, false
+		return "", "", 0, 0, false
 	}
 	var claims sessionCookieClaims
 	if err := json.Unmarshal(claimsBytes, &claims); err != nil {
-		return "", "", 0, false
+		return "", "", 0, 0, false
 	}
 	nowUnix := h.cfg.NowFunc().Unix()
 	if claims.Exp <= nowUnix {
-		return "", "", 0, false
+		return "", "", 0, 0, false
 	}
-	return claims.UID, claims.UserID, time.Duration(claims.Exp-nowUnix) * time.Second, true
+	return claims.UID, claims.UserID, claims.Iat, time.Duration(claims.Exp-nowUnix) * time.Second, true
+}
+
+func effectiveRequestHosts(r *http.Request) []string {
+	var hosts []string
+	if r.Host != "" {
+		hosts = append(hosts, strings.ToLower(strings.TrimSpace(r.Host)))
+	}
+	if xfh := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); xfh != "" {
+		hosts = append(hosts, strings.ToLower(strings.TrimSpace(strings.Split(xfh, ",")[0])))
+	}
+	return hosts
+}
+
+func hostMatchesRequest(rawURL string, allowedHosts []string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Host == "" {
+		return false
+	}
+	target := strings.ToLower(u.Host)
+	for _, h := range allowedHosts {
+		if h != "" && target == h {
+			return true
+		}
+	}
+	return false
+}
+
+func withCSRFSameOriginProtection(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if strings.EqualFold(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")), "cross-site") {
+			writeError(w, http.StatusForbidden, "cross-site request blocked")
+			return
+		}
+		allowedHosts := effectiveRequestHosts(r)
+		if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+			if !hostMatchesRequest(origin, allowedHosts) {
+				writeError(w, http.StatusForbidden, "origin mismatch")
+				return
+			}
+		} else if referer := strings.TrimSpace(r.Header.Get("Referer")); referer != "" {
+			if !hostMatchesRequest(referer, allowedHosts) {
+				writeError(w, http.StatusForbidden, "referer mismatch")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func adminLoginGateHTML(loggedInUser, errMsg string) string {
