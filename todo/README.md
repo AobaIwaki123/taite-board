@@ -19,7 +19,7 @@
 | **11** | [`11-admin-auth-rbac-hardening.md`](11-admin-auth-rbac-hardening.md) | 管理者権限（RBAC）・認証境界・入力防御のハードニング（`:8082` 露出・`Secure` Cookie・CSRF・`fixture_path`・`AdminAuthGate` 統一） | **完了（RBAC統一・CSRF・Secure Cookie・入力制限実装済み）** | `cmd/monitor/main.go`, `internal/syncapi/handler.go`, `internal/monitor/server.go`, `deploy/nginx.conf`, `k8s/manifests/` |
 | **12** | [`12-gcs-concurrency-and-store-consolidation.md`](12-gcs-concurrency-and-store-consolidation.md) | バックエンド書込競合の根絶（世代ロック統一・並列反映防止）と GCS・レガシーミラー・State ストア統合整理 | **完了（CAS 統一・ミラー廃止・TTL キャッシュ実装済み）** | `internal/gcs/`, `internal/monitor/`, `internal/reconcile/`, `internal/scrape/`, `internal/schedule/` |
 | **13** | [`13-unused-paths-and-legacy-surface-cleanup.md`](13-unused-paths-and-legacy-surface-cleanup.md) | 可視化構成に基づく無駄なパス・ポート・レガシー HTML・休止 CronJob・冗長 Nginx 設定の廃止整理 | **完了（レガシー HTML・休止 CronJob・冗長 Nginx 定義廃止済み）** | `deploy/nginx.conf`, `internal/monitor/`, `k8s/manifests/`, `docs/system-graph.yaml` |
-| **14** | [`14-ui-ux-reliability-fixes.md`](14-ui-ux-reliability-fixes.md) | UI/UX の実不具合修正（`PortalView` 静的データ・バージョンズレ解消、一括反映直列化、`AdminAuthGate` 統一） | **可能（Web 単体で独立可）** | `apps/web/src/App.tsx`, `PortalView.tsx`, `AdminView.tsx` |
+| **14** | [`14-ui-ux-reliability-fixes.md`](14-ui-ux-reliability-fixes.md) | UI/UX の実不具合修正（`PortalView` 静的データ・バージョンズレ解消、一括反映直列化、`AdminAuthGate` 統一） | **完了（Portal 動的取得・一括反映直列化実装済み）** | `apps/web/src/App.tsx`, `PortalView.tsx`, `AdminView.tsx` |
 | **15** | [`15-special-notes-parser-audit.md`](15-special-notes-parser-audit.md) | 特記事項（`special_notes`）の実データ検査と必要に応じたパーサー・マージ処理の修正 | **可能（パーサー独立で着手可）** | `internal/resolve/`, `internal/parser/`, `internal/timetreesync/`, `internal/schedule/` |
 
 ## 共通の開発ルール・前提

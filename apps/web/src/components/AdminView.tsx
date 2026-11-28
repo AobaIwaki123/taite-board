@@ -266,6 +266,7 @@ export function AdminView() {
   const [seq, setSeq] = useState(1);
   const [batchError, setBatchError] = useState<string | null>(null);
   const [isFetchingBatch, setIsFetchingBatch] = useState(false);
+  const [batchCommitProgress, setBatchCommitProgress] = useState<{ done: number; total: number } | null>(null);
 
   const [sessions, setSessions] = useState<AdminSessionSummary[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
@@ -549,7 +550,8 @@ export function AdminView() {
     ]);
   };
 
-  const commitEntry = async (entry: QueueEntry) => {
+  const commitEntry = async (entry: QueueEntry, options?: { refreshAfter?: boolean }): Promise<boolean> => {
+    const refreshAfter = options?.refreshAfter ?? true;
     const f = entry.form;
     updateEntry(entry.qid, (prev) => ({ ...prev, commitError: '' }));
 
@@ -590,7 +592,7 @@ export function AdminView() {
           detailsOpen: true,
           commitError: '同日に複数公演があります。詳細項目内の「統合先の明示指定」から対象を選んでください。',
         }));
-        return;
+        return false;
       }
       if (!res.ok) throw new Error(data?.error || `反映に失敗しました (HTTP ${res.status})`);
 
@@ -600,13 +602,32 @@ export function AdminView() {
         committedSessionId: data?.session_id || '',
         committedAction: data?.action === 'merged' ? 'merged' : 'created',
       }));
-      void loadSessions(groupId);
-      void loadPendingScraped(groupId);
+      if (refreshAfter) {
+        void loadSessions(groupId);
+        void loadPendingScraped(groupId);
+      }
+      return true;
     } catch (err) {
       updateEntry(entry.qid, (prev) => ({
         ...prev,
         commitError: err instanceof Error ? err.message : '登録エラー',
       }));
+      return false;
+    }
+  };
+
+  const handleBatchCommit = async () => {
+    if (batchCommitProgress || readyEntries.length === 0) return;
+    const targets = [...readyEntries];
+    setBatchCommitProgress({ done: 0, total: targets.length });
+    try {
+      for (let i = 0; i < targets.length; i += 1) {
+        await commitEntry(targets[i], { refreshAfter: false });
+        setBatchCommitProgress({ done: i + 1, total: targets.length });
+      }
+      await Promise.all([loadSessions(groupId), loadPendingScraped(groupId)]);
+    } finally {
+      setBatchCommitProgress(null);
     }
   };
 
@@ -894,10 +915,13 @@ export function AdminView() {
                     {readyEntries.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => readyEntries.forEach((item) => void commitEntry(item))}
-                        class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold"
+                        disabled={batchCommitProgress !== null}
+                        onClick={() => void handleBatchCommit()}
+                        class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold disabled:opacity-50"
                       >
-                        まとめて反映 ({readyEntries.length})
+                        {batchCommitProgress
+                          ? `反映中 (${batchCommitProgress.done}/${batchCommitProgress.total})...`
+                          : `まとめて反映 (${readyEntries.length})`}
                       </button>
                     )}
                     <button

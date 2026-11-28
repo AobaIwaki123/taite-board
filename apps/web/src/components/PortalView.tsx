@@ -1,7 +1,13 @@
-import { useState, useMemo, useRef, useLayoutEffect } from 'preact/hooks';
+import { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'preact/hooks';
 import { GroupConfig, REGISTERED_GROUPS, DEFAULT_GROUP_ID } from '../config/group';
 import { Icon } from './Icon';
 import { Pin, ChevronRight, ExternalLink } from '../utils/icons';
+import {
+  deriveNextEventPreview,
+  LOADING_NEXT_EVENT,
+  PENDING_NEXT_EVENT,
+  type NextEventPreview,
+} from '../utils/portal';
 
 export function navigateToGroup(groupId: string) {
   if (typeof window === 'undefined') return;
@@ -54,19 +60,6 @@ const DEFAULT_TICKET_THEME: GroupTicketTheme = {
   indicator: 'bg-stone-500',
 };
 
-const NEXT_EVENT_DATA: Record<string, { date: string; title: string; venue: string }> = {
-  ribonclock: {
-    date: '11/3 (祝)',
-    title: 'アイドルマリアージュ',
-    venue: 'ベルサール虎ノ門',
-  },
-  dollykiss: {
-    date: '11/3 (祝)',
-    title: 'アイドルマリアージュ / 横丁',
-    venue: '都内複数会場',
-  },
-};
-
 const OFFICIAL_X_LINKS: Record<string, string> = {
   ribonclock: 'https://x.com/Ribbon_Clock',
   dollykiss: 'https://x.com/DollyKiss_staff',
@@ -76,6 +69,34 @@ export function PortalView() {
   const baseGroups = useMemo(() => {
     return Object.values(REGISTERED_GROUPS).filter((g) => g.id !== 'sample');
   }, []);
+
+  const [nextEvents, setNextEvents] = useState<Record<string, NextEventPreview>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all(
+      baseGroups.map(async (group) => {
+        try {
+          const res = await fetch(group.dataUrl, { cache: 'no-cache' });
+          if (!res.ok) return [group.id, PENDING_NEXT_EVENT] as const;
+          const doc = await res.json();
+          return [group.id, deriveNextEventPreview(doc)] as const;
+        } catch {
+          return [group.id, PENDING_NEXT_EVENT] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      const map: Record<string, NextEventPreview> = {};
+      for (const [id, preview] of entries) {
+        map[id] = preview;
+      }
+      setNextEvents(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [baseGroups]);
 
   // 各グループの固有固定ID（並び順が変わっても不変のチケットシリアル番号）
   const groupFixedIdMap = useMemo(() => {
@@ -200,11 +221,7 @@ export function PortalView() {
           const isPinned = pinnedGroupId === group.id;
           const isElevating = elevatingGroupId === group.id;
           const theme = TICKET_THEMES[group.id] || DEFAULT_TICKET_THEME;
-          const nextEvent = NEXT_EVENT_DATA[group.id] || {
-            date: '未定',
-            title: 'スケジュール準備中',
-            venue: '未定',
-          };
+          const nextEvent = nextEvents[group.id] || LOADING_NEXT_EVENT;
           const xLink = OFFICIAL_X_LINKS[group.id];
 
           return (
@@ -326,9 +343,11 @@ export function PortalView() {
                     <span class="text-[11px] text-stone-300 truncate">
                       {nextEvent.title}
                     </span>
-                    <span class="text-[10px] text-stone-500 truncate hidden sm:inline">
-                      @{nextEvent.venue}
-                    </span>
+                    {nextEvent.venue && (
+                      <span class="text-[10px] text-stone-500 truncate hidden sm:inline">
+                        @{nextEvent.venue}
+                      </span>
+                    )}
                   </div>
 
                   <div class="flex items-center gap-1.5 shrink-0">
@@ -346,7 +365,7 @@ export function PortalView() {
       {/* Footer Info */}
       <footer class="pt-2 shrink-0 border-t border-white/5 flex items-center justify-between text-[11px] text-stone-500 px-1 font-mono">
         <span>推しグループを選択</span>
-        <span>v1.4.3</span>
+        <span>{__APP_VERSION__}</span>
       </footer>
     </div>
   );
