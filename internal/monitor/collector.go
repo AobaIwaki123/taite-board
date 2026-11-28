@@ -173,6 +173,10 @@ func (c *Collector) refreshPipelineStatsLocked() {
 }
 
 func (c *Collector) doRefreshPipelineStatsLocked() {
+	if c.cloudStorageEnabled {
+		c.lastPipelineScan = time.Now()
+		return
+	}
 	stats, err := telemetry.CollectAndPersist(c.dataDir, c.stateFilePath)
 	if err == nil {
 		c.pipelineStats = stats

@@ -84,6 +84,11 @@ type Handler struct {
 
 	secretMu  sync.Mutex
 	secretKey []byte
+
+	rolesMu         sync.RWMutex
+	rolesCached     rolesDoc
+	rolesCachedOK   bool
+	rolesCacheUntil time.Time
 }
 
 // NewHandler creates a Handler for user authentication and GCS sync.
@@ -438,6 +443,15 @@ func (h *Handler) loadRolesDoc(ctx context.Context) (rolesDoc, bool) {
 	if h.cfg.Store == nil || h.cfg.StateBucket == "" {
 		return rolesDoc{}, false
 	}
+	now := h.cfg.NowFunc()
+	h.rolesMu.RLock()
+	if h.rolesCachedOK && now.Before(h.rolesCacheUntil) {
+		doc := h.rolesCached
+		h.rolesMu.RUnlock()
+		return doc, true
+	}
+	h.rolesMu.RUnlock()
+
 	data, err := h.cfg.Store.GetObject(ctx, h.cfg.StateBucket, RolesObjectPath)
 	if err != nil {
 		return rolesDoc{}, false
@@ -446,6 +460,11 @@ func (h *Handler) loadRolesDoc(ctx context.Context) (rolesDoc, bool) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return rolesDoc{}, false
 	}
+	h.rolesMu.Lock()
+	h.rolesCached = doc
+	h.rolesCachedOK = true
+	h.rolesCacheUntil = now.Add(30 * time.Second)
+	h.rolesMu.Unlock()
 	return doc, true
 }
 

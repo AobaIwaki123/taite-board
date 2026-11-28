@@ -393,7 +393,8 @@ func TestAuthRegisterLoginAndSyncData(t *testing.T) {
 		t.Errorf("expected 200 on matching same-origin POST, got %d: %s", sameOriginRec.Code, sameOriginRec.Body.String())
 	}
 
-	// 12. revoked_before in auth/roles.json invalidates previously issued cookies
+	// 12. revoked_before in auth/roles.json invalidates previously issued cookies (after 30s roles cache TTL)
+	now = now.Add(time.Minute)
 	revokeCutoff := now.Add(time.Hour).Unix()
 	rolesWithRevoke, _ := json.Marshal(map[string]any{
 		"roles":          map[string]string{"boss": "admin"},

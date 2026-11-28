@@ -64,6 +64,30 @@ type StateDoc struct {
 	UpdatedAt     string                      `json:"updated_at"`
 	Checkpoints   map[string]*GroupCheckpoint `json:"checkpoints"`
 	PendingQueue  []PendingItem               `json:"pending_queue"`
+	generation    string
+}
+
+// UpdateState performs a Load-modify-Save cycle retrying on GCS generation conflicts.
+func UpdateState(ctx context.Context, store StateStore, fn func(doc *StateDoc) (bool, error)) error {
+	for attempt := 0; attempt < 5; attempt++ {
+		doc, err := store.Load(ctx)
+		if err != nil {
+			return err
+		}
+		changed, err := fn(doc)
+		if err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		err = store.Save(ctx, doc)
+		if errors.Is(err, gcs.ErrGenerationMismatch) {
+			continue
+		}
+		return err
+	}
+	return fmt.Errorf("updating scrape state: %w", gcs.ErrGenerationMismatch)
 }
 
 // StateStore abstracts loading and saving scrape state locally or in GCS.
@@ -155,10 +179,23 @@ func (s *GCSStateStore) Load(ctx context.Context) (*StateDoc, error) {
 	if obj == "" {
 		obj = DefaultGCSStateObject
 	}
-	data, err := s.Store.GetObject(ctx, s.Bucket, obj)
+	var (
+		data []byte
+		gen  string
+		err  error
+	)
+	if vs, ok := s.Store.(gcs.VersionedStore); ok {
+		data, gen, err = vs.GetObjectVersion(ctx, s.Bucket, obj)
+	} else {
+		data, err = s.Store.GetObject(ctx, s.Bucket, obj)
+	}
 	if err != nil {
 		if errors.Is(err, gcs.ErrObjectNotFound) {
-			return NewEmptyStateDoc(), nil
+			doc := NewEmptyStateDoc()
+			if _, ok := s.Store.(gcs.VersionedStore); ok {
+				doc.generation = "0"
+			}
+			return doc, nil
 		}
 		return nil, fmt.Errorf("reading gs://%s/%s: %w", s.Bucket, obj, err)
 	}
@@ -166,10 +203,11 @@ func (s *GCSStateStore) Load(ctx context.Context) (*StateDoc, error) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parsing gs://%s/%s: %w", s.Bucket, obj, err)
 	}
+	doc.generation = gen
 	return normalizeStateDoc(&doc), nil
 }
 
-// Save uploads StateDoc to GCS with no-cache headers.
+// Save uploads StateDoc to GCS with generation precondition when available.
 func (s *GCSStateStore) Save(ctx context.Context, doc *StateDoc) error {
 	obj := s.Object
 	if obj == "" {
@@ -181,7 +219,11 @@ func (s *GCSStateStore) Save(ctx context.Context, doc *StateDoc) error {
 	if err != nil {
 		return fmt.Errorf("marshaling scrape state: %w", err)
 	}
-	return s.Store.PutObject(ctx, s.Bucket, obj, "application/json; charset=utf-8", "no-cache, no-store, must-revalidate", append(data, '\n'))
+	payload := append(data, '\n')
+	if vs, ok := s.Store.(gcs.VersionedStore); ok && doc.generation != "" {
+		return vs.PutObjectIfGeneration(ctx, s.Bucket, obj, "application/json; charset=utf-8", "no-cache, no-store, must-revalidate", payload, doc.generation)
+	}
+	return s.Store.PutObject(ctx, s.Bucket, obj, "application/json; charset=utf-8", "no-cache, no-store, must-revalidate", payload)
 }
 
 // LoadKnownKeysFromScheduleBytes extracts known X post IDs already committed into schedule.json.

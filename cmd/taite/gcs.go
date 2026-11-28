@@ -66,12 +66,6 @@ func gcsPush(ctx context.Context, store gcs.ObjectStore, bucket string) error {
 	}
 	var items []uploadItem
 
-	if _, err := os.Stat("data/generated/schedule.json"); err == nil {
-		items = append(items,
-			uploadItem{"data/generated/schedule.json", "schedule.json"},
-			uploadItem{"data/generated/schedule.json", "mock_schedule.json"},
-		)
-	}
 	if _, err := os.Stat("data/groups.json"); err == nil {
 		items = append(items, uploadItem{"data/groups.json", "data/groups.json"})
 	}
@@ -126,10 +120,8 @@ func gcsPull(ctx context.Context, store gcs.ObjectStore, bucket string) error {
 
 		var targets []string
 		switch {
-		case obj == "schedule.json":
-			targets = append(targets, "data/generated/schedule.json", "apps/web/public/schedule.json")
-		case obj == "mock_schedule.json":
-			targets = append(targets, "apps/web/public/mock_schedule.json")
+		case obj == "data/groups/ribonclock/schedule.json":
+			targets = append(targets, obj, "data/generated/schedule.json", filepath.Join("apps/web/public", obj))
 		case obj == "data/groups.json":
 			targets = append(targets, "data/groups.json")
 		case strings.HasPrefix(obj, "data/groups/") || strings.HasPrefix(obj, "data/events/"):

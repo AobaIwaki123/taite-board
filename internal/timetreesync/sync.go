@@ -144,22 +144,8 @@ func syncGroup(ctx context.Context, opts Options, target Target, events []timetr
 		if err != nil {
 			return err
 		}
-		if opts.DryRun {
+		if opts.DryRun || !changed {
 			return nil
-		}
-		if !changed {
-			if target.ID == "ribonclock" {
-				_, err := readMirrors(ctx, opts, before)
-				return err
-			}
-			return nil
-		}
-		var mirrorVersions map[string]string
-		if target.ID == "ribonclock" {
-			mirrorVersions, err = readMirrors(ctx, opts, before)
-			if err != nil {
-				return err
-			}
 		}
 		err = opts.Store.PutObjectIfGeneration(ctx, opts.Bucket, object, "application/json; charset=utf-8", "no-cache, max-age=0", updated, generation)
 		if errors.Is(err, gcs.ErrGenerationMismatch) {
@@ -169,35 +155,9 @@ func syncGroup(ctx context.Context, opts Options, target Target, events []timetr
 			return fmt.Errorf("write %s: %w", object, err)
 		}
 		result.Written = true
-		if target.ID == "ribonclock" {
-			for _, mirror := range []string{"schedule.json", "mock_schedule.json"} {
-				if err := opts.Store.PutObjectIfGeneration(ctx, opts.Bucket, mirror, "application/json; charset=utf-8", "no-cache, max-age=0", updated, mirrorVersions[mirror]); err != nil {
-					return fmt.Errorf("write mirror %s: %w", mirror, err)
-				}
-			}
-		}
 		return nil
 	}
 	return errors.New("schedule changed during all retry attempts")
-}
-
-func readMirrors(ctx context.Context, opts Options, primary []byte) (map[string]string, error) {
-	versions := make(map[string]string)
-	for _, mirror := range []string{"schedule.json", "mock_schedule.json"} {
-		data, gen, err := opts.Store.GetObjectVersion(ctx, opts.Bucket, mirror)
-		if err != nil {
-			return nil, fmt.Errorf("read mirror %s: %w", mirror, err)
-		}
-		mismatch, err := sessionsChanged(primary, data)
-		if err != nil {
-			return nil, err
-		}
-		if mismatch {
-			return nil, fmt.Errorf("mirror %s differs from primary; not overwritten", mirror)
-		}
-		versions[mirror] = gen
-	}
-	return versions, nil
 }
 
 // ApplyAddSession sorts sessions through its schedule model. Preserve root

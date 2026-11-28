@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AobaIwaki123/taite-board/internal/candidate"
@@ -109,6 +110,8 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 	if collector != nil {
 		collector.SetDiscordNotifyEnabled(strings.TrimSpace(cfg.WebhookURL) != "")
 	}
+	locker := newGroupLocker()
+	heavySem := make(chan struct{}, 1)
 	mux := http.NewServeMux()
 
 	// 1. Dashboard UI (observability & pipeline monitoring)
@@ -386,71 +389,71 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
 
-		currentBytes, _, err := readGroupSchedule(ctx, cfg, group)
-		if err != nil {
-			errMsg := fmt.Sprintf("reading schedule: %v", err)
-			recordAndNotifyFailure(collector, cfg, "promote_error", group, strings.TrimSpace(req.Date), title, venue, strings.TrimSpace(req.SourceURL), errMsg)
-			writeJSONError(w, http.StatusInternalServerError, errMsg)
-			return
-		}
-
-		updatedBytes, sessionID, err := schedule.ApplyAddSession(currentBytes, schedule.AddSessionOptions{
-			TargetSessionID:  strings.TrimSpace(req.TargetSessionID),
-			SessionName:      strings.TrimSpace(req.SessionName),
-			Date:             strings.TrimSpace(req.Date),
-			Title:            title,
-			VenueName:        venue,
-			VenueCanonicalID: venueCanonicalID,
-			LiveStartTime:    strings.TrimSpace(req.LiveStart),
-			LiveEndTime:      strings.TrimSpace(req.LiveEnd),
-			BenefitStartTime: strings.TrimSpace(req.BenefitStart),
-			BenefitEndTime:   strings.TrimSpace(req.BenefitEnd),
-			Booth:            strings.TrimSpace(req.Booth),
-			TicketURL:        strings.TrimSpace(req.TicketURL),
-			TicketPrices:     req.TicketPrices,
-			ImageURL:         strings.TrimSpace(req.ImageURL),
-			ImageURLs:        req.Images,
-			SourceTweetURL:   strings.TrimSpace(req.SourceURL),
-			SpecialNotes:     strings.TrimSpace(req.SpecialNotes),
-			AdmissionBonus:   strings.TrimSpace(req.AdmissionBonus),
-			PhotoSong:        strings.TrimSpace(req.PhotoSong),
-			PhotoSongNumber:  req.PhotoSongNumber,
-			PhotoDevice:      strings.TrimSpace(req.PhotoDevice),
-			PhotoRule:        strings.TrimSpace(req.PhotoRule),
+		var sessionID string
+		action := "created"
+		err := updateGroupSchedule(ctx, cfg, locker, group, func(currentBytes []byte) ([]byte, error) {
+			updatedBytes, sid, addErr := schedule.ApplyAddSession(currentBytes, schedule.AddSessionOptions{
+				TargetSessionID:  strings.TrimSpace(req.TargetSessionID),
+				SessionName:      strings.TrimSpace(req.SessionName),
+				Date:             strings.TrimSpace(req.Date),
+				Title:            title,
+				VenueName:        venue,
+				VenueCanonicalID: venueCanonicalID,
+				LiveStartTime:    strings.TrimSpace(req.LiveStart),
+				LiveEndTime:      strings.TrimSpace(req.LiveEnd),
+				BenefitStartTime: strings.TrimSpace(req.BenefitStart),
+				BenefitEndTime:   strings.TrimSpace(req.BenefitEnd),
+				Booth:            strings.TrimSpace(req.Booth),
+				TicketURL:        strings.TrimSpace(req.TicketURL),
+				TicketPrices:     req.TicketPrices,
+				ImageURL:         strings.TrimSpace(req.ImageURL),
+				ImageURLs:        req.Images,
+				SourceTweetURL:   strings.TrimSpace(req.SourceURL),
+				SpecialNotes:     strings.TrimSpace(req.SpecialNotes),
+				AdmissionBonus:   strings.TrimSpace(req.AdmissionBonus),
+				PhotoSong:        strings.TrimSpace(req.PhotoSong),
+				PhotoSongNumber:  req.PhotoSongNumber,
+				PhotoDevice:      strings.TrimSpace(req.PhotoDevice),
+				PhotoRule:        strings.TrimSpace(req.PhotoRule),
+			})
+			if addErr != nil {
+				return nil, &addSessionError{err: addErr}
+			}
+			if cfg.ImageFingerprinter != nil {
+				if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sid, cfg.ImageFingerprinter); dedupeErr == nil {
+					updatedBytes = deduped
+				}
+			}
+			var previous struct {
+				Sessions []struct {
+					ID string `json:"id"`
+				} `json:"sessions"`
+			}
+			if uErr := json.Unmarshal(currentBytes, &previous); uErr != nil {
+				return nil, fmt.Errorf("invalid existing schedule")
+			}
+			sessionID = sid
+			action = "created"
+			for _, session := range previous.Sessions {
+				if session.ID == sid {
+					action = "merged"
+					break
+				}
+			}
+			return updatedBytes, nil
 		})
 		if err != nil {
-			errMsg := fmt.Sprintf("failed to add session: %v", err)
-			recordAndNotifyFailure(collector, cfg, "promote_error", group, strings.TrimSpace(req.Date), title, venue, strings.TrimSpace(req.SourceURL), errMsg)
-			status := http.StatusUnprocessableEntity
-			if errors.Is(err, schedule.ErrAmbiguousSession) {
-				status = http.StatusConflict
+			var addErr *addSessionError
+			if errors.As(err, &addErr) {
+				errMsg := fmt.Sprintf("failed to add session: %v", addErr.err)
+				recordAndNotifyFailure(collector, cfg, "promote_error", group, strings.TrimSpace(req.Date), title, venue, strings.TrimSpace(req.SourceURL), errMsg)
+				status := http.StatusUnprocessableEntity
+				if errors.Is(addErr.err, schedule.ErrAmbiguousSession) {
+					status = http.StatusConflict
+				}
+				writeJSONError(w, status, errMsg)
+				return
 			}
-			writeJSONError(w, status, errMsg)
-			return
-		}
-		if cfg.ImageFingerprinter != nil {
-			if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sessionID, cfg.ImageFingerprinter); dedupeErr == nil {
-				updatedBytes = deduped
-			}
-		}
-		var previous struct {
-			Sessions []struct {
-				ID string `json:"id"`
-			} `json:"sessions"`
-		}
-		if err := json.Unmarshal(currentBytes, &previous); err != nil {
-			writeJSONError(w, http.StatusInternalServerError, "invalid existing schedule")
-			return
-		}
-		action := "created"
-		for _, session := range previous.Sessions {
-			if session.ID == sessionID {
-				action = "merged"
-				break
-			}
-		}
-
-		if err := writeGroupSchedule(ctx, cfg, group, updatedBytes); err != nil {
 			var vErr *validationError
 			if errors.As(err, &vErr) {
 				recordAndNotifyFailure(collector, cfg, "promote_error", group, strings.TrimSpace(req.Date), title, venue, strings.TrimSpace(req.SourceURL), vErr.Error())
@@ -469,11 +472,9 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 
 		if sid := strings.TrimSpace(req.SourceID); sid != "" && (cfg.ScrapeStatePath != "" || (cfg.Store != nil && cfg.StateBucket != "")) {
 			stStore := scrapeStateStore(cfg)
-			if stDoc, stErr := stStore.Load(ctx); stErr == nil && stDoc != nil {
-				if stDoc.UpdatePendingStatus(fmt.Sprintf("%s:%s", group, sid), scrape.StatusPromoted) {
-					_ = stStore.Save(ctx, stDoc)
-				}
-			}
+			_ = scrape.UpdateState(ctx, stStore, func(stDoc *scrape.StateDoc) (bool, error) {
+				return stDoc.UpdatePendingStatus(fmt.Sprintf("%s:%s", group, sid), scrape.StatusPromoted), nil
+			})
 		}
 
 		domain := fmt.Sprintf("%s.iorin.net", group)
@@ -561,106 +562,107 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
 
-		rawBytes, _, err := readGroupSchedule(ctx, cfg, group)
-		if err != nil {
-			errMsg := fmt.Sprintf("reading schedule: %v", err)
-			recordAndNotifyFailure(collector, cfg, "patch_error", group, strings.TrimSpace(req.Date), strings.TrimSpace(req.SessionID), "", strings.TrimSpace(req.SourceURL), errMsg)
-			writeJSONError(w, http.StatusInternalServerError, errMsg)
-			return
-		}
+		photoRule := strings.TrimSpace(req.PhotoRule)
+		var sessionID, targetDate, targetTitle, targetVenue string
+		err := updateGroupSchedule(ctx, cfg, locker, group, func(rawBytes []byte) ([]byte, error) {
+			var schedDoc struct {
+				CurrentNextID string `json:"current_next_id"`
+				Sessions      []struct {
+					ID    string `json:"id"`
+					Date  string `json:"date"`
+					Title string `json:"title"`
+					Venue struct {
+						Name string `json:"name"`
+					} `json:"venue"`
+				} `json:"sessions"`
+			}
+			_ = json.Unmarshal(rawBytes, &schedDoc)
 
-		// Resolve target Session ID (and capture metadata for activity notification)
-		var schedDoc struct {
-			CurrentNextID string `json:"current_next_id"`
-			Sessions      []struct {
-				ID    string `json:"id"`
-				Date  string `json:"date"`
-				Title string `json:"title"`
-				Venue struct {
-					Name string `json:"name"`
-				} `json:"venue"`
-			} `json:"sessions"`
-		}
-		_ = json.Unmarshal(rawBytes, &schedDoc)
-
-		sessionID := strings.TrimSpace(req.SessionID)
-		if sessionID == "" {
-			if req.Date != "" {
-				matches := 0
-				for _, s := range schedDoc.Sessions {
-					if s.Date == req.Date {
-						sessionID = s.ID
-						matches++
+			sid := strings.TrimSpace(req.SessionID)
+			if sid == "" {
+				if req.Date != "" {
+					matches := 0
+					for _, s := range schedDoc.Sessions {
+						if s.Date == req.Date {
+							sid = s.ID
+							matches++
+						}
+					}
+					if matches > 1 {
+						return nil, &httpStatusError{status: http.StatusConflict, msg: "ambiguous sessions; specify session_id"}
+					}
+					if matches == 0 {
+						return nil, &httpStatusError{status: http.StatusNotFound, msg: "target session not found on date"}
 					}
 				}
-				if matches > 1 {
-					writeJSONError(w, http.StatusConflict, "ambiguous sessions; specify session_id")
-					return
+				if sid == "" && schedDoc.CurrentNextID != "" {
+					sid = schedDoc.CurrentNextID
 				}
-				if matches == 0 {
-					writeJSONError(w, http.StatusNotFound, "target session not found on date")
-					return
+				if sid == "" && len(schedDoc.Sessions) > 0 {
+					sid = schedDoc.Sessions[0].ID
 				}
 			}
-			if sessionID == "" && schedDoc.CurrentNextID != "" {
-				sessionID = schedDoc.CurrentNextID
+			if sid == "" {
+				return nil, &httpStatusError{status: http.StatusNotFound, msg: "target session not found in schedule"}
 			}
-			if sessionID == "" && len(schedDoc.Sessions) > 0 {
-				sessionID = schedDoc.Sessions[0].ID
+
+			var tDate, tTitle, tVenue string
+			for _, s := range schedDoc.Sessions {
+				if s.ID == sid {
+					tDate = s.Date
+					tTitle = s.Title
+					tVenue = s.Venue.Name
+					break
+				}
 			}
-		}
 
-		if sessionID == "" {
-			errMsg := "target session not found in schedule"
-			recordAndNotifyFailure(collector, cfg, "patch_error", group, strings.TrimSpace(req.Date), "", "", strings.TrimSpace(req.SourceURL), errMsg)
-			writeJSONError(w, http.StatusNotFound, errMsg)
-			return
-		}
-
-		var targetDate, targetTitle, targetVenue string
-		for _, s := range schedDoc.Sessions {
-			if s.ID == sessionID {
-				targetDate = s.Date
-				targetTitle = s.Title
-				targetVenue = s.Venue.Name
-				break
+			var photoAvailable *bool
+			if photoRule != "" || strings.TrimSpace(req.PhotoSong) != "" || req.PhotoSongNumber > 0 {
+				t := true
+				photoAvailable = &t
 			}
-		}
 
-		photoRule := strings.TrimSpace(req.PhotoRule)
-		var photoAvailable *bool
-		if photoRule != "" || strings.TrimSpace(req.PhotoSong) != "" || req.PhotoSongNumber > 0 {
-			t := true
-			photoAvailable = &t
-		}
-
-		updatedBytes, err := schedule.ApplyUpdateSession(rawBytes, schedule.UpdateSessionOptions{
-			SessionID:         sessionID,
-			PhotoRule:         photoRule,
-			PhotoSong:         strings.TrimSpace(req.PhotoSong),
-			PhotoSongNumber:   req.PhotoSongNumber,
-			PhotoDevice:       strings.TrimSpace(req.PhotoDevice),
-			PhotoAvailable:    photoAvailable,
-			AdmissionBonus:    strings.TrimSpace(req.AdmissionBonus),
-			TicketURL:         strings.TrimSpace(req.TicketURL),
-			TicketPrices:      req.TicketPrices,
-			SpecialNotes:      strings.TrimSpace(req.SpecialNotes),
-			SourceTweetURL:    strings.TrimSpace(req.SourceURL),
-			UpdateOfficialURL: req.UpdateOfficialURL,
+			updatedBytes, updErr := schedule.ApplyUpdateSession(rawBytes, schedule.UpdateSessionOptions{
+				SessionID:         sid,
+				PhotoRule:         photoRule,
+				PhotoSong:         strings.TrimSpace(req.PhotoSong),
+				PhotoSongNumber:   req.PhotoSongNumber,
+				PhotoDevice:       strings.TrimSpace(req.PhotoDevice),
+				PhotoAvailable:    photoAvailable,
+				AdmissionBonus:    strings.TrimSpace(req.AdmissionBonus),
+				TicketURL:         strings.TrimSpace(req.TicketURL),
+				TicketPrices:      req.TicketPrices,
+				SpecialNotes:      strings.TrimSpace(req.SpecialNotes),
+				SourceTweetURL:    strings.TrimSpace(req.SourceURL),
+				UpdateOfficialURL: req.UpdateOfficialURL,
+			})
+			if updErr != nil {
+				return nil, &patchSessionError{err: updErr, date: tDate, title: tTitle, venue: tVenue}
+			}
+			if cfg.ImageFingerprinter != nil {
+				if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sid, cfg.ImageFingerprinter); dedupeErr == nil {
+					updatedBytes = deduped
+				}
+			}
+			sessionID, targetDate, targetTitle, targetVenue = sid, tDate, tTitle, tVenue
+			return updatedBytes, nil
 		})
 		if err != nil {
-			errMsg := fmt.Sprintf("failed to update session: %v", err)
-			recordAndNotifyFailure(collector, cfg, "patch_error", group, targetDate, targetTitle, targetVenue, strings.TrimSpace(req.SourceURL), errMsg)
-			writeJSONError(w, http.StatusUnprocessableEntity, errMsg)
-			return
-		}
-		if cfg.ImageFingerprinter != nil {
-			if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sessionID, cfg.ImageFingerprinter); dedupeErr == nil {
-				updatedBytes = deduped
+			var statusErr *httpStatusError
+			if errors.As(err, &statusErr) {
+				if statusErr.status == http.StatusNotFound && statusErr.msg == "target session not found in schedule" {
+					recordAndNotifyFailure(collector, cfg, "patch_error", group, strings.TrimSpace(req.Date), "", "", strings.TrimSpace(req.SourceURL), statusErr.msg)
+				}
+				writeJSONError(w, statusErr.status, statusErr.msg)
+				return
 			}
-		}
-
-		if err := writeGroupSchedule(ctx, cfg, group, updatedBytes); err != nil {
+			var patchErr *patchSessionError
+			if errors.As(err, &patchErr) {
+				errMsg := fmt.Sprintf("failed to update session: %v", patchErr.err)
+				recordAndNotifyFailure(collector, cfg, "patch_error", group, patchErr.date, patchErr.title, patchErr.venue, strings.TrimSpace(req.SourceURL), errMsg)
+				writeJSONError(w, http.StatusUnprocessableEntity, errMsg)
+				return
+			}
 			var vErr *validationError
 			if errors.As(err, &vErr) {
 				recordAndNotifyFailure(collector, cfg, "patch_error", group, targetDate, targetTitle, targetVenue, strings.TrimSpace(req.SourceURL), vErr.Error())
@@ -947,6 +949,13 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 
 		// Path B: In-process GCS fallback when CLOUD_RUN_RECONCILE_JOB is unset
 		if cfg.Store != nil && cfg.DataBucket != "" {
+			select {
+			case heavySem <- struct{}{}:
+				defer func() { <-heavySem }()
+			case <-ctx.Done():
+				writeJSONError(w, http.StatusServiceUnavailable, "別の重処理が実行中です。少し待ってから再実行してください")
+				return
+			}
 			summary, err := reconcile.Run(ctx, reconcile.RunOptions{
 				Store:         cfg.Store,
 				Bucket:        cfg.DataBucket,
@@ -1024,16 +1033,18 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 				writeJSONError(w, http.StatusBadRequest, "id query parameter is required")
 				return
 			}
-			doc, err := stStore.Load(ctx)
+			err := scrape.UpdateState(ctx, stStore, func(doc *scrape.StateDoc) (bool, error) {
+				if !doc.UpdatePendingStatus(id, scrape.StatusDismissed) {
+					return false, &httpStatusError{status: http.StatusNotFound, msg: "pending item not found"}
+				}
+				return true, nil
+			})
 			if err != nil {
-				writeJSONError(w, http.StatusInternalServerError, err.Error())
-				return
-			}
-			if !doc.UpdatePendingStatus(id, scrape.StatusDismissed) {
-				writeJSONError(w, http.StatusNotFound, "pending item not found")
-				return
-			}
-			if err := stStore.Save(ctx, doc); err != nil {
+				var statusErr *httpStatusError
+				if errors.As(err, &statusErr) {
+					writeJSONError(w, statusErr.status, statusErr.msg)
+					return
+				}
 				writeJSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
@@ -1121,7 +1132,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			DryRun:           req.DryRun,
 			Source:           src,
 			State:            scrapeStateStore(cfg),
-			Schedule:         &monitorScheduleAccessor{cfg: cfg},
+			Schedule:         &monitorScheduleAccessor{cfg: cfg, locker: locker},
 			AIParser:         aiClient,
 		})
 		if err != nil {
@@ -1137,7 +1148,8 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 }
 
 type monitorScheduleAccessor struct {
-	cfg HandlerConfig
+	cfg    HandlerConfig
+	locker *groupLocker
 }
 
 func (a *monitorScheduleAccessor) ReadSchedule(ctx context.Context, group string) ([]byte, error) {
@@ -1146,6 +1158,10 @@ func (a *monitorScheduleAccessor) ReadSchedule(ctx context.Context, group string
 }
 
 func (a *monitorScheduleAccessor) WriteSchedule(ctx context.Context, group string, data []byte) error {
+	if a.locker != nil {
+		unlock := a.locker.Lock(group)
+		defer unlock()
+	}
 	return writeGroupSchedule(ctx, a.cfg, group, data)
 }
 
@@ -1307,27 +1323,68 @@ func normalizeGroupName(raw string) string {
 	return group
 }
 
-func scheduleTargetsForGroup(group string) (gcsPrimary string, gcsMirrors []string, localPrimary string, localSyncTargets []string) {
+func scheduleTargetsForGroup(group string) (gcsPrimary string, localPrimary string, localSyncTargets []string) {
 	if group == "ribonclock" {
 		return "data/groups/ribonclock/schedule.json",
-			[]string{"schedule.json", "mock_schedule.json"},
 			"data/generated/schedule.json",
 			[]string{
 				"apps/web/public/schedule.json",
-				"apps/web/dist/schedule.json",
+				"apps/web/public/mock_schedule.json",
 				"data/groups/ribonclock/schedule.json",
 				"apps/web/public/data/groups/ribonclock/schedule.json",
 			}
 	}
 	path := fmt.Sprintf("data/groups/%s/schedule.json", group)
 	return path,
-		nil,
 		path,
 		[]string{
 			fmt.Sprintf("apps/web/public/data/groups/%s/schedule.json", group),
 			fmt.Sprintf("apps/web/dist/data/groups/%s/schedule.json", group),
 		}
 }
+
+type groupLocker struct {
+	mu    sync.Mutex
+	locks map[string]*sync.Mutex
+}
+
+func newGroupLocker() *groupLocker {
+	return &groupLocker{locks: make(map[string]*sync.Mutex)}
+}
+
+func (l *groupLocker) Lock(group string) func() {
+	l.mu.Lock()
+	gm, ok := l.locks[group]
+	if !ok {
+		gm = &sync.Mutex{}
+		l.locks[group] = gm
+	}
+	l.mu.Unlock()
+	gm.Lock()
+	return gm.Unlock
+}
+
+type addSessionError struct{ err error }
+
+func (e *addSessionError) Error() string { return e.err.Error() }
+func (e *addSessionError) Unwrap() error { return e.err }
+
+type patchSessionError struct {
+	err   error
+	date  string
+	title string
+	venue string
+}
+
+func (e *patchSessionError) Error() string { return e.err.Error() }
+func (e *patchSessionError) Unwrap() error { return e.err }
+
+type httpStatusError struct {
+	status int
+	msg    string
+}
+
+func (e *httpStatusError) Error() string { return e.msg }
 
 func storageModeLabel(cfg HandlerConfig) string {
 	if cfg.Store != nil && cfg.DataBucket != "" {
@@ -1337,7 +1394,7 @@ func storageModeLabel(cfg HandlerConfig) string {
 }
 
 func readGroupSchedule(ctx context.Context, cfg HandlerConfig, group string) ([]byte, string, error) {
-	gcsPrimary, _, localPrimary, _ := scheduleTargetsForGroup(group)
+	gcsPrimary, localPrimary, _ := scheduleTargetsForGroup(group)
 	if cfg.Store != nil && cfg.DataBucket != "" {
 		data, err := cfg.Store.GetObject(ctx, cfg.DataBucket, gcsPrimary)
 		if err == nil {
@@ -1354,6 +1411,63 @@ func readGroupSchedule(ctx context.Context, cfg HandlerConfig, group string) ([]
 	return data, localPrimary, nil
 }
 
+func updateGroupSchedule(ctx context.Context, cfg HandlerConfig, locker *groupLocker, group string, transform func([]byte) ([]byte, error)) error {
+	if locker != nil {
+		unlock := locker.Lock(group)
+		defer unlock()
+	}
+	gcsPrimary, localPrimary, localSyncTargets := scheduleTargetsForGroup(group)
+	if cfg.Store != nil && cfg.DataBucket != "" {
+		return gcs.UpdateObjectWithGeneration(ctx, cfg.Store, cfg.DataBucket, gcsPrimary, "application/json; charset=utf-8", "no-cache, max-age=0", 5, func(before []byte) ([]byte, error) {
+			current := before
+			if current == nil {
+				localSeed, err := os.ReadFile(localPrimary)
+				if err != nil {
+					return nil, err
+				}
+				current = localSeed
+			}
+			updated, err := transform(current)
+			if err != nil {
+				return nil, err
+			}
+			report, valErr := validate.ValidateBytes(updated)
+			if valErr != nil {
+				return nil, fmt.Errorf("validating schedule json: %w", valErr)
+			}
+			if !report.IsValid {
+				return nil, &validationError{Errors: report.Errors}
+			}
+			return updated, nil
+		})
+	}
+
+	current, err := os.ReadFile(localPrimary)
+	if err != nil {
+		return err
+	}
+	updated, err := transform(current)
+	if err != nil {
+		return err
+	}
+	report, valErr := validate.ValidateBytes(updated)
+	if valErr != nil {
+		return fmt.Errorf("validating schedule json: %w", valErr)
+	}
+	if !report.IsValid {
+		return &validationError{Errors: report.Errors}
+	}
+	if err := os.WriteFile(localPrimary, updated, 0644); err != nil {
+		return fmt.Errorf("writing local schedule %s: %w", localPrimary, err)
+	}
+	if len(localSyncTargets) > 0 {
+		if _, err := schedule.Sync(localPrimary, localSyncTargets...); err != nil {
+			return fmt.Errorf("syncing local targets: %w", err)
+		}
+	}
+	return nil
+}
+
 func writeGroupSchedule(ctx context.Context, cfg HandlerConfig, group string, data []byte) error {
 	report, err := validate.ValidateBytes(data)
 	if err != nil {
@@ -1363,15 +1477,11 @@ func writeGroupSchedule(ctx context.Context, cfg HandlerConfig, group string, da
 		return &validationError{Errors: report.Errors}
 	}
 
-	gcsPrimary, gcsMirrors, localPrimary, localSyncTargets := scheduleTargetsForGroup(group)
+	gcsPrimary, localPrimary, localSyncTargets := scheduleTargetsForGroup(group)
 	if cfg.Store != nil && cfg.DataBucket != "" {
-		targets := append([]string{gcsPrimary}, gcsMirrors...)
-		for _, obj := range targets {
-			if err := cfg.Store.PutObject(ctx, cfg.DataBucket, obj, "application/json; charset=utf-8", "no-cache, max-age=0", data); err != nil {
-				return fmt.Errorf("writing %s to gs://%s: %w", obj, cfg.DataBucket, err)
-			}
-		}
-		return nil
+		return gcs.UpdateObjectWithGeneration(ctx, cfg.Store, cfg.DataBucket, gcsPrimary, "application/json; charset=utf-8", "no-cache, max-age=0", 5, func(_ []byte) ([]byte, error) {
+			return data, nil
+		})
 	}
 
 	if err := os.WriteFile(localPrimary, data, 0644); err != nil {

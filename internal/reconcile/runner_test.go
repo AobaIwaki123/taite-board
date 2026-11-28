@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 type memStore struct {
 	mu      sync.Mutex
 	objects map[string][]byte
+	gens    map[string]int
 }
 
 func (m *memStore) GetObject(_ context.Context, _, object string) ([]byte, error) {
@@ -28,7 +30,47 @@ func (m *memStore) GetObject(_ context.Context, _, object string) ([]byte, error
 func (m *memStore) PutObject(_ context.Context, _, object, _, _ string, data []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.gens == nil {
+		m.gens = make(map[string]int)
+	}
 	m.objects[object] = append([]byte(nil), data...)
+	m.gens[object]++
+	return nil
+}
+
+func (m *memStore) GetObjectVersion(_ context.Context, _, object string) ([]byte, string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b, ok := m.objects[object]
+	if !ok {
+		return nil, "", gcs.ErrObjectNotFound
+	}
+	gen := m.gens[object]
+	if gen == 0 {
+		gen = 1
+	}
+	return append([]byte(nil), b...), strconv.Itoa(gen), nil
+}
+
+func (m *memStore) PutObjectIfGeneration(_ context.Context, _, object, _, _ string, data []byte, generation string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.gens == nil {
+		m.gens = make(map[string]int)
+	}
+	_, exists := m.objects[object]
+	curGen := m.gens[object]
+	if exists && curGen == 0 {
+		curGen = 1
+	}
+	if !exists && generation != "0" {
+		return gcs.ErrGenerationMismatch
+	}
+	if exists && strconv.Itoa(curGen) != generation {
+		return gcs.ErrGenerationMismatch
+	}
+	m.objects[object] = append([]byte(nil), data...)
+	m.gens[object] = curGen + 1
 	return nil
 }
 
@@ -117,7 +159,7 @@ func TestRun_MultiGroupReconcileAndMirrors(t *testing.T) {
 		t.Fatalf("expected dry run not to write schedule.json")
 	}
 
-	// Real run should reconcile both groups and mirror ribonclock root objects
+	// Real run should reconcile both groups using primary schedule objects only (no legacy mirrors)
 	sum, err := Run(context.Background(), RunOptions{
 		Store:         store,
 		Bucket:        "taite-board-data",
@@ -131,18 +173,21 @@ func TestRun_MultiGroupReconcileAndMirrors(t *testing.T) {
 	if !sum.AnyChanged || !sum.Results[0].Written || !sum.Results[1].Written {
 		t.Fatalf("expected both groups written, got %+v", sum.Results)
 	}
+	if _, err := store.GetObject(context.Background(), "taite-board-data", "schedule.json"); !errors.Is(err, gcs.ErrObjectNotFound) {
+		t.Fatalf("expected no legacy schedule.json mirror write")
+	}
 
-	mirrorData, err := store.GetObject(context.Background(), "taite-board-data", "schedule.json")
+	primaryData, err := store.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
 	if err != nil {
-		t.Fatalf("expected schedule.json mirrored: %v", err)
+		t.Fatalf("expected primary schedule: %v", err)
 	}
 	var doc struct {
 		Sessions []map[string]any `json:"sessions"`
 	}
-	if err := json.Unmarshal(mirrorData, &doc); err != nil {
-		t.Fatalf("unmarshal mirrored schedule: %v", err)
+	if err := json.Unmarshal(primaryData, &doc); err != nil {
+		t.Fatalf("unmarshal primary schedule: %v", err)
 	}
 	if len(doc.Sessions) != 1 {
-		t.Errorf("expected 1 merged session in mirrored schedule.json, got %d", len(doc.Sessions))
+		t.Errorf("expected 1 merged session in primary schedule, got %d", len(doc.Sessions))
 	}
 }
