@@ -139,7 +139,6 @@ func TestAuthRegisterLoginAndSyncData(t *testing.T) {
 		ProjectID:          "taite-board",
 		APIKey:             "test-api-key",
 		AdminHandler:       adminMux,
-		AdminHTML:          []byte("<html>admin-register</html>"),
 		DashboardHTML:      []byte("<html>admin-dashboard</html>"),
 		IdentityBaseURL:    "https://identity.test",
 		SecureTokenBaseURL: "https://securetoken.test",
@@ -289,14 +288,7 @@ func TestAuthRegisterLoginAndSyncData(t *testing.T) {
 		t.Errorf("expected 200 for admin user, got (%d): %s", admOkRec.Code, admOkRec.Body.String())
 	}
 
-	// 10. /admin & /admin/dashboard enforce cookie/token admin RBAC (401 unauth, 403 user, 200 admin cookie)
-	admPage := httptest.NewRequest(http.MethodGet, "/admin", nil)
-	admPageRec := httptest.NewRecorder()
-	mux.ServeHTTP(admPageRec, admPage)
-	if admPageRec.Code != http.StatusUnauthorized || strings.Contains(admPageRec.Body.String(), "<html>admin-register</html>") {
-		t.Errorf("expected 401 login gate for unauth /admin, got (%d): %s", admPageRec.Code, admPageRec.Body.String())
-	}
-
+	// 10. /admin/dashboard enforces cookie/token admin RBAC (401 unauth, 403 user, 200 admin cookie)
 	dashPage := httptest.NewRequest(http.MethodGet, "/admin/dashboard", nil)
 	dashPageRec := httptest.NewRecorder()
 	mux.ServeHTTP(dashPageRec, dashPage)
@@ -304,13 +296,13 @@ func TestAuthRegisterLoginAndSyncData(t *testing.T) {
 		t.Errorf("expected 401 login gate for unauth /admin/dashboard, got (%d): %s", dashPageRec.Code, dashPageRec.Body.String())
 	}
 
-	// Regular user token rejected with 403 on /admin
-	userPage := httptest.NewRequest(http.MethodGet, "/admin", nil)
+	// Regular user token rejected with 403 on /admin/dashboard
+	userPage := httptest.NewRequest(http.MethodGet, "/admin/dashboard", nil)
 	userPage.Header.Set("Authorization", "Bearer "+validJWT)
 	userPageRec := httptest.NewRecorder()
 	mux.ServeHTTP(userPageRec, userPage)
 	if userPageRec.Code != http.StatusForbidden {
-		t.Errorf("expected 403 for non-admin /admin, got %d", userPageRec.Code)
+		t.Errorf("expected 403 for non-admin /admin/dashboard, got %d", userPageRec.Code)
 	}
 
 	// Admin Bearer token mints 30-day HttpOnly session cookie via /api/sync/me
@@ -326,16 +318,8 @@ func TestAuthRegisterLoginAndSyncData(t *testing.T) {
 		t.Fatalf("expected 30-day HttpOnly %s cookie on /api/sync/me, got %+v", SessionCookieName, meAdminCookies)
 	}
 
-	// Cookie grants /admin, /admin/dashboard, and /api/admin/stats even past 1h Firebase JWT lifetime (after 24h!)
+	// Cookie grants /admin/dashboard and /api/admin/stats even past 1h Firebase JWT lifetime (after 24h!)
 	now = now.Add(24 * time.Hour)
-
-	admCookieReq := httptest.NewRequest(http.MethodGet, "/admin", nil)
-	admCookieReq.AddCookie(sessionCookie)
-	admCookieRec := httptest.NewRecorder()
-	mux.ServeHTTP(admCookieRec, admCookieReq)
-	if admCookieRec.Code != http.StatusOK || !strings.Contains(admCookieRec.Body.String(), "<html>admin-register</html>") {
-		t.Errorf("expected /admin HTML via session cookie, got (%d): %s", admCookieRec.Code, admCookieRec.Body.String())
-	}
 
 	dashCookieReq := httptest.NewRequest(http.MethodGet, "/admin/dashboard", nil)
 	dashCookieReq.AddCookie(sessionCookie)

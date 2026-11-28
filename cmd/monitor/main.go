@@ -114,7 +114,6 @@ func main() {
 		APIKey:              strings.TrimSpace(os.Getenv("IDENTITY_PLATFORM_API_KEY")),
 		RequireSecureCookie: strings.EqualFold(strings.TrimSpace(os.Getenv("REQUIRE_SECURE_COOKIE")), "true"),
 		AdminHandler:        handler,
-		AdminHTML:           monitor.AdminHTML,
 		DashboardHTML:       monitor.DashboardHTML,
 	})
 	syncServer := &http.Server{

@@ -29,9 +29,6 @@ import (
 //go:embed dashboard.html
 var DashboardHTML []byte
 
-//go:embed admin.html
-var AdminHTML []byte
-
 // HandlerConfig configures optional cloud storage, notifications, and Cloud Run Jobs for the monitor server.
 type HandlerConfig struct {
 	Store               gcs.ObjectStore
@@ -114,29 +111,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 	heavySem := make(chan struct{}, 1)
 	mux := http.NewServeMux()
 
-	// 1. Dashboard UI (observability & pipeline monitoring)
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(DashboardHTML)
-	})
-
-	// 1.5 Admin Registration & Operations UI (/register and /admin for Tailscale access)
-	serveAdmin := func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(AdminHTML)
-	}
-	mux.HandleFunc("/register", serveAdmin)
-	mux.HandleFunc("/register/", serveAdmin)
-	mux.HandleFunc("/admin", serveAdmin)
-	mux.HandleFunc("/admin/", serveAdmin)
-
-	// 2. JSON Stats API for Dashboard
+	// 1. JSON Stats API for Dashboard
 	mux.HandleFunc("/api/stats", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")

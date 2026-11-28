@@ -632,18 +632,17 @@ func TestServer_UISplit_And_DiscordNotification(t *testing.T) {
 		NotifySync:       true,
 	})
 
-	// 1. UI Split: / serves dashboard, /register and /admin serve admin registration UI
-	dashRec := httptest.NewRecorder()
-	handler.ServeHTTP(dashRec, httptest.NewRequest(http.MethodGet, "/", nil))
-	if dashRec.Code != http.StatusOK || strings.Contains(dashRec.Body.String(), "batch-intake-form") || !strings.Contains(dashRec.Body.String(), "Ribbon Clock Access Monitor") {
-		t.Errorf("expected clean observability dashboard on /, got code=%d", dashRec.Code)
+	// 1. Legacy HTML routes (/, /register, /admin) are removed from monitor handler; /healthz remains active
+	healthRec := httptest.NewRecorder()
+	handler.ServeHTTP(healthRec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if healthRec.Code != http.StatusOK {
+		t.Errorf("expected 200 on /healthz, got code=%d", healthRec.Code)
 	}
-
-	for _, path := range []string{"/register", "/admin"} {
-		regRec := httptest.NewRecorder()
-		handler.ServeHTTP(regRec, httptest.NewRequest(http.MethodGet, path, nil))
-		if regRec.Code != http.StatusOK || !strings.Contains(regRec.Body.String(), "batch-intake-form") || !strings.Contains(regRec.Body.String(), "Ribbon Clock Admin") {
-			t.Errorf("expected registration UI on %s, got code=%d", path, regRec.Code)
+	for _, path := range []string{"/", "/register", "/admin"} {
+		legacyRec := httptest.NewRecorder()
+		handler.ServeHTTP(legacyRec, httptest.NewRequest(http.MethodGet, path, nil))
+		if legacyRec.Code != http.StatusNotFound {
+			t.Errorf("expected 404 on removed legacy HTML route %s, got code=%d", path, legacyRec.Code)
 		}
 	}
 

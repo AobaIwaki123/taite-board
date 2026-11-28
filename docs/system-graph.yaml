@@ -14,7 +14,7 @@ host_groups:
     label: "Go Binary: monitor (64Mi limit)"
     parent: pod_ribonclock
     entry: "cmd/monitor/main.go"
-    notes: ":8082 (monitor_api), :8083 (sync_api), :9090 (metrics), log_tailer を 1 プロセス・64Mi 上限内で共有"
+    notes: ":8083 (sync_api + RBAC), :9090 (metrics), 内部 AdminHandler, log_tailer を 1 プロセス・64Mi 上限内で共有"
 
 nodes:
   # === L1: Edge / Client ===
@@ -47,11 +47,11 @@ nodes:
   - id: monitor_api
     layer: service
     kind: http_server
-    label: "Monitor / Admin API (:8082)"
+    label: "Monitor / Admin API (internal)"
     status: active
     host_group: monitor_process
     entry: "internal/monitor/server.go"
-    notes: "/api/intake*, /api/sessions, /api/reconcile, /api/scrape*, /api/notify* を提供（sync_api の RBAC 経由で公開）"
+    notes: "/api/intake*, /api/sessions, /api/reconcile, /api/scrape*, /api/notify* を提供（:8083 RBAC 配下のみ公開、:8082 リスナー廃止）"
 
   - id: sync_api
     layer: service
@@ -121,22 +121,6 @@ nodes:
     entry: "cmd/taite/gcs.go"
     notes: "ローカル data/ と GCS data バケットを手動で同期する管理用 CLI"
 
-  - id: crawler_cron
-    layer: worker
-    kind: cronjob
-    label: "Playwright Crawler (CronJob, suspend)"
-    status: suspended
-    entry: "crawler/index.mjs"
-    notes: "k8s/manifests/crawler-cronjob.yaml は現在 suspend: true。有効時は PVC へ raw JSON を書き出す"
-
-  - id: access_report_cron
-    layer: worker
-    kind: cronjob
-    label: "Access Report (CronJob, suspend)"
-    status: suspended
-    entry: "k8s/manifests/access-report-cronjob.yaml"
-    notes: "現在 suspend: true。K8s Pod ログ集計を想定したバッチ"
-
   # === L4: Data & State Stores ===
   - id: gcs_data_groups
     layer: store
@@ -145,14 +129,6 @@ nodes:
     status: active
     entry: "data/groups.json"
     notes: "gs://taite-board-data/data/groups/<id>/schedule.json (ASIA-NORTHEAST1, Always Free 対象外)"
-
-  - id: gcs_data_mirrors
-    layer: store
-    kind: gcs
-    label: "GCS Data: Legacy Root Mirrors"
-    status: legacy_mirror
-    entry: "deploy/nginx.conf"
-    notes: "gs://taite-board-data/schedule.json, mock_schedule.json (ribonclock 用互換ミラー)"
 
   - id: gcs_data_events
     layer: store
@@ -284,10 +260,10 @@ edges:
     from: sync_api
     to: monitor_api
     kind: request
-    transport: http_proxy
+    transport: memory
     status: active
     entry: "internal/syncapi/handler.go"
-    notes: "Admin RBAC 認可通過後の /api/admin/* を同一プロセス内の :8082 ハンドラへ委譲"
+    notes: "Admin RBAC 認可通過後の /api/admin/* を同一プロセス内の AdminHandler へ委譲"
 
   # === Data Store Access Paths (L1..L3 -> L4, strictly Actor -> Store) ===
   - id: data_browser_cache_rw
@@ -315,21 +291,7 @@ edges:
     targets:
       - "data/groups/<id>/schedule.json"
     entry: "deploy/nginx.conf"
-    notes: "/data/groups/ への GET を GCS へ透過プロキシ (Cache-Control: no-cache)"
-
-  - id: data_nginx_read_root_mirrors
-    from: nginx_proxy
-    to: gcs_data_mirrors
-    kind: data
-    op: read
-    transport: https
-    concurrency: read_only
-    status: legacy_mirror
-    targets:
-      - "schedule.json"
-      - "mock_schedule.json"
-    entry: "deploy/nginx.conf"
-    notes: "/schedule.json と /mock_schedule.json が個別オブジェクトを向いているため書込側がミラー維持を強いられている"
+    notes: "/data/groups/ と互換パス /schedule.json・/mock_schedule.json を GCS 正本へ透過プロキシ (Cache-Control: no-cache)"
 
   - id: data_nginx_read_events_meta
     from: nginx_proxy
@@ -418,28 +380,13 @@ edges:
     kind: data
     op: write
     transport: gcs_json_api
-    concurrency: none_put
+    concurrency: generation_lock
     multi_target: true
     status: active
     targets:
       - "data/groups/<group>/schedule.json"
-    entry: "internal/monitor/server.go#writeGroupSchedule"
-    notes: "Promote / Patch / Sessions / Scrape(AutoUpsert) からの書き込み。世代番号チェックなしの通常 PutObject"
-
-  - id: data_monitor_write_schedule_mirrors
-    from: monitor_api
-    to: gcs_data_mirrors
-    kind: data
-    op: write
-    transport: gcs_json_api
-    concurrency: none_put
-    multi_target: true
-    status: legacy_mirror
-    targets:
-      - "schedule.json"
-      - "mock_schedule.json"
-    entry: "internal/monitor/server.go#writeGroupSchedule"
-    notes: "ribonclock 更新時に上記 2 ミラーへ通常 PutObject で順次書き込み（部分失敗・順序ずれの要因）"
+    entry: "internal/monitor/server.go#updateGroupSchedule"
+    notes: "Promote / Patch / Sessions / Scrape(AutoUpsert) からの書き込み。グループ単位 Mutex + GCS 世代ロック (IfGenerationMatch) で保護"
 
   - id: data_monitor_rw_scrape_state
     from: monitor_api
@@ -447,12 +394,12 @@ edges:
     kind: data
     op: rw
     transport: gcs_json_api
-    concurrency: none_put
+    concurrency: generation_lock
     status: active
     targets:
       - "scrape/state.json"
-    entry: "internal/monitor/server.go#scrapeStateStore"
-    notes: "/api/scrape/run や /api/intake/promote 後の since_id / processed_ids 更新"
+    entry: "internal/scrape/state.go#UpdateState"
+    notes: "/api/scrape/run・/api/intake/promote・/api/scrape/pending 削除時の GCS 世代ロック付き state 更新"
 
   - id: data_sync_api_rw_user_auth
     from: sync_api
@@ -483,49 +430,19 @@ edges:
     entry: "internal/timetreesync/sync.go#Run"
     notes: "GetObjectVersion + PutObjectIfGeneration（最大 3 回リトライ）で競合上書きを防ぐ"
 
-  - id: data_timetree_rw_schedule_mirrors
-    from: timetree_sync
-    to: gcs_data_mirrors
-    kind: data
-    op: write
-    transport: gcs_json_api
-    concurrency: generation_lock
-    multi_target: true
-    status: legacy_mirror
-    targets:
-      - "schedule.json"
-      - "mock_schedule.json"
-    entry: "internal/timetreesync/sync.go#readMirrors"
-    notes: "ミラー側も事前に世代番号を取得して条件付き更新する"
-
   - id: data_reconcile_rw_schedule_groups
     from: taite_reconcile
     to: gcs_data_groups
     kind: data
     op: rw
     transport: gcs_json_api
-    concurrency: none_put
+    concurrency: generation_lock
     multi_target: true
     status: active
     targets:
       - "data/groups/<group>/schedule.json"
     entry: "internal/reconcile/runner.go#Run"
-    notes: "通常 PutObject で書き戻すため、他ライターとの並行実行時は競合しうる"
-
-  - id: data_reconcile_write_schedule_mirrors
-    from: taite_reconcile
-    to: gcs_data_mirrors
-    kind: data
-    op: write
-    transport: gcs_json_api
-    concurrency: none_put
-    multi_target: true
-    status: legacy_mirror
-    targets:
-      - "schedule.json"
-      - "mock_schedule.json"
-    entry: "internal/reconcile/runner.go#Run"
-    notes: "ribonclock 実行時にミラーへ通常 PutObject で順次書き込み"
+    notes: "GCS 世代ロック (UpdateObjectWithGeneration) 付きで安全に名寄せ・書き戻しを実行"
 
   - id: data_resync_x_rw_schedule_groups
     from: taite_resync_x
@@ -540,21 +457,6 @@ edges:
       - "data/groups/<group>/schedule.json"
     entry: "internal/xsync/xsync.go#RunGCSGroup"
     notes: "GetObjectVersion + PutObjectIfGeneration（3 回リトライ）で X 画像・時間情報を再同期する"
-
-  - id: data_resync_x_rw_schedule_mirrors
-    from: taite_resync_x
-    to: gcs_data_mirrors
-    kind: data
-    op: write
-    transport: gcs_json_api
-    concurrency: generation_lock
-    multi_target: true
-    status: legacy_mirror
-    targets:
-      - "schedule.json"
-      - "mock_schedule.json"
-    entry: "internal/xsync/xsync.go#RunGCSGroup"
-    notes: "ribonclock ミラーも世代ロック付きで更新"
 
   - id: data_cli_push_all_gcs
     from: taite_gcs_cli
@@ -571,35 +473,6 @@ edges:
       - "data/events/*.json"
     entry: "cmd/taite/gcs.go#gcsPush"
     notes: "push 時はロックなし一括 PutObject で上書きするため本番運用時は要注意"
-
-  - id: data_cli_push_mirrors
-    from: taite_gcs_cli
-    to: gcs_data_mirrors
-    kind: data
-    op: write
-    transport: gcs_json_api
-    concurrency: none_put
-    multi_target: true
-    status: legacy_mirror
-    targets:
-      - "schedule.json"
-      - "mock_schedule.json"
-    entry: "cmd/taite/gcs.go#gcsPush"
-    notes: "data/generated/schedule.json からルートミラーを一括上書き"
-
-  - id: data_crawler_rw_pvc
-    from: crawler_cron
-    to: local_pvc
-    kind: data
-    op: rw
-    transport: fs
-    concurrency: shared_pvc_single
-    status: suspended
-    targets:
-      - "/var/log/ribonclock/runs/*.json"
-      - "/var/log/ribonclock/checkpoint.json"
-    entry: "crawler/index.mjs"
-    notes: "CronJob 有効時に raw JSON と checkpoint を保存"
 
   # === Job Triggers & External API Calls (invoke) ===
   - id: inv_monitor_to_parser
@@ -700,24 +573,6 @@ edges:
     status: manual
     entry: "cmd/taite/main.go#runResyncX"
     notes: "--with-ai 指定時かつ画像<2枚・開始時刻不足などコストガード通過時のみ AI パーサーを呼び出す"
-
-  - id: inv_access_report_to_nginx_logs
-    from: access_report_cron
-    to: nginx_proxy
-    kind: invoke
-    transport: k8s_run
-    status: suspended
-    entry: "k8s/manifests/access-report-cronjob.yaml"
-    notes: "--kubernetes-api 経由で Pod のアクセスログを取得（現在 CronJob は suspend: true）"
-
-  - id: inv_access_report_to_discord
-    from: access_report_cron
-    to: discord_webhook
-    kind: invoke
-    transport: external_https
-    status: suspended
-    entry: "k8s/manifests/access-report-cronjob.yaml"
-    notes: "アクセス集計結果を Discord へ送信（現在 CronJob は suspend: true）"
 
   - id: inv_prometheus_to_metrics
     from: prometheus_scraper
