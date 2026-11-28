@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -387,10 +388,14 @@ func TestServer_Intake_Patch(t *testing.T) {
 type memoryObjectStore struct {
 	mu      sync.Mutex
 	objects map[string][]byte
+	gens    map[string]int
 }
 
 func newMemoryObjectStore() *memoryObjectStore {
-	return &memoryObjectStore{objects: make(map[string][]byte)}
+	return &memoryObjectStore{
+		objects: make(map[string][]byte),
+		gens:    make(map[string]int),
+	}
 }
 
 func (m *memoryObjectStore) key(bucket, object string) string {
@@ -412,9 +417,50 @@ func (m *memoryObjectStore) GetObject(_ context.Context, bucket, object string) 
 func (m *memoryObjectStore) PutObject(_ context.Context, bucket, object, _, _ string, data []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	k := m.key(bucket, object)
 	cp := make([]byte, len(data))
 	copy(cp, data)
-	m.objects[m.key(bucket, object)] = cp
+	m.objects[k] = cp
+	m.gens[k]++
+	return nil
+}
+
+func (m *memoryObjectStore) GetObjectVersion(_ context.Context, bucket, object string) ([]byte, string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := m.key(bucket, object)
+	b, ok := m.objects[k]
+	if !ok {
+		return nil, "", gcs.ErrObjectNotFound
+	}
+	gen := m.gens[k]
+	if gen == 0 {
+		gen = 1
+	}
+	cp := make([]byte, len(b))
+	copy(cp, b)
+	return cp, strconv.Itoa(gen), nil
+}
+
+func (m *memoryObjectStore) PutObjectIfGeneration(_ context.Context, bucket, object, _, _ string, data []byte, generation string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := m.key(bucket, object)
+	_, exists := m.objects[k]
+	curGen := m.gens[k]
+	if exists && curGen == 0 {
+		curGen = 1
+	}
+	if !exists && generation != "0" {
+		return gcs.ErrGenerationMismatch
+	}
+	if exists && strconv.Itoa(curGen) != generation {
+		return gcs.ErrGenerationMismatch
+	}
+	cp := make([]byte, len(data))
+	copy(cp, data)
+	m.objects[k] = cp
+	m.gens[k] = curGen + 1
 	return nil
 }
 
@@ -481,14 +527,17 @@ func TestServer_GCS_PromotePatchAndSessions(t *testing.T) {
 		t.Errorf("expected session_id=20261125-1, got %s", sessionID)
 	}
 
-	// Verify mirrors were updated in GCS
-	for _, obj := range []string{"data/groups/ribonclock/schedule.json", "schedule.json", "mock_schedule.json"} {
-		b, err := store.GetObject(context.Background(), "taite-board-data", obj)
-		if err != nil {
-			t.Fatalf("expected mirror %s in GCS: %v", obj, err)
-		}
-		if !strings.Contains(string(b), "クラウドテスト公演") {
-			t.Errorf("mirror %s missing promoted session", obj)
+	// Verify canonical schedule object was updated and legacy root mirrors were not written
+	b, err := store.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
+	if err != nil {
+		t.Fatalf("expected canonical schedule in GCS: %v", err)
+	}
+	if !strings.Contains(string(b), "クラウドテスト公演") {
+		t.Errorf("canonical schedule missing promoted session")
+	}
+	for _, legacyObj := range []string{"schedule.json", "mock_schedule.json"} {
+		if _, err := store.GetObject(context.Background(), "taite-board-data", legacyObj); err == nil {
+			t.Errorf("expected legacy mirror %s not to be written", legacyObj)
 		}
 	}
 
@@ -528,9 +577,9 @@ func TestServer_GCS_PromotePatchAndSessions(t *testing.T) {
 		t.Fatalf("patch failed (%d): %s", rec.Code, rec.Body.String())
 	}
 
-	updatedBytes, _ := store.GetObject(context.Background(), "taite-board-data", "schedule.json")
+	updatedBytes, _ := store.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
 	if !strings.Contains(string(updatedBytes), "サイン入りチェキ券") || !strings.Contains(string(updatedBytes), "75秒の沈黙") {
-		t.Errorf("expected patched bonus and photo song in GCS schedule.json, got %s", string(updatedBytes))
+		t.Errorf("expected patched bonus and photo song in GCS data/groups/ribonclock/schedule.json, got %s", string(updatedBytes))
 	}
 
 	// 4. Invalid schedule (end_time <= start_time) should return 422 and not overwrite GCS
@@ -618,9 +667,9 @@ func TestServer_UISplit_And_DiscordNotification(t *testing.T) {
 		t.Fatalf("promote failed (%d): %s", promRec.Code, promRec.Body.String())
 	}
 
-	schedBytes, _ := store.GetObject(context.Background(), "taite-board-data", "schedule.json")
+	schedBytes, _ := store.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
 	if !strings.Contains(string(schedBytes), "https://t.livepocket.jp/e/test990088") {
-		t.Errorf("expected ticket_url persisted in schedule.json, got %s", string(schedBytes))
+		t.Errorf("expected ticket_url persisted in data/groups/ribonclock/schedule.json, got %s", string(schedBytes))
 	}
 
 	// 3. Patch triggers Discord webhook and records patch activity
@@ -755,7 +804,7 @@ func TestDomainRoutingFetcher_And_TimeTreePromote(t *testing.T) {
 	if promRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 promoting timetree event, got %d: %s", promRec.Code, promRec.Body.String())
 	}
-	saved, _ := store.GetObject(context.Background(), "taite-board-data", "schedule.json")
+	saved, _ := store.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
 	if !strings.Contains(string(saved), `"type": "timetree_event"`) || !strings.Contains(string(saved), `"source_tweet_url": ""`) {
 		t.Errorf("expected timetree_event source_ref and empty source_tweet_url, got: %s", string(saved))
 	}
@@ -950,13 +999,16 @@ func TestServer_ReconcileEndpoint_CloudRunAndFallback(t *testing.T) {
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("expected 200 on inline reconcile, got %d: %s", rec2.Code, rec2.Body.String())
 	}
-	updatedBytes, err := mem.GetObject(context.Background(), "taite-board-data", "schedule.json")
+	updatedBytes, err := mem.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
 	if err != nil {
-		t.Fatalf("expected schedule.json mirrored in GCS store: %v", err)
+		t.Fatalf("expected primary schedule in GCS store: %v", err)
 	}
 	updatedStr := string(updatedBytes)
 	if !strings.Contains(updatedStr, "ZEAL THEATER 新橋") || !strings.Contains(updatedStr, "ロビーB") {
-		t.Errorf("expected reconciled schedule mirrored to schedule.json, got %s", updatedStr)
+		t.Errorf("expected reconciled schedule in primary GCS store, got %s", updatedStr)
+	}
+	if _, err := mem.GetObject(context.Background(), "taite-board-data", "schedule.json"); !errors.Is(err, gcs.ErrObjectNotFound) {
+		t.Errorf("expected legacy schedule.json mirror not to be written")
 	}
 }
 
@@ -1094,5 +1146,55 @@ func TestServer_SecurityInputValidation(t *testing.T) {
 	handler.ServeHTTP(bigRec, bigReq)
 	if bigRec.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("expected 413 for oversized payload, got %d: %s", bigRec.Code, bigRec.Body.String())
+	}
+}
+
+func TestServer_ConcurrentPromotePreservesAllSessions(t *testing.T) {
+	store := newMemoryObjectStore()
+	initial := `{"schema_version":1,"generated_at":"2026-11-20T00:00:00Z","timezone":"Asia/Tokyo","target_group":{"name":"リボンクロック"},"sessions":[]}`
+	_ = store.PutObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json", "", "", []byte(initial))
+
+	handler := NewHandlerWithConfig(NewCollector("test-v1"), &mockFetcher{}, &mockResolver{}, HandlerConfig{
+		Store:      store,
+		DataBucket: "taite-board-data",
+	})
+
+	payloads := []string{
+		`{"group":"ribonclock","title":"公演1","date":"2026-12-01","venue":"渋谷RING","live_start":"18:00"}`,
+		`{"group":"ribonclock","title":"公演2","date":"2026-12-02","venue":"渋谷RING","live_start":"18:30"}`,
+		`{"group":"ribonclock","title":"公演3","date":"2026-12-03","venue":"渋谷RING","live_start":"19:00"}`,
+	}
+
+	var wg sync.WaitGroup
+	errs := make(chan string, len(payloads))
+	for _, p := range payloads {
+		wg.Add(1)
+		go func(body string) {
+			defer wg.Done()
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/intake/promote", strings.NewReader(body)))
+			if rec.Code != http.StatusOK {
+				errs <- rec.Body.String()
+			}
+		}(p)
+	}
+	wg.Wait()
+	close(errs)
+	for e := range errs {
+		t.Fatalf("concurrent promote failed: %s", e)
+	}
+
+	saved, err := store.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Sessions []map[string]any `json:"sessions"`
+	}
+	if err := json.Unmarshal(saved, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 3 {
+		t.Fatalf("expected all 3 concurrent sessions preserved without lost updates, got %d", len(doc.Sessions))
 	}
 }

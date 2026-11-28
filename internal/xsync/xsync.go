@@ -402,7 +402,7 @@ type VersionedStore interface {
 	PutObjectIfGeneration(ctx context.Context, bucket, object, contentType, cacheControl string, data []byte, generation string) error
 }
 
-// RunGCSGroup re-syncs a group schedule stored in GCS and updates ribonclock mirrors atomically.
+// RunGCSGroup re-syncs a group schedule stored in GCS with generation preconditions.
 func RunGCSGroup(ctx context.Context, store VersionedStore, bucket, group string, dryRun bool, opts Options) (*Report, error) {
 	object := fmt.Sprintf("data/groups/%s/schedule.json", group)
 	for attempt := 0; attempt < 3; attempt++ {
@@ -417,17 +417,6 @@ func RunGCSGroup(ctx context.Context, store VersionedStore, bucket, group string
 		if dryRun || !report.Changed {
 			return report, nil
 		}
-		var mirrorGens map[string]string
-		if group == "ribonclock" {
-			mirrorGens = make(map[string]string)
-			for _, m := range []string{"schedule.json", "mock_schedule.json"} {
-				_, mg, mErr := store.GetObjectVersion(ctx, bucket, m)
-				if mErr != nil {
-					return nil, fmt.Errorf("read mirror %s: %w", m, mErr)
-				}
-				mirrorGens[m] = mg
-			}
-		}
 		err = store.PutObjectIfGeneration(ctx, bucket, object, "application/json; charset=utf-8", "no-cache, max-age=0", updated, gen)
 		if errors.Is(err, gcs.ErrGenerationMismatch) {
 			continue
@@ -436,13 +425,6 @@ func RunGCSGroup(ctx context.Context, store VersionedStore, bucket, group string
 			return nil, fmt.Errorf("write %s: %w", object, err)
 		}
 		report.Written = true
-		if group == "ribonclock" {
-			for m, mg := range mirrorGens {
-				if err := store.PutObjectIfGeneration(ctx, bucket, m, "application/json; charset=utf-8", "no-cache, max-age=0", updated, mg); err != nil {
-					return nil, fmt.Errorf("write mirror %s: %w", m, err)
-				}
-			}
-		}
 		return report, nil
 	}
 	return nil, errors.New("schedule changed during all retry attempts")

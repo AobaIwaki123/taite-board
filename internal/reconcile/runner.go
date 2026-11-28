@@ -125,80 +125,57 @@ func Run(ctx context.Context, opts RunOptions) (JobSummary, error) {
 
 	for _, group := range groups {
 		primary := fmt.Sprintf("data/groups/%s/schedule.json", group)
-		var mirrors []string
-		if group == "ribonclock" {
-			mirrors = []string{"schedule.json", "mock_schedule.json"}
-		}
-
 		res := GroupResult{
 			Group:         group,
 			PrimaryObject: primary,
 		}
 
-		raw, err := opts.Store.GetObject(ctx, opts.Bucket, primary)
-		if err != nil {
-			res.Error = fmt.Sprintf("reading %s: %v", primary, err)
-			summary.HasErrors = true
-			summary.Results = append(summary.Results, res)
-			continue
-		}
-
-		reconciled, report, err := schedule.ApplyReconcileSchedule(raw, resolver)
-		if err != nil {
-			res.Error = fmt.Sprintf("reconciling %s: %v", primary, err)
-			summary.HasErrors = true
-			summary.Results = append(summary.Results, res)
-			continue
-		}
-		if opts.ImageFingerprinter != nil {
-			deduped, removed, dedupeErr := schedule.VisualDedupeScheduleBytes(ctx, reconciled, opts.ImageFingerprinter)
-			if dedupeErr != nil {
-				res.Error = fmt.Sprintf("visual dedupe %s: %v", primary, dedupeErr)
-				summary.HasErrors = true
-				summary.Results = append(summary.Results, res)
-				continue
+		var finalReport schedule.ReconcileReport
+		written := false
+		casErr := gcs.UpdateObjectWithGeneration(ctx, opts.Store, opts.Bucket, primary, "application/json; charset=utf-8", "no-cache, max-age=0", 5, func(raw []byte) ([]byte, error) {
+			if len(raw) == 0 {
+				return nil, fmt.Errorf("reading %s: %w", primary, gcs.ErrObjectNotFound)
 			}
-			if removed > 0 {
-				reconciled = deduped
-				report.Changed = true
-				report.Changes = append(report.Changes, fmt.Sprintf("removed %d visually duplicate image(s)", removed))
+			reconciled, report, err := schedule.ApplyReconcileSchedule(raw, resolver)
+			if err != nil {
+				return nil, fmt.Errorf("reconciling %s: %w", primary, err)
 			}
-		}
-		res.Report = report
-
-		valReport, err := validate.ValidateBytes(reconciled)
-		if err != nil {
-			res.Error = fmt.Sprintf("validating reconciled %s: %v", primary, err)
-			summary.HasErrors = true
-			summary.Results = append(summary.Results, res)
-			continue
-		}
-		if !valReport.IsValid {
-			res.Error = fmt.Sprintf("schema validation failed for %s: %s", primary, strings.Join(valReport.Errors, "; "))
-			summary.HasErrors = true
-			summary.Results = append(summary.Results, res)
-			continue
-		}
-
-		if report.Changed {
-			summary.AnyChanged = true
-		}
-
-		if report.Changed && !opts.DryRun {
-			targets := append([]string{primary}, mirrors...)
-			for _, obj := range targets {
-				if err := opts.Store.PutObject(ctx, opts.Bucket, obj, "application/json; charset=utf-8", "no-cache, max-age=0", reconciled); err != nil {
-					res.Error = fmt.Sprintf("writing %s: %v", obj, err)
-					summary.HasErrors = true
-					break
+			if opts.ImageFingerprinter != nil {
+				deduped, removed, dedupeErr := schedule.VisualDedupeScheduleBytes(ctx, reconciled, opts.ImageFingerprinter)
+				if dedupeErr != nil {
+					return nil, fmt.Errorf("visual dedupe %s: %w", primary, dedupeErr)
+				}
+				if removed > 0 {
+					reconciled = deduped
+					report.Changed = true
+					report.Changes = append(report.Changes, fmt.Sprintf("removed %d visually duplicate image(s)", removed))
 				}
 			}
-			if res.Error == "" {
-				res.Written = true
-				res.MirroredObjects = mirrors
+			valReport, err := validate.ValidateBytes(reconciled)
+			if err != nil {
+				return nil, fmt.Errorf("validating reconciled %s: %w", primary, err)
 			}
+			if !valReport.IsValid {
+				return nil, fmt.Errorf("schema validation failed for %s: %s", primary, strings.Join(valReport.Errors, "; "))
+			}
+			finalReport = report
+			if !report.Changed || opts.DryRun {
+				return nil, gcs.ErrSkipUpdate
+			}
+			written = true
+			return reconciled, nil
+		})
+		res.Report = finalReport
+		if casErr != nil {
+			res.Error = casErr.Error()
+			summary.HasErrors = true
+			summary.Results = append(summary.Results, res)
+			continue
 		}
-
+		if finalReport.Changed {
+			summary.AnyChanged = true
+		}
+		res.Written = written
 		summary.Results = append(summary.Results, res)
 	}
 

@@ -1,6 +1,6 @@
 # TODO-12: バックエンド書込競合の根絶と GCS・State ストア統合整理
 
-- **ステータス**: 未着手（セルフレビュー起票）
+- **ステータス**: 完了（世代ロック CAS 統一・レガシーミラー書き込み廃止・`roles.json` TTL キャッシュ実装済み）
 - **優先度**: 高（データ整合性・信頼性）
 - **目的**: 複数ライターから GCS (`taite-board-data`, `taite-board-state`) への書き込みを世代ロック付き単一経路へ統一し、データ消失リスクと不要なミラー書き込み・重複ストアアクセスを解消する。
 
@@ -36,6 +36,14 @@
 
 ## 検証条件
 
-- [ ] `monitor_api`, `reconcile`, `timetree-sync`, `xsync`, `scrape/state` の全 GCS ライターが世代ロック（+ プロセス内排他）で保護され、並列更新テストでロストアップデートが発生しないこと。
-- [ ] `schedule.json` / `mock_schedule.json` の独立 GCS ミラー書き込みが廃止され、`data/groups/<group>/schedule.json` のみへの原子的更新へ一本化されていること。
-- [ ] `go test -count=1 ./...` および `system-graph.yaml` 整合テスト（`npm test`）で更新後の構成が検証されていること。
+- [x] `monitor_api`, `reconcile`, `timetree-sync`, `xsync`, `scrape/state` の全 GCS ライターが世代ロック（+ プロセス内排他）で保護され、並列更新テストでロストアップデートが発生しないこと。
+- [x] `schedule.json` / `mock_schedule.json` の独立 GCS ミラー書き込みが廃止され、`data/groups/<group>/schedule.json` のみへの原子的更新へ一本化されていること。
+- [x] `go test -count=1 ./...` および `system-graph.yaml` 整合テスト（`npm test`）で更新後の構成が検証されていること。
+
+## 実装内容サマリ
+
+- `internal/gcs/cas.go`: `VersionedStore` インターフェースと `UpdateObjectWithGeneration`（`GetObjectVersion` → transform → `PutObjectIfGeneration` リトライ、`ErrSkipUpdate` サポート）を共通基盤として実装。
+- `internal/monitor/server.go`, `internal/reconcile/runner.go`, `internal/timetreesync/sync.go`, `internal/xsync/xsync.go`, `cmd/taite/gcs.go`: `schedule.json` / `mock_schedule.json` の GCS ミラー書き込みを廃止し、すべて `data/groups/<group>/schedule.json` 単一正本へ `UpdateObjectWithGeneration` / 世代ロックで更新するよう統一（`monitor` はグループ単位 `groupLocker` + 重処理セマフォ `heavySem` 付き）。
+- `internal/scrape/state.go`: `GCSStateStore` が `GetObjectVersion` / `PutObjectIfGeneration` で世代を保持・検証するよう拡張し、`UpdateState` CAS ループを導入。
+- `internal/syncapi/handler.go`, `internal/monitor/collector.go`: `loadRolesDoc` に 30 秒 TTL キャッシュを追加し、GCS 有効時は `Collector` による静的ローカル `data/` 再スキャンを抑止。
+- `apps/web/src/config/group.ts`, `docs/architecture.manifest.json`, `deploy/nginx.conf`: `ribonclock` の `fallbackDataUrl` を `data/groups/ribonclock/schedule.json` に統一し、レガシーパスも単一 GCS 正本へ向けるよう調整。

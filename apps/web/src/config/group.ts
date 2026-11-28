@@ -36,7 +36,7 @@ export const REGISTERED_GROUPS: Record<string, GroupConfig> = {
     logoText: '🎀',
     heroImage: 'https://pbs.twimg.com/media/HVi3dC9bsAAinY6?format=jpg&name=large',
     dataUrl: 'data/groups/ribonclock/schedule.json',
-    fallbackDataUrl: 'schedule.json',
+    fallbackDataUrl: 'data/groups/ribonclock/schedule.json',
     storagePrefix: 'ribonclock_',
     theme: {
       primary: 'rose',

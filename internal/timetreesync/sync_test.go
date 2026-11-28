@@ -117,7 +117,7 @@ func TestRunSequentialIdempotentAndPreservesConfirmedData(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run: %v %+v", err, summary)
 	}
-	if strings.Join(source.calls, ",") != "ribbon_clock,lui_17707" || store.writes != 4 {
+	if strings.Join(source.calls, ",") != "ribbon_clock,lui_17707" || store.writes != 2 {
 		t.Fatalf("calls=%v writes=%d", source.calls, store.writes)
 	}
 	var doc map[string]interface{}
@@ -172,18 +172,6 @@ func TestMovedOrMissingEventDoesNotEraseExistingSession(t *testing.T) {
 	source.events["cal"] = []timetree.Event{}
 	if _, err = Run(context.Background(), opts); err != nil || store.writes != 0 || string(store.objects["data/groups/dollykiss/schedule.json"].data) != string(initial) {
 		t.Fatalf("missing event erased data: %v", err)
-	}
-}
-
-func TestMirrorDriftStopsBeforePrimaryWrite(t *testing.T) {
-	initial := []byte(`{"schema_version":1,"generated_at":"2026-11-01T00:00:00Z","timezone":"Asia/Tokyo","target_group":{"name":"group"},"sessions":[]}`)
-	other := []byte(`{"schema_version":1,"generated_at":"2026-11-01T00:00:00Z","timezone":"Asia/Tokyo","target_group":{"name":"different"},"sessions":[]}`)
-	store := &fakeStore{objects: map[string]fakeObject{"data/groups/ribonclock/schedule.json": {initial, 1}, "schedule.json": {other, 1}, "mock_schedule.json": {initial, 1}}}
-	source := &fakeSource{events: map[string][]timetree.Event{"cal": {{ID: "123", Title: "公演A", StartAt: "2026-11-30T09:00:00+09:00"}}}}
-	from := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
-	_, err := Run(context.Background(), Options{Source: source, Store: store, Bucket: "test", Targets: []Target{{"ribonclock", "cal"}}, From: from, Until: from.AddDate(0, 1, 0)})
-	if err == nil || store.writes != 0 {
-		t.Fatalf("expected mismatch without writes: %v writes=%d", err, store.writes)
 	}
 }
 

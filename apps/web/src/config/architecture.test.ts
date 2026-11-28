@@ -60,7 +60,7 @@ function verifyArchitecture(architecture: typeof manifest, groups: Record<string
     assert.equal(group.storagePrefix, tenant.storagePrefix);
     assert.ok(!prefixes.has(group.storagePrefix), `duplicate storage prefix: ${group.storagePrefix}`);
     prefixes.add(group.storagePrefix);
-    const allowedFallbacks = [group.dataUrl, ...(tenant.id === DEFAULT_GROUP_ID ? ['schedule.json'] : [])];
+    const allowedFallbacks = [group.dataUrl];
     assert.ok(allowedFallbacks.includes(group.fallbackDataUrl), `cross-group fallback: ${tenant.id}`);
     assert.ok(existsSync(resolve(root, configured.data_path)), `missing schedule: ${configured.data_path}`);
     assert.ok(existsSync(resolve(root, 'apps/web/public', configured.data_path)), `missing bundled schedule: ${configured.data_path}`);
