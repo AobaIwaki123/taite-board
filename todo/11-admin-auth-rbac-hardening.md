@@ -1,6 +1,6 @@
 # TODO-11: 管理者権限（RBAC）・認証境界・入力防御のハードニング
 
-- **ステータス**: 未着手（セルフレビュー起票）
+- **ステータス**: 完了（`:8082` 廃止・`Secure` Cookie 強制・CSRF 検証・`fixture_path` 遮断・`<AdminAuthGate>` 統一を実装）
 - **優先度**: 高（セキュリティ境界）
 - **目的**: 管理 API・認証 Cookie・SPA 管理画面およびバックエンド入力経路に存在する認可バイパス経路と防御の抜けを解消し、本番構成での安全性を担保する。
 
@@ -38,7 +38,14 @@
 
 ## 検証条件
 
-- [ ] `:8082` 相当の無認証管理 API 経路が本番マニフェストおよびプロセス待ち受けから排除されていること。
-- [ ] `X-Forwarded-Proto: https` 経路および本番設定で `taite_session` Cookie に `HttpOnly; Secure; SameSite=Lax` が付与され、他オリジンからの状態変更 POST/PUT が 403 で拒否されること。
-- [ ] `/api/admin/scrape/run` から任意ローカルファイルパス指定ができず、過大 JSON ボディが `413` / `400` で遮断されること。
-- [ ] `/admin`, `/graph`, `/arch` のすべてで `<AdminAuthGate>` による共通 RBAC 制御が機能し、単体テスト（`internal/syncapi`, `internal/monitor`）が通過すること。
+- [x] `:8082` 相当の無認証管理 API 経路が本番マニフェストおよびプロセス待ち受けから排除されていること。
+- [x] `X-Forwarded-Proto: https` 経路および本番設定で `taite_session` Cookie に `HttpOnly; Secure; SameSite=Lax` が付与され、他オリジンからの状態変更 POST/PUT が 403 で拒否されること。
+- [x] `/api/admin/scrape/run` から任意ローカルファイルパス指定ができず、過大 JSON ボディが `413` / `400` で遮断されること。
+- [x] `/admin`, `/graph`, `/arch` のすべてで `<AdminAuthGate>` による共通 RBAC 制御が機能し、単体テスト（`internal/syncapi`, `internal/monitor`）が通過すること。
+
+## 実装内容サマリ
+
+- `cmd/monitor/main.go`, `k8s/manifests/base/rollout.yaml`, `service.yaml`, `tailscale-service.yaml`, `apps/web/vite.config.ts`: 無認証 `:8082` ポートとサービス公開を削除し、Tailscale サービス (`ribonclock-dashboard`) も RBAC 付き `:8083` へ接続。
+- `deploy/nginx.conf`, `internal/syncapi/handler.go`: `X-Forwarded-Proto` / `X-Forwarded-Host` の転送と `REQUIRE_SECURE_COOKIE=true` (`RequireSecureCookie`) を追加し、本番環境で `taite_session` に `Secure` 属性を保証。
+- `internal/syncapi/handler.go`: `withCSRFSameOriginProtection`（`Origin` / `Referer` / `Sec-Fetch-Site` 検証）、`PutObjectIfGeneration(..., "0")` による `auth/cookie_secret.json` 排他的初期化、`auth/roles.json` の `revoked_before` によるセッション失効制御を追加。
+- `internal/monitor/server.go`, `apps/web/src/App.tsx`: `decodeJSONBody`（1MiB 上限、`413`/`400` 応答）、`/api/scrape/run` からの `fixture_path` HTTP 受付禁止（`403`）、および `/admin` への `<AdminAuthGate>` 適用を実施。

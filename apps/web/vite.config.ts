@@ -95,9 +95,8 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api/admin': {
-        target: 'http://127.0.0.1:8082',
+        target: 'http://127.0.0.1:8083',
         changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/api\/admin/, '/api'),
       },
       '/api/sync': {
         target: 'http://127.0.0.1:8083',

@@ -178,8 +178,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		}
 
 		var req intakeRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "invalid json body", http.StatusBadRequest)
+		if !decodeJSONBody(w, r, &req, false) {
 			return
 		}
 
@@ -358,8 +357,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		}
 
 		var req promoteRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, fmt.Sprintf("invalid json body: %v", err), http.StatusBadRequest)
+		if !decodeJSONBody(w, r, &req, false) {
 			return
 		}
 
@@ -555,8 +553,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		}
 
 		var req patchRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, fmt.Sprintf("invalid json body: %v", err), http.StatusBadRequest)
+		if !decodeJSONBody(w, r, &req, false) {
 			return
 		}
 
@@ -729,8 +726,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		}
 
 		var req aiParseRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "invalid json body", http.StatusBadRequest)
+		if !decodeJSONBody(w, r, &req, false) {
 			return
 		}
 
@@ -823,8 +819,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			Summary   string `json:"summary"`
 			SourceURL string `json:"source_url"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "invalid json body", http.StatusBadRequest)
+		if !decodeJSONBody(w, r, &req, false) {
 			return
 		}
 		action := strings.TrimSpace(req.Action)
@@ -883,8 +878,8 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			Group  string `json:"group"`
 			DryRun bool   `json:"dry_run"`
 		}
-		if r.Body != nil {
-			_ = json.NewDecoder(r.Body).Decode(&req)
+		if !decodeJSONBody(w, r, &req, true) {
+			return
 		}
 		group := strings.TrimSpace(strings.ToLower(req.Group))
 		if group == "" {
@@ -1071,8 +1066,12 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			AutoUpsert       bool     `json:"auto_upsert"`
 			DryRun           bool     `json:"dry_run"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid json body: %v", err))
+		if !decodeJSONBody(w, r, &req, false) {
+			return
+		}
+
+		if strings.TrimSpace(req.FixturePath) != "" {
+			writeJSONError(w, http.StatusForbidden, "fixture_path is only supported via CLI")
 			return
 		}
 
@@ -1082,12 +1081,10 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		case req.UseXAPI:
 			token := strings.TrimSpace(os.Getenv("X_BEARER_TOKEN"))
 			src = scrape.NewXAPISource(token, 15*time.Second)
-		case strings.TrimSpace(req.FixturePath) != "":
-			src = &scrape.FixtureSource{Path: strings.TrimSpace(req.FixturePath)}
 		case len(req.URLs) > 0:
 			src = &scrape.URLListSource{URLs: req.URLs, Fetcher: fetcher, Timeout: 12 * time.Second, Workers: 4}
 		default:
-			writeJSONError(w, http.StatusBadRequest, "urls, fixture_path, or use_x_api=true is required")
+			writeJSONError(w, http.StatusBadRequest, "urls or use_x_api=true is required")
 			return
 		}
 
@@ -1386,6 +1383,39 @@ func writeGroupSchedule(ctx context.Context, cfg HandlerConfig, group string, da
 		}
 	}
 	return nil
+}
+
+const maxMonitorJSONBytes = 1 << 20
+
+func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any, allowEmpty bool) bool {
+	if r.Body == nil {
+		if allowEmpty {
+			return true
+		}
+		writeJSONError(w, http.StatusBadRequest, "request body is required")
+		return false
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxMonitorJSONBytes+1))
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("reading request body: %v", err))
+		return false
+	}
+	if len(raw) > maxMonitorJSONBytes {
+		writeJSONError(w, http.StatusRequestEntityTooLarge, "request body too large")
+		return false
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		if allowEmpty {
+			return true
+		}
+		writeJSONError(w, http.StatusBadRequest, "empty json body")
+		return false
+	}
+	if err := json.Unmarshal(raw, dst); err != nil {
+		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid json body: %v", err))
+		return false
+	}
+	return true
 }
 
 func writeJSONError(w http.ResponseWriter, status int, msg string) {

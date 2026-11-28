@@ -132,7 +132,11 @@ export function App() {
   }
 
   if (isAdminMode()) {
-    return <AdminView />;
+    return (
+      <AdminAuthGate title="Ribbon Clock 管理画面">
+        <AdminView />
+      </AdminAuthGate>
+    );
   }
 
   const liveMode = isLiveTrackMode();

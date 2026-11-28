@@ -1075,3 +1075,24 @@ func TestServer_ArchitectureDocEndpoints(t *testing.T) {
 		}
 	}
 }
+
+func TestServer_SecurityInputValidation(t *testing.T) {
+	handler := NewHandlerWithConfig(NewCollector("test-v1"), nil, nil, HandlerConfig{})
+
+	// 1. /api/scrape/run rejects fixture_path over HTTP with 403
+	fixRec := httptest.NewRecorder()
+	fixReq := httptest.NewRequest(http.MethodPost, "/api/scrape/run", strings.NewReader(`{"group":"ribonclock","fixture_path":"/etc/passwd"}`))
+	handler.ServeHTTP(fixRec, fixReq)
+	if fixRec.Code != http.StatusForbidden {
+		t.Errorf("expected 403 when fixture_path is supplied over HTTP, got %d: %s", fixRec.Code, fixRec.Body.String())
+	}
+
+	// 2. Oversized JSON payload returns 413 Request Entity Too Large
+	bigPayload := `{"url":"https://x.com/Ribbon_Clock/status/1` + strings.Repeat("a", maxMonitorJSONBytes+64) + `"}`
+	bigRec := httptest.NewRecorder()
+	bigReq := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(bigPayload))
+	handler.ServeHTTP(bigRec, bigReq)
+	if bigRec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("expected 413 for oversized payload, got %d: %s", bigRec.Code, bigRec.Body.String())
+	}
+}

@@ -14,5 +14,5 @@ spec:
   ports:
     - name: http
       port: 80
-      targetPort: 8082
+      targetPort: 8083
       protocol: TCP
