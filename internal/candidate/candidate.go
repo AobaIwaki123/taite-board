@@ -58,6 +58,7 @@ type EventCandidate struct {
 	PhotoSongNumber  int    `json:"photo_song_number,omitempty"`
 	PhotoDevice      string `json:"photo_device,omitempty"`
 	PhotoNotes       string `json:"photo_notes,omitempty"`
+	SpecialNotes     string `json:"special_notes,omitempty"`
 	IsPatch          bool   `json:"is_patch,omitempty"`
 }
 

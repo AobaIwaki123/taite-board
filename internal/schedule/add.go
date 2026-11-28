@@ -480,13 +480,11 @@ func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, new
 		}
 	}
 
-	// Special notes: preserve existing or set if empty
+	// Special notes: preserve existing or merge without duplicating segments
 	if opts.SpecialNotes != "" {
 		exNotes, _ := sMap["special_notes"].(string)
-		if exNotes == "" {
-			sMap["special_notes"] = opts.SpecialNotes
-		} else if !strings.Contains(exNotes, opts.SpecialNotes) {
-			sMap["special_notes"] = exNotes + " / " + opts.SpecialNotes
+		if merged := MergeSpecialNotes(exNotes, opts.SpecialNotes); merged != "" {
+			sMap["special_notes"] = merged
 		}
 	}
 

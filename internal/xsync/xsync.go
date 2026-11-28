@@ -371,6 +371,9 @@ func applyResolvedIfMissing(dst *schedule.AddSessionOptions, c candidate.EventCa
 	if dst.PhotoDevice == "" {
 		dst.PhotoDevice = c.PhotoDevice
 	}
+	if dst.SpecialNotes == "" {
+		dst.SpecialNotes = c.SpecialNotes
+	}
 }
 
 func countSessionImages(rawBytes []byte, id string) int {

@@ -1,6 +1,6 @@
 # TODO-15: 特記事項 (`special_notes`) の実データ検査とパーサー修正
 
-- **ステータス**: 未着手（セルフレビュー起票）
+- **ステータス**: 完了（実データ監査・抽出パーサー・Gemini スキーマ・セグメント重複排除マージ実装済み）
 - **優先度**: 中（情報欠落・誤分類の防止）
 - **目的**: 公開中および今後取り込む公演データの `special_notes`（特記事項）に欠落・ノイズ混入・誤抽出がないかを実データベースで検査し、問題が見つかった場合は決定論的リゾルバ・AI パーサー・TimeTree 同期パーサーを修正する。
 
@@ -17,6 +17,6 @@
 
 ## 検証条件
 
-- [ ] 実投稿および TimeTree 実予定を用いたテストケースが `internal/resolve` / `internal/timetreesync` / `internal/parser` に追加され、すべて通過すること。
-- [ ] `go test -count=1 ./...` および `./scripts/verify.sh` が通過すること。
-- [ ] `CockpitView`・`ListView` 上で特記事項が欠落・過剰重複なく表示されること。
+- [x] 実投稿および TimeTree 実予定を用いたテストケースが `internal/resolve` / `internal/timetreesync` / `internal/parser` に追加され、すべて通過すること。
+- [x] `go test -count=1 ./...` および `./scripts/verify.sh` が通過すること。
+- [x] `CockpitView`・`ListView` 上で特記事項が欠落・過剰重複なく表示されること。

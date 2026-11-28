@@ -140,13 +140,11 @@ func ApplyUpdateSession(raw []byte, opts UpdateSessionOptions) ([]byte, error) {
 				sMap["admission_bonus"] = opts.AdmissionBonus
 			}
 
-			// 3. Update Special Notes if specified
+			// 3. Update Special Notes if specified (incoming precedes existing, deduplicated by segment)
 			if opts.SpecialNotes != "" {
 				existing, _ := sMap["special_notes"].(string)
-				if existing == "" {
-					sMap["special_notes"] = opts.SpecialNotes
-				} else if !strings.Contains(existing, opts.SpecialNotes) {
-					sMap["special_notes"] = fmt.Sprintf("%s / %s", opts.SpecialNotes, existing)
+				if merged := MergeSpecialNotes(opts.SpecialNotes, existing); merged != "" {
+					sMap["special_notes"] = merged
 				}
 			}
 
