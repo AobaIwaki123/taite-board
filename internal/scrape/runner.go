@@ -327,86 +327,107 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 		}
 
 		report.PassedCount++
-		cand, evidences, needsAI := resolver.Resolve(post.Text, post.Images)
+		var (
+			cands     []candidate.EventCandidate
+			evidences []candidate.Evidence
+			needsAI   bool
+		)
+		var resolveOpts []resolve.ResolveOption
+		if refTime, tErr := time.Parse(time.RFC3339, strings.TrimSpace(post.FetchedAt)); tErr == nil {
+			resolveOpts = append(resolveOpts, resolve.WithReferenceTime(refTime))
+		}
+		cands, evidences, needsAI = resolver.ResolveMulti(post.Text, post.Images, resolveOpts...)
+		if len(cands) == 0 {
+			cands = []candidate.EventCandidate{{}}
+		}
 		if needsAI && opts.AIParser != nil {
 			if aiResp, aiErr := opts.AIParser.Parse(ctx, post); aiErr == nil && aiResp != nil {
-				cand = mergeAICandidate(cand, aiResp.Candidate)
+				cands = mergeMultiAICandidates(cands, aiResp)
 				evidences = append(evidences, aiResp.Evidence...)
 				needsAI = false
 			}
 		}
 
-		outcome := ItemOutcome{
-			SourceID: post.SourceID,
-			URL:      post.URL,
-			NeedsAI:  needsAI,
-		}
+		for idx, cand := range cands {
+			evImages := selectImagesByIndices(post.Images, cand.ImageIndices)
+			evPost := clonePostWithImages(post, evImages)
 
-		stagedStatus := StatusPending
-		stagedErr := ""
-		committed := false
+			outcome := ItemOutcome{
+				SourceID: post.SourceID,
+				URL:      post.URL,
+				NeedsAI:  needsAI,
+			}
 
-		canAutoUpsert := opts.AutoUpsert && opts.Schedule != nil && len(schedBytes) > 0 && cand.Date != "" && (!needsAI || cand.IsPatch)
-		if canAutoUpsert {
-			updatedBytes, sessID, uErr := applyUpsertFromCandidate(schedBytes, cand, post)
-			if uErr == nil && opts.ImageFingerprinter != nil {
-				if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sessID, opts.ImageFingerprinter); dedupeErr == nil {
-					updatedBytes = deduped
+			stagedStatus := StatusPending
+			stagedErr := ""
+			committed := false
+
+			canAutoUpsert := opts.AutoUpsert && opts.Schedule != nil && len(schedBytes) > 0 && cand.Date != "" && (!needsAI || cand.IsPatch)
+			if canAutoUpsert {
+				updatedBytes, sessID, uErr := applyUpsertFromCandidate(schedBytes, cand, evPost)
+				if uErr == nil && opts.ImageFingerprinter != nil {
+					if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sessID, opts.ImageFingerprinter); dedupeErr == nil {
+						updatedBytes = deduped
+					}
+				}
+				switch {
+				case uErr == nil:
+					if rep, vErr := validate.ValidateBytes(updatedBytes); vErr == nil && rep != nil && rep.IsValid {
+						schedBytes = updatedBytes
+						scheduleDirty = true
+						committed = true
+						outcome.Status = "auto_upserted"
+						outcome.SessionID = sessID
+						report.AutoUpsertedCount++
+					} else if vErr != nil {
+						stagedErr = vErr.Error()
+					} else if rep != nil && len(rep.Errors) > 0 {
+						stagedErr = strings.Join(rep.Errors, "; ")
+					}
+				case errors.Is(uErr, schedule.ErrAmbiguousSession):
+					stagedStatus = StatusAmbiguous
+					stagedErr = uErr.Error()
+				default:
+					stagedErr = uErr.Error()
 				}
 			}
-			switch {
-			case uErr == nil:
-				if rep, vErr := validate.ValidateBytes(updatedBytes); vErr == nil && rep != nil && rep.IsValid {
-					schedBytes = updatedBytes
-					scheduleDirty = true
-					committed = true
-					outcome.Status = "auto_upserted"
-					outcome.SessionID = sessID
-					report.AutoUpsertedCount++
-				} else if vErr != nil {
-					stagedErr = vErr.Error()
-				} else if rep != nil && len(rep.Errors) > 0 {
-					stagedErr = strings.Join(rep.Errors, "; ")
+
+			if !committed {
+				if stagedStatus == StatusAmbiguous {
+					report.AmbiguousCount++
+					outcome.Status = "ambiguous"
+				} else {
+					report.StagedCount++
+					outcome.Status = "staged"
 				}
-			case errors.Is(uErr, schedule.ErrAmbiguousSession):
-				stagedStatus = StatusAmbiguous
-				stagedErr = uErr.Error()
-			default:
-				stagedErr = uErr.Error()
-			}
-		}
+				outcome.Reason = stagedErr
 
-		if !committed {
-			if stagedStatus == StatusAmbiguous {
-				report.AmbiguousCount++
-				outcome.Status = "ambiguous"
-			} else {
-				report.StagedCount++
-				outcome.Status = "staged"
+				pendingID := fmt.Sprintf("%s:%s", group, post.SourceID)
+				if len(cands) > 1 {
+					pendingID = fmt.Sprintf("%s:%s#%d", group, post.SourceID, idx+1)
+				}
+				nowISO := now.UTC().Format(time.RFC3339)
+				stateDoc.UpsertPending(PendingItem{
+					ID:             pendingID,
+					Group:          group,
+					Status:         stagedStatus,
+					CreatedAt:      nowISO,
+					UpdatedAt:      nowISO,
+					RawFingerprint: fRes.Fingerprint,
+					NeedsAI:        needsAI,
+					Post:           evPost,
+					Candidate:      cand,
+					Evidence:       evidences,
+					Error:          stagedErr,
+				})
 			}
-			outcome.Reason = stagedErr
-
-			nowISO := now.UTC().Format(time.RFC3339)
-			stateDoc.UpsertPending(PendingItem{
-				ID:             fmt.Sprintf("%s:%s", group, post.SourceID),
-				Group:          group,
-				Status:         stagedStatus,
-				CreatedAt:      nowISO,
-				UpdatedAt:      nowISO,
-				RawFingerprint: fRes.Fingerprint,
-				NeedsAI:        needsAI,
-				Post:           post,
-				Candidate:      cand,
-				Evidence:       evidences,
-				Error:          stagedErr,
-			})
+			report.Outcomes = append(report.Outcomes, outcome)
 		}
 
 		cp.ProcessedIDs = appendBoundedUnique(cp.ProcessedIDs, post.SourceID, maxTrackedIDs)
 		cp.ProcessedFingerprints = appendBoundedUnique(cp.ProcessedFingerprints, fRes.Fingerprint, maxTrackedIDs)
 		knownKeys[post.SourceID] = true
 		knownKeys[fRes.Fingerprint] = true
-		report.Outcomes = append(report.Outcomes, outcome)
 	}
 
 	if len(tlRes.FetchErrors) == 0 && tlRes.NewestID != "" {
@@ -436,6 +457,62 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 	}
 
 	return report, nil
+}
+
+func mergeMultiAICandidates(base []candidate.EventCandidate, aiResp *parser.ParseResponse) []candidate.EventCandidate {
+	if aiResp == nil {
+		return base
+	}
+	aiList := aiResp.Candidates
+	if len(aiList) == 0 {
+		aiList = []candidate.EventCandidate{aiResp.Candidate}
+	}
+	if len(aiList) > len(base) {
+		out := make([]candidate.EventCandidate, len(aiList))
+		for i, ai := range aiList {
+			var b candidate.EventCandidate
+			if i < len(base) {
+				b = base[i]
+			} else if len(base) > 0 {
+				b = base[0]
+			}
+			out[i] = mergeAICandidate(b, ai)
+		}
+		return out
+	}
+	out := make([]candidate.EventCandidate, len(base))
+	for i, b := range base {
+		ai := aiList[0]
+		if i < len(aiList) {
+			ai = aiList[i]
+		}
+		out[i] = mergeAICandidate(b, ai)
+	}
+	return out
+}
+
+func selectImagesByIndices(all []string, indices []int) []string {
+	if len(indices) == 0 {
+		return append([]string(nil), all...)
+	}
+	seen := make(map[int]bool, len(indices))
+	var out []string
+	for _, idx := range indices {
+		if idx >= 0 && idx < len(all) && !seen[idx] {
+			seen[idx] = true
+			out = append(out, all[idx])
+		}
+	}
+	return out
+}
+
+func clonePostWithImages(post *raw.Post, imgs []string) *raw.Post {
+	if post == nil {
+		return nil
+	}
+	cp := *post
+	cp.Images = imgs
+	return &cp
 }
 
 func mergeAICandidate(base, ai candidate.EventCandidate) candidate.EventCandidate {
@@ -483,6 +560,9 @@ func mergeAICandidate(base, ai candidate.EventCandidate) candidate.EventCandidat
 	}
 	if ai.SpecialNotes != "" && base.SpecialNotes == "" {
 		base.SpecialNotes = ai.SpecialNotes
+	}
+	if len(ai.ImageIndices) > 0 && len(base.ImageIndices) == 0 {
+		base.ImageIndices = append([]int(nil), ai.ImageIndices...)
 	}
 	return base
 }

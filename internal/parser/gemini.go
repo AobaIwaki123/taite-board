@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	DefaultParserVersion = "2026-11-01.1"
+	DefaultParserVersion = "2026-11-29.1"
 	DefaultModelID       = "gemini-2.5-flash"
-	DefaultPromptVersion = "event-v1"
+	DefaultPromptVersion = "event-v2"
 )
 
 // GeminiClient implements VisionParser using Google Gemini 2.5 Flash REST API (AI Studio or Vertex AI).
@@ -115,23 +115,52 @@ type geminiResponse struct {
 	} `json:"error,omitempty"`
 }
 
-type extractedOutput struct {
-	Title           string `json:"title"`
-	Date            string `json:"date"`
-	VenueRaw        string `json:"venue_raw"`
-	LiveStartRaw    string `json:"live_start_raw"`
-	LiveEndRaw      string `json:"live_end_raw"`
-	BenefitStartRaw string `json:"benefit_start_raw"`
-	BenefitEndRaw   string `json:"benefit_end_raw"`
+type extractedEvent struct {
+	Title           string                  `json:"title"`
+	Date            string                  `json:"date"`
+	VenueRaw        string                  `json:"venue_raw"`
+	LiveStartRaw    string                  `json:"live_start_raw"`
+	LiveEndRaw      string                  `json:"live_end_raw"`
+	BenefitStartRaw string                  `json:"benefit_start_raw"`
+	BenefitEndRaw   string                  `json:"benefit_end_raw"`
 	BenefitBoothRaw string                  `json:"benefit_booth_raw"`
 	AdmissionBonus  string                  `json:"admission_bonus"`
 	TicketURL       string                  `json:"ticket_url"`
 	TicketPrices    []candidate.TicketPrice `json:"ticket_prices"`
 	PhotoSong       string                  `json:"photo_song"`
-	PhotoSongNumber int    `json:"photo_song_number"`
-	PhotoDevice     string `json:"photo_device"`
-	SpecialNotes    string `json:"special_notes"`
-	Evidence        []struct {
+	PhotoSongNumber int                     `json:"photo_song_number"`
+	PhotoDevice     string                  `json:"photo_device"`
+	SpecialNotes    string                  `json:"special_notes"`
+	EventStatus     string                  `json:"event_status"`
+	ImageIndices    []int                   `json:"image_indices"`
+}
+
+func (e extractedEvent) toCandidate() candidate.EventCandidate {
+	return candidate.EventCandidate{
+		Title:           strings.TrimSpace(e.Title),
+		Date:            strings.TrimSpace(e.Date),
+		VenueRaw:        strings.TrimSpace(e.VenueRaw),
+		LiveStartRaw:    strings.TrimSpace(e.LiveStartRaw),
+		LiveEndRaw:      strings.TrimSpace(e.LiveEndRaw),
+		BenefitStartRaw: strings.TrimSpace(e.BenefitStartRaw),
+		BenefitEndRaw:   strings.TrimSpace(e.BenefitEndRaw),
+		BenefitBoothRaw: strings.TrimSpace(e.BenefitBoothRaw),
+		AdmissionBonus:  strings.TrimSpace(e.AdmissionBonus),
+		TicketURL:       strings.TrimSpace(e.TicketURL),
+		TicketPrices:    e.TicketPrices,
+		PhotoSong:       strings.TrimSpace(e.PhotoSong),
+		PhotoSongNumber: e.PhotoSongNumber,
+		PhotoDevice:     strings.TrimSpace(e.PhotoDevice),
+		SpecialNotes:    strings.TrimSpace(e.SpecialNotes),
+		EventStatus:     strings.TrimSpace(e.EventStatus),
+		ImageIndices:    e.ImageIndices,
+	}
+}
+
+type extractedOutput struct {
+	extractedEvent
+	Events   []extractedEvent `json:"events"`
+	Evidence []struct {
 		Field      string  `json:"field"`
 		Source     string  `json:"source"`
 		Quote      string  `json:"quote"`
@@ -188,25 +217,32 @@ func (c *GeminiClient) Parse(ctx context.Context, req *ParseRequest) (*ParseResp
 				{
 					Text: `You are an accurate timetable parsing agent for Japanese idol events.
 Target group: "リボンクロック" (Ribbon Clock, リボクロ).
+If the post announces multiple distinct live events (e.g. ① and ②, or multiple dates/venues), return all of them in "events" with 0-based "image_indices" matching the attached image order (e.g. [0, 1] for event 1, [2, 3] for event 2).
 Extract the following JSON strictly:
 {
-  "title": "Event title without decorative emojis",
-  "date": "YYYY-MM-DD",
-  "venue_raw": "Venue name",
-  "live_start_raw": "HH:MM",
-  "live_end_raw": "HH:MM",
-  "benefit_start_raw": "HH:MM",
-  "benefit_end_raw": "HH:MM",
-  "benefit_booth_raw": "Benefit booth / table / timing label (e.g. 並行A, ロビーB, 終演後)",
-  "admission_bonus": "Nomination admission bonus (do NOT put benefit session times here)",
-  "ticket_url": "Ticket sales URL if present",
-  "ticket_prices": [
-    {"tier": "Ticket tier label (e.g. 前方, 一般, 前売, 当日)", "price": "Display price (e.g. ¥4,000, ¥2,500 (+1D), 無料)", "amount": 4000}
+  "events": [
+    {
+      "title": "Event title without decorative emojis",
+      "date": "YYYY-MM-DD",
+      "venue_raw": "Venue name",
+      "live_start_raw": "HH:MM",
+      "live_end_raw": "HH:MM",
+      "benefit_start_raw": "HH:MM",
+      "benefit_end_raw": "HH:MM",
+      "benefit_booth_raw": "Benefit booth / table / timing label (e.g. 並行A, ロビーB, 終演後)",
+      "admission_bonus": "Nomination admission bonus (do NOT put benefit session times here)",
+      "ticket_url": "Ticket sales URL if present",
+      "ticket_prices": [
+        {"tier": "Ticket tier label (e.g. 前方, 一般, 前売, 当日)", "price": "Display price (e.g. ¥4,000, ¥2,500 (+1D), 無料)", "amount": 4000}
+      ],
+      "photo_song": "Allowed song title if photo/video is allowed",
+      "photo_song_number": 0,
+      "photo_device": "still_only or video_ok or photo_ok or empty string",
+      "special_notes": "Important operational caveats (動員重要, cashback/early-bird, member absence/solo, attire, multi-slots, entry/payment notes; empty string if none; do NOT duplicate venue, prices, bonus, or photo rules)",
+      "event_status": "cancelled, postponed, or empty string",
+      "image_indices": [0]
+    }
   ],
-  "photo_song": "Allowed song title if photo/video is allowed",
-  "photo_song_number": 0,
-  "photo_device": "still_only or video_ok or empty string",
-  "special_notes": "Important operational caveats (動員重要, cashback/early-bird, member absence/solo, attire, entry/payment notes; empty string if none; do NOT duplicate venue, prices, bonus, or photo rules)",
   "evidence": [
     {"field": "live_start_raw", "source": "image", "quote": "18:30", "confidence": 0.95}
   ]
@@ -303,9 +339,21 @@ If a field is not found, leave as empty string. Do not hallucinate.`,
 		})
 	}
 
-	status := candidate.StatusCompleted
-	if out.LiveStartRaw == "" {
-		status = candidate.StatusNeedsReview
+	var cands []candidate.EventCandidate
+	if len(out.Events) > 0 {
+		for _, ev := range out.Events {
+			cands = append(cands, ev.toCandidate())
+		}
+	} else {
+		cands = append(cands, out.extractedEvent.toCandidate())
+	}
+
+	status := candidate.StatusNeedsReview
+	for _, c := range cands {
+		if c.LiveStartRaw != "" {
+			status = candidate.StatusCompleted
+			break
+		}
 	}
 
 	return &ParseResponse{
@@ -314,24 +362,9 @@ If a field is not found, leave as empty string. Do not hallucinate.`,
 		ParserVersion: parserVer,
 		ModelID:       modelID,
 		PromptVersion: promptVer,
-		Candidate: candidate.EventCandidate{
-			Title:           out.Title,
-			Date:            out.Date,
-			VenueRaw:        out.VenueRaw,
-			LiveStartRaw:    out.LiveStartRaw,
-			LiveEndRaw:      out.LiveEndRaw,
-			BenefitStartRaw: out.BenefitStartRaw,
-			BenefitEndRaw:   out.BenefitEndRaw,
-			BenefitBoothRaw: out.BenefitBoothRaw,
-			AdmissionBonus:  out.AdmissionBonus,
-			TicketURL:       out.TicketURL,
-			TicketPrices:    out.TicketPrices,
-			PhotoSong:       out.PhotoSong,
-			PhotoSongNumber: out.PhotoSongNumber,
-			PhotoDevice:     out.PhotoDevice,
-			SpecialNotes:    strings.TrimSpace(out.SpecialNotes),
-		},
-		Evidence: evidences,
+		Candidate:     cands[0],
+		Candidates:    cands,
+		Evidence:      evidences,
 		Usage: UsageStats{
 			InputImages:  imagesCount,
 			InputTokens:  geminiResp.UsageMetadata.PromptTokenCount,

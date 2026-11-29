@@ -418,3 +418,86 @@ func TestRunner_AutoUpsertRunsVisualDedupe(t *testing.T) {
 		t.Fatalf("expected visual dedupe during auto_upsert to collapse to X image, got %+v", doc.Sessions[0].Images)
 	}
 }
+
+func TestRunner_MultiEventPostAutoUpsertSplitsSessionsAndImages(t *testing.T) {
+	tmp := t.TempDir()
+	statePath := filepath.Join(tmp, "scrape_state.json")
+	schedPath := filepath.Join(tmp, "schedule.json")
+	if err := os.WriteFile(schedPath, []byte(`{
+  "version": "1.0",
+  "timezone": "Asia/Tokyo",
+  "target_group": {"id": "ribonclock", "name": "リボンクロック"},
+  "updated_at": "2026-11-28T00:00:00+09:00",
+  "sessions": []
+}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 11, 29, 9, 0, 0, 0, time.FixedZone("JST", 9*60*60))
+	postURL := "https://x.com/Ribbon_Clock/status/2126617104392806525"
+	src := &URLListSource{
+		URLs: []string{postURL},
+		Fetcher: &stubPostFetcher{
+			posts: map[string]*raw.Post{
+				postURL: {
+					Source:    "x",
+					SourceID:  "2126617104392806525",
+					URL:       postURL,
+					FetchedAt: now.Add(-1 * time.Hour).Format(time.RFC3339),
+					Text: `明日のライブ2本回し！リボンクロック
+①『はなまるっVol.161』
+🗓11/30(月)
+📍渋谷RING
+🎤12:30-12:50
+📸12:55-13:55
+②『アイコレ』
+📍横浜ランドマークホール
+🎤18:30-18:55
+📸19:00-20:00
+①https://t-dv.com/hanamaru161
+②https://tiget.net/events/icore999`,
+					Images: []string{"https://pbs.twimg.com/media/a1.jpg", "https://pbs.twimg.com/media/a2.jpg", "https://pbs.twimg.com/media/b1.jpg", "https://pbs.twimg.com/media/b2.jpg"},
+				},
+			},
+		},
+	}
+
+	runner := &Runner{}
+	report, err := runner.Run(context.Background(), RunOptions{
+		Group:       "ribonclock",
+		RequireMedia: func() *bool { b := true; return &b }(),
+		AutoUpsert:  true,
+		Source:      src,
+		State:       &FileStateStore{Path: statePath},
+		Schedule:    &FileScheduleAccessor{Path: schedPath},
+		NowFunc:     func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if report.AutoUpsertedCount != 2 {
+		t.Fatalf("expected 2 auto-upserted sessions from multi-event post, got %+v", report)
+	}
+
+	updated, _ := os.ReadFile(schedPath)
+	var doc struct {
+		Sessions []struct {
+			Title  string `json:"title"`
+			Images []struct {
+				URL string `json:"url"`
+			} `json:"images"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(updated, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 2 {
+		t.Fatalf("expected 2 sessions written, got %d", len(doc.Sessions))
+	}
+	if len(doc.Sessions[0].Images) != 2 || doc.Sessions[0].Images[0].URL != "https://pbs.twimg.com/media/a1.jpg" {
+		t.Errorf("expected first 2 images on event 1, got %+v", doc.Sessions[0].Images)
+	}
+	if len(doc.Sessions[1].Images) != 2 || doc.Sessions[1].Images[0].URL != "https://pbs.twimg.com/media/b1.jpg" {
+		t.Errorf("expected last 2 images on event 2, got %+v", doc.Sessions[1].Images)
+	}
+}
