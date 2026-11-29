@@ -133,6 +133,53 @@ func TestGeminiClient_Parse_VertexAIKeylessMode(t *testing.T) {
 	}
 }
 
+func TestGeminiClient_Parse_MultiEventArrayWithImageIndices(t *testing.T) {
+	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(geminiResponse{
+			Candidates: []struct {
+				Content struct {
+					Parts []struct {
+						Text string `json:"text"`
+					} `json:"parts"`
+				} `json:"content"`
+			}{
+				{
+					Content: struct {
+						Parts []struct {
+							Text string `json:"text"`
+						} `json:"parts"`
+					}{
+						Parts: []struct {
+							Text string `json:"text"`
+						}{
+							{Text: `{"events":[{"title":"はなまるっVol.161","date":"2026-11-29","venue_raw":"SHIBUYA RING","live_start_raw":"12:30","live_end_raw":"12:50","photo_song":"いろとりどりのパレード","photo_song_number":4,"image_indices":[0,1]},{"title":"アイコレ","date":"2026-11-29","venue_raw":"横浜ランドマークホール","live_start_raw":"18:30","live_end_raw":"18:55","photo_song":"歌は甘い砂糖菓子","photo_song_number":1,"image_indices":[2,3]}]}`},
+						},
+					},
+				},
+			},
+		})
+	}))
+	defer mockServer.Close()
+
+	client := NewGeminiClient("test-key", 5*time.Second)
+	client.Endpoint = mockServer.URL
+
+	resp, err := client.Parse(context.Background(), &ParseRequest{RequestID: "req-multi", Text: "multi"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(resp.Candidates) != 2 {
+		t.Fatalf("expected 2 candidates, got %d", len(resp.Candidates))
+	}
+	if resp.Candidate.Title != "はなまるっVol.161" || resp.Candidates[1].Title != "アイコレ" {
+		t.Errorf("unexpected parsed titles: %+v", resp.Candidates)
+	}
+	if len(resp.Candidates[1].ImageIndices) != 2 || resp.Candidates[1].ImageIndices[0] != 2 || resp.Candidates[1].ImageIndices[1] != 3 {
+		t.Errorf("expected image_indices [2 3], got %v", resp.Candidates[1].ImageIndices)
+	}
+}
+
 type roundTripFunc func(req *http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {

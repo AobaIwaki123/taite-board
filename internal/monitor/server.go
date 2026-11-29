@@ -64,6 +64,11 @@ type IntakeResolver interface {
 	Resolve(text string, images []string) (candidate.EventCandidate, []candidate.Evidence, bool)
 }
 
+// MultiIntakeResolver is optionally implemented by resolvers capable of splitting multi-event posts.
+type MultiIntakeResolver interface {
+	ResolveMulti(text string, images []string, opts ...resolve.ResolveOption) ([]candidate.EventCandidate, []candidate.Evidence, bool)
+}
+
 // Handler creates an http.Handler that serves the dashboard, API, metrics, and intake endpoint.
 func NewHandler(collector *Collector) http.Handler {
 	dataBucket := strings.TrimSpace(os.Getenv("GCS_DATA_BUCKET"))
@@ -182,11 +187,37 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			return
 		}
 
-		cand, evidences, needsAI := resolver.Resolve(post.Text, post.Images)
+		var (
+			cands     []candidate.EventCandidate
+			evidences []candidate.Evidence
+			needsAI   bool
+		)
+		if mr, ok := resolver.(MultiIntakeResolver); ok {
+			var opts []resolve.ResolveOption
+			if refTime, err := parseReferenceTime(post.FetchedAt); err == nil {
+				opts = append(opts, resolve.WithReferenceTime(refTime))
+			}
+			cands, evidences, needsAI = mr.ResolveMulti(post.Text, post.Images, opts...)
+		} else {
+			cand, evs, ai := resolver.Resolve(post.Text, post.Images)
+			cands = []candidate.EventCandidate{cand}
+			evidences = evs
+			needsAI = ai
+		}
+		if len(cands) == 0 {
+			cands = []candidate.EventCandidate{{}}
+		}
 		fp := candidate.ComputeRawFingerprint(post.Source, post.SourceID, post.Text, post.Images)
 
 		status := candidate.StatusSkippedDeterministic
-		if (cand.Date != "" && cand.LiveStartRaw != "") || cand.IsPatch {
+		anyComplete := false
+		for _, c := range cands {
+			if (c.Date != "" && c.LiveStartRaw != "") || c.IsPatch {
+				anyComplete = true
+				break
+			}
+		}
+		if anyComplete {
 			status = candidate.StatusCompleted
 		} else if needsAI {
 			status = candidate.StatusNeedsReview
@@ -202,7 +233,8 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			RawFingerprint: fp,
 			NeedsAI:        needsAI,
 			Status:         status,
-			Candidate:      cand,
+			Candidate:      cands[0],
+			Candidates:     cands,
 			Evidence:       evidences,
 		}
 
@@ -1299,6 +1331,19 @@ func recordAndNotifyActivity(collector *Collector, cfg HandlerConfig, entry Acti
 	}
 	go dispatch()
 	return entry
+}
+
+func parseReferenceTime(raw string) (time.Time, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return time.Time{}, fmt.Errorf("empty timestamp")
+	}
+	for _, layout := range []string{time.RFC3339, time.RFC3339Nano, time.RubyDate, "Mon Jan 02 15:04:05 -0700 2006"} {
+		if t, err := time.Parse(layout, trimmed); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("unsupported timestamp format: %s", trimmed)
 }
 
 func normalizeGroupName(raw string) string {
