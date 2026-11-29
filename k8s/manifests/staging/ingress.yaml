@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ribonclock-staging
+  labels:
+    app.kubernetes.io/name: ribonclock-staging
+spec:
+  ingressClassName: cloudflare-tunnel
+  rules:
+    - host: stg-ribonclock.iorin.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ribonclock-staging
+                port:
+                  name: http

@@ -70,31 +70,38 @@ export function resolveGroupId(rawId?: string | null): string | undefined {
 }
 
 /**
+ * Resolves a registered group ID from a request hostname, stripping an optional
+ * "stg-" prefix used by UI-only staging hosts (e.g. stg-ribonclock.iorin.net).
+ */
+export function resolveSubdomainGroupId(hostname: string): string | undefined {
+  const parts = hostname.trim().split('.');
+  if (parts.length < 3) return undefined;
+  const sub = parts[0].toLowerCase().replace(/^stg-/, '');
+  return resolveGroupId(sub);
+}
+
+/**
  * Resolves active group configuration dynamically:
  * 1. Checks URL search query (?group=xxx)
- * 2. Checks subdomain (e.g. ribonclock.iorin.net or legacy rincent.iorin.net -> ribonclock)
+ * 2. Checks subdomain (e.g. ribonclock.iorin.net or stg-ribonclock.iorin.net -> ribonclock)
  * 3. Falls back to DEFAULT_GROUP_ID ('ribonclock')
  */
-export function resolveCurrentGroup(): GroupConfig {
-  if (typeof window !== 'undefined' && window.location) {
+export function resolveCurrentGroup(urlLocation?: { hostname: string; search: string }): GroupConfig {
+  const loc = urlLocation || (typeof window !== 'undefined' && window.location ? window.location : null);
+  if (loc) {
     try {
       // 1. Query parameter
-      const params = new URLSearchParams(window.location.search);
+      const params = new URLSearchParams(loc.search || '');
       const groupParam = params.get('group');
       const resolvedFromParam = resolveGroupId(groupParam);
       if (resolvedFromParam && REGISTERED_GROUPS[resolvedFromParam]) {
         return REGISTERED_GROUPS[resolvedFromParam];
       }
 
-      // 2. Subdomain check (e.g. <subdomain>.iorin.net)
-      const hostname = window.location.hostname;
-      const parts = hostname.split('.');
-      if (parts.length >= 3) {
-        const sub = parts[0].toLowerCase();
-        const resolvedFromSub = resolveGroupId(sub);
-        if (resolvedFromSub && REGISTERED_GROUPS[resolvedFromSub]) {
-          return REGISTERED_GROUPS[resolvedFromSub];
-        }
+      // 2. Subdomain check (e.g. <subdomain>.iorin.net or stg-<subdomain>.iorin.net)
+      const resolvedFromSub = resolveSubdomainGroupId(loc.hostname || '');
+      if (resolvedFromSub && REGISTERED_GROUPS[resolvedFromSub]) {
+        return REGISTERED_GROUPS[resolvedFromSub];
       }
     } catch {
       // Fallback on any parser error
@@ -126,9 +133,7 @@ export function isPortalMode(urlLocation?: { hostname: string; search: string })
 
   const hasGroupParam = Boolean(searchParams.get('group'));
   if (!hasGroupParam) {
-    const parts = hostname.split('.');
-    const sub = parts.length >= 3 ? parts[0].toLowerCase() : '';
-    const hasRegisteredSubdomain = Boolean(resolveGroupId(sub));
+    const hasRegisteredSubdomain = Boolean(resolveSubdomainGroupId(hostname));
     if (!hasRegisteredSubdomain) {
       return true;
     }

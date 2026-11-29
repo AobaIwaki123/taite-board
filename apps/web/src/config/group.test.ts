@@ -95,4 +95,16 @@ test('isPortalMode identifies portal view routing conditions accurately', () => 
     isPortalMode({ hostname: 'dollykiss.iorin.net', search: '' }),
     false
   );
+  assert.equal(
+    isPortalMode({ hostname: 'stg-ribonclock.iorin.net', search: '' }),
+    false
+  );
+  assert.equal(
+    isPortalMode({ hostname: 'stg-ribonclock.iorin.net', search: '?view=portal' }),
+    true
+  );
+  assert.equal(
+    resolveCurrentGroup({ hostname: 'stg-ribonclock.iorin.net', search: '' }).id,
+    'ribonclock'
+  );
 });

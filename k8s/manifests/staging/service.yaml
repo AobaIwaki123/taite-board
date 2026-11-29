@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ribonclock-staging
+  labels:
+    app.kubernetes.io/name: ribonclock-staging
+spec:
+  selector:
+    app.kubernetes.io/name: ribonclock-staging
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
