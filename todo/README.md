@@ -24,7 +24,7 @@
 | **16** | [`16-image-overlap-deduplication.md`](16-image-overlap-deduplication.md) | 微妙に異なる重複画像・再圧縮画像の視覚重複排除強化（`cmd/monitor` 注入漏れ解消・`dist=9` 対策） | **完了（本番注入・判定強化・スクレイプ統合済み）** | `cmd/monitor/`, `internal/schedule/visual_dedupe.go`, `internal/scrape/` |
 | **17** | [`17-multi-event-post-and-parser-coverage.md`](17-multi-event-post-and-parser-coverage.md) | 1投稿複数イベント解析・自由記述 X ポスト網羅性強化と管理画面・名寄せ対応 | **可能（段階設計済み・独立着手可）** | `internal/resolve/`, `internal/parser/`, `internal/scrape/`, `AdminView.tsx` |
 | **18** | [`18-domain-access-load-and-ai-prometheus.md`](18-domain-access-load-and-ai-prometheus.md) | ドメイン別アクセス負荷メトリクス（`domain` ラベル）整理と AI 解析用 Prometheus 集計基盤 | **可能（独立着手可）** | `deploy/nginx.conf`, `internal/monitor/collector.go`, `scripts/` |
-| **19** | [`19-lightweight-release-branch-and-ui-staging.md`](19-lightweight-release-branch-and-ui-staging.md) | 軽量 `release` ブランチ運用と UI 専用 Staging（`stg-ribonclock.iorin.net`）導入 | **可能（独立着手可）** | `.github/workflows/`, `k8s/`, `scripts/` |
+| **19** | [`19-lightweight-release-branch-and-ui-staging.md`](19-lightweight-release-branch-and-ui-staging.md) | 軽量 `release` ブランチ運用と UI 専用 Staging（`stg-ribonclock.iorin.net`）導入 | **完了（Staging・`release` 分離・`promote.sh` 構築済み）** | `.github/workflows/`, `k8s/`, `scripts/` |
 | **20** | [`20-minimal-group-addition-and-gcs-registry.md`](20-minimal-group-addition-and-gcs-registry.md) | 最小グループ追加（3入力・TimeTree ID/URL パース）・GCS 優先 `groups.json` 統一と段階的自動化 | **可能（MVP先行・段階着手可）** | `internal/source/timetree/`, `cmd/timetree-sync/`, `cmd/taite/`, `internal/scrape/`, `internal/filter/`, `scripts/` |
 
 ## 共通の開発ルール・前提

@@ -12,7 +12,7 @@ import {
 export function navigateToGroup(groupId: string) {
   if (typeof window === 'undefined') return;
   const hostname = window.location.hostname.toLowerCase();
-  const isProd = hostname.endsWith('iorin.net') && !hostname.includes('localhost');
+  const isProd = hostname.endsWith('iorin.net') && !hostname.startsWith('stg-') && !hostname.includes('localhost');
   if (isProd) {
     window.location.href = `https://${groupId}.iorin.net`;
   } else {

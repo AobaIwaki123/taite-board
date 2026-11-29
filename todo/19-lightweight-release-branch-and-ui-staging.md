@@ -1,6 +1,6 @@
 # TODO-19: 軽量 release ブランチ運用と UI 専用 Staging (stg-ribonclock.iorin.net) 導入
 
-- **ステータス**: 未着手（設計方針合意により起票）
+- **ステータス**: 完了（UI 専用 Staging `stg-ribonclock.iorin.net`・`release` ブランチ・`promote.sh`・Staging `noindex` 実装済み）
 - **優先度**: 高（本番安定リリース制御・公開後デプロイ分離）
 - **目的**: サービス一般公開に伴い、試行錯誤中の UI 変更が即本番（`ribonclock.iorin.net` 等）へ波及するのを防ぎつつ、GCS・監視・定期バッチまで二重化する過剰な負債を避けた **UI 専用の軽量 Staging 環境** と **`release` ブランチベースの本番リリース運用** を確立する。
 

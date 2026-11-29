@@ -3,9 +3,12 @@ name: Deploy ribonclock
 on:
   push:
     branches:
-      - main
+      - release
     paths-ignore:
       - k8s/manifests/**
+      - k8s/argocd/**
+      - todo/**
+      - '**.md'
   workflow_dispatch:
     inputs:
       version:
