@@ -57,6 +57,10 @@ func main() {
 		runStats(os.Args[2:])
 	case "add-session":
 		runAddSession(os.Args[2:])
+	case "add-group":
+		runAddGroup(os.Args[2:])
+	case "sync-groups":
+		runSyncGroups(os.Args[2:])
 	case "session":
 		if len(os.Args) > 2 && os.Args[2] == "add" {
 			runAddSession(os.Args[3:])
@@ -99,6 +103,8 @@ The commands are:
   sort            Sort all sessions chronologically (date, live.start_time, id) and sync
   stats           Display ingestion funnel telemetry, filter metrics, and cost savings
   add-session     Add a new session with auto ID derivation (YYYYMMDD-N) and auto-sort
+  add-group       Scaffold a new group tenant (<id>.iorin.net) from minimal 3 inputs
+  sync-groups     Push/update data/groups.json entries in GCS for online config sync
   update-session  Update session photo rules, notes, official tweet URL, and auto-sync
   gcs             Push or pull public schedule JSON files with Google Cloud Storage
   build           Build web client bundle via Vite

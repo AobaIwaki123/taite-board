@@ -20,7 +20,11 @@ const defaultLumitreeBaseURL = "https://lumitree.aooba.net"
 
 var (
 	publicCalEventRegex = regexp.MustCompile(`^/public_calendars/([^/]+)/events/([^/?#]+)`)
+	publicCalRegex      = regexp.MustCompile(`^/public_calendars/([^/?#]+)(?:/.*)?$`)
 	shortEventRegex     = regexp.MustCompile(`^/p/([^/]+)/([^/?#]+)`)
+	shortCalRegex       = regexp.MustCompile(`^/(?:pc|p)/([^/?#]+)(?:/.*)?$`)
+	lumitreeCalRegex    = regexp.MustCompile(`^/api/v1/calendars/([^/?#]+)(?:/.*)?$`)
+	rawCalIDRegex       = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 	metaTagRegex        = regexp.MustCompile(`(?is)<meta\s+[^>]*?(?:property|name)=["']([^"']+)["'][^>]*?content=["']([^"']*)["'][^>]*?>`)
 	metaTagAltRegex     = regexp.MustCompile(`(?is)<meta\s+[^>]*?content=["']([^"']*)["'][^>]*?(?:property|name)=["']([^"']+)["'][^>]*?>`)
 )
@@ -67,6 +71,51 @@ func ExtractCalendarAndEventID(rawURL string) (string, string, bool) {
 		}
 	}
 	return "", "", false
+}
+
+// ParseCalendarID extracts a TimeTree public calendar ID from either a raw ID or supported URL.
+func ParseCalendarID(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", fmt.Errorf("timetree calendar id or url is empty")
+	}
+	if !strings.Contains(trimmed, "://") && !strings.ContainsAny(trimmed, "/?#") {
+		if !rawCalIDRegex.MatchString(trimmed) {
+			return "", fmt.Errorf("invalid timetree calendar id: %q", trimmed)
+		}
+		return trimmed, nil
+	}
+
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return "", fmt.Errorf("invalid timetree url: %q", trimmed)
+	}
+	host := strings.ToLower(u.Hostname())
+	var candidate string
+	switch host {
+	case "timetreeapp.com", "www.timetreeapp.com":
+		if m := publicCalRegex.FindStringSubmatch(u.Path); len(m) == 2 {
+			candidate = m[1]
+		}
+	case "timetr.ee", "www.timetr.ee":
+		if m := shortCalRegex.FindStringSubmatch(u.Path); len(m) == 2 {
+			candidate = m[1]
+		}
+	case "lumitree.aooba.net":
+		if m := lumitreeCalRegex.FindStringSubmatch(u.Path); len(m) == 2 {
+			candidate = m[1]
+		}
+	default:
+		if strings.HasPrefix(u.Path, "/api/v1/calendars/") {
+			if m := lumitreeCalRegex.FindStringSubmatch(u.Path); len(m) == 2 {
+				candidate = m[1]
+			}
+		}
+	}
+	if !rawCalIDRegex.MatchString(candidate) {
+		return "", fmt.Errorf("unsupported timetree url or invalid calendar id: %q", trimmed)
+	}
+	return candidate, nil
 }
 
 type lumitreeResponse struct {

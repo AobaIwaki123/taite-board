@@ -1,6 +1,7 @@
 package filter
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"github.com/AobaIwaki123/taite-board/internal/candidate"
+	"github.com/AobaIwaki123/taite-board/internal/gcs"
+	"github.com/AobaIwaki123/taite-board/internal/groups"
 	"github.com/AobaIwaki123/taite-board/internal/raw"
 )
 
@@ -50,33 +53,34 @@ var CommonKeywords = []string{
 	"タイムテーブル", "タイテ", "出演", "特典会", "ライブ", "フェス", "対バン", "単独",
 }
 
-// LoadRulesForGroup reads data/groups.json and builds group-specific FilterRules.
-func LoadRulesForGroup(groupsJSONPath string, groupID string) FilterRules {
+// RulesFromRegistry builds group-specific FilterRules from a parsed Registry.
+func RulesFromRegistry(reg groups.Registry, groupID string) FilterRules {
 	rules := DefaultRules
-	if groupsJSONPath == "" {
-		groupsJSONPath = "data/groups.json"
-	}
-	data, err := os.ReadFile(groupsJSONPath)
-	if err != nil {
-		return rules
-	}
-
-	var root struct {
-		Groups map[string]struct {
-			Aliases []string `json:"aliases"`
-		} `json:"groups"`
-	}
-	if err := json.Unmarshal(data, &root); err != nil {
-		return rules
-	}
-
-	if g, ok := root.Groups[groupID]; ok && len(g.Aliases) > 0 {
+	if g, ok := reg.Groups[groupID]; ok && len(g.Aliases) > 0 {
 		var combined []string
 		combined = append(combined, g.Aliases...)
 		combined = append(combined, CommonKeywords...)
 		rules.TargetKeywords = combined
 	}
 	return rules
+}
+
+// LoadRulesForGroup reads data/groups.json and builds group-specific FilterRules.
+func LoadRulesForGroup(groupsJSONPath string, groupID string) FilterRules {
+	reg, err := groups.LoadFile(groupsJSONPath)
+	if err != nil {
+		return DefaultRules
+	}
+	return RulesFromRegistry(reg, groupID)
+}
+
+// LoadRulesForGroupWithStore prefers GCS groups.json when configured and falls back to local disk.
+func LoadRulesForGroupWithStore(ctx context.Context, store gcs.ObjectStore, bucket, groupsJSONPath, groupID string) FilterRules {
+	reg, err := groups.Load(ctx, store, bucket, groups.DefaultRegistryPath, groupsJSONPath)
+	if err != nil {
+		return DefaultRules
+	}
+	return RulesFromRegistry(reg, groupID)
 }
 
 // FilterResult represents the evaluation decision.
