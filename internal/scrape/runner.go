@@ -14,6 +14,8 @@ import (
 
 	"github.com/AobaIwaki123/taite-board/internal/candidate"
 	"github.com/AobaIwaki123/taite-board/internal/filter"
+	"github.com/AobaIwaki123/taite-board/internal/gcs"
+	"github.com/AobaIwaki123/taite-board/internal/groups"
 	"github.com/AobaIwaki123/taite-board/internal/parser"
 	"github.com/AobaIwaki123/taite-board/internal/raw"
 	"github.com/AobaIwaki123/taite-board/internal/resolve"
@@ -117,35 +119,39 @@ type GroupConfig struct {
 
 // LoadGroupConfig reads x_account and optional x_user_id for a group from groups.json.
 func LoadGroupConfig(groupsJSONPath, groupID string) GroupConfig {
-	if groupsJSONPath == "" {
-		groupsJSONPath = "data/groups.json"
-	}
-	data, err := os.ReadFile(groupsJSONPath)
+	reg, err := groups.LoadFile(groupsJSONPath)
 	if err != nil {
 		return GroupConfig{}
 	}
-	var root struct {
-		Groups map[string]GroupConfig `json:"groups"`
-	}
-	if err := json.Unmarshal(data, &root); err != nil {
+	entry := reg.Groups[groupID]
+	return GroupConfig{XAccount: entry.XAccount, XUserID: entry.XUserID}
+}
+
+// LoadGroupConfigWithStore reads x_account/x_user_id preferring GCS groups.json when available.
+func LoadGroupConfigWithStore(ctx context.Context, store gcs.ObjectStore, bucket, groupsJSONPath, groupID string) GroupConfig {
+	reg, err := groups.Load(ctx, store, bucket, groups.DefaultRegistryPath, groupsJSONPath)
+	if err != nil {
 		return GroupConfig{}
 	}
-	return root.Groups[groupID]
+	entry := reg.Groups[groupID]
+	return GroupConfig{XAccount: entry.XAccount, XUserID: entry.XUserID}
 }
 
 // RunOptions configures one execution of the X scrape pipeline.
 type RunOptions struct {
-	Group            string
-	UserID           string // Override numeric X user ID when querying X API v2
-	SinceID          string // Explicit override; empty uses stored checkpoint
-	IgnoreCheckpoint bool
-	MaxResults       int
-	RequireMedia     *bool
-	MaxAgeHours      int
-	AutoUpsert       bool
-	DryRun           bool
-	GroupsJSONPath   string
-	EntitiesPath     string
+	Group              string
+	UserID             string // Override numeric X user ID when querying X API v2
+	SinceID            string // Explicit override; empty uses stored checkpoint
+	IgnoreCheckpoint   bool
+	MaxResults         int
+	RequireMedia       *bool
+	MaxAgeHours        int
+	AutoUpsert         bool
+	DryRun             bool
+	GroupsJSONPath     string
+	RegistryStore      gcs.ObjectStore
+	RegistryBucket     string
+	EntitiesPath       string
 	Source           TimelineSource
 	State              StateStore
 	Schedule           ScheduleAccessor
@@ -255,7 +261,7 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 		}
 	}
 
-	gCfg := LoadGroupConfig(opts.GroupsJSONPath, group)
+	gCfg := LoadGroupConfigWithStore(ctx, opts.RegistryStore, opts.RegistryBucket, opts.GroupsJSONPath, group)
 	targetUserID := strings.TrimSpace(opts.UserID)
 	if targetUserID == "" {
 		targetUserID = gCfg.XUserID
@@ -271,7 +277,7 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 		return nil, err
 	}
 
-	rules := filter.LoadRulesForGroup(opts.GroupsJSONPath, group)
+	rules := filter.LoadRulesForGroupWithStore(ctx, opts.RegistryStore, opts.RegistryBucket, opts.GroupsJSONPath, group)
 	if opts.RequireMedia != nil {
 		rules.RequireMedia = *opts.RequireMedia
 	}

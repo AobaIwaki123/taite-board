@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AobaIwaki123/taite-board/internal/gcs"
+	"github.com/AobaIwaki123/taite-board/internal/groups"
 	"github.com/AobaIwaki123/taite-board/internal/monitor"
 	"github.com/AobaIwaki123/taite-board/internal/schedule"
 	"github.com/AobaIwaki123/taite-board/internal/source/timetree"
@@ -20,7 +21,7 @@ import (
 // Command-line and group configuration are kept separate from the calendar
 // source and synchronization engine to support other callers and calendars.
 func main() {
-	groupsFile := flag.String("groups-file", "data/groups.json", "group configuration JSON")
+	groupsFile := flag.String("groups-file", groups.DefaultRegistryPath, "group configuration JSON")
 	group := flag.String("group", "all", "group ID or all")
 	bucket := flag.String("bucket", envOr("GCS_DATA_BUCKET", "taite-board-data"), "GCS data bucket")
 	months := flag.Int("months", 3, "number of calendar months, including current month")
@@ -40,14 +41,19 @@ func main() {
 		fail(fmt.Errorf("months must be between 1 and 12"))
 		os.Exit(2)
 	}
-	targets, err := readTargets(*groupsFile, *group)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	store, err := gcs.NewClientFromEnvOrMetadata(ctx)
 	if err != nil {
 		fail(err)
 		os.Exit(1)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	store, err := gcs.NewClientFromEnvOrMetadata(ctx)
+	reg, err := groups.Load(ctx, store, *bucket, groups.DefaultRegistryPath, *groupsFile)
+	if err != nil {
+		fail(err)
+		os.Exit(1)
+	}
+	targets, err := targetsFromRegistry(reg, *group)
 	if err != nil {
 		fail(err)
 		os.Exit(1)
@@ -67,7 +73,7 @@ func main() {
 	})
 	_ = json.NewEncoder(os.Stdout).Encode(summary)
 	if !*dryRun {
-		notify(webhook, formatSummary(summary, runErr))
+		notify(webhook, formatSummaryWithRegistry(summary, runErr, reg))
 	}
 	if runErr != nil {
 		fmt.Fprintln(os.Stderr, runErr)
@@ -89,19 +95,17 @@ func notify(webhook, text string) {
 }
 
 func formatSummary(summary timetreesync.Summary, runErr error) string {
+	return formatSummaryWithRegistry(summary, runErr, groups.Registry{})
+}
+
+func formatSummaryWithRegistry(summary timetreesync.Summary, runErr error, reg groups.Registry) string {
 	status := "完了"
 	if runErr != nil {
 		status = "一部失敗"
 	}
 	lines := []string{"TimeTree 同期 " + status}
 	for _, result := range summary.Results {
-		name := result.Group
-		switch name {
-		case "ribonclock":
-			name = "リボンクロック"
-		case "dollykiss":
-			name = "Dolly Kiss"
-		}
+		name := groups.DisplayName(reg, result.Group)
 		updated, pending := 0, result.Changed
 		if result.Written {
 			updated, pending = result.Changed, 0
@@ -125,30 +129,17 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
-func readTargets(path, requested string) ([]timetreesync.Target, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var doc struct {
-		Groups map[string]struct {
-			ID       string `json:"id"`
-			Calendar string `json:"timetree_id"`
-		} `json:"groups"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, err
-	}
+func targetsFromRegistry(reg groups.Registry, requested string) ([]timetreesync.Target, error) {
 	var targets []timetreesync.Target
-	for id, group := range doc.Groups {
+	for id, group := range reg.Groups {
 		if requested != "all" && requested != id {
 			continue
 		}
-		if group.ID != id {
+		if group.ID != "" && group.ID != id {
 			return nil, fmt.Errorf("group ID mismatch for %s", id)
 		}
-		if group.Calendar != "" {
-			targets = append(targets, timetreesync.Target{ID: id, CalendarID: group.Calendar})
+		if calID := strings.TrimSpace(group.TimeTreeID); calID != "" {
+			targets = append(targets, timetreesync.Target{ID: id, CalendarID: calID})
 		}
 	}
 	sort.Slice(targets, func(i, j int) bool { return targets[i].ID < targets[j].ID })

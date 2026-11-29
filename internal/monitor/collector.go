@@ -45,6 +45,7 @@ type ActivityEntry struct {
 	Timestamp          string `json:"timestamp"`
 	Action             string `json:"action"` // "promote" | "patch" | "intake_error" | "promote_error" | "patch_error"
 	Group              string `json:"group"`
+	GroupName          string `json:"group_name,omitempty"`
 	SessionID          string `json:"session_id"`
 	Date               string `json:"date"`
 	Title              string `json:"title"`

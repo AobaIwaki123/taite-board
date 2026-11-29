@@ -17,6 +17,7 @@ import (
 
 	"github.com/AobaIwaki123/taite-board/internal/candidate"
 	"github.com/AobaIwaki123/taite-board/internal/gcs"
+	"github.com/AobaIwaki123/taite-board/internal/groups"
 	"github.com/AobaIwaki123/taite-board/internal/parser"
 	"github.com/AobaIwaki123/taite-board/internal/raw"
 	"github.com/AobaIwaki123/taite-board/internal/reconcile"
@@ -1104,8 +1105,10 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			RequireMedia:     req.RequireMedia,
 			MaxAgeHours:      maxAge,
 			AutoUpsert:       req.AutoUpsert,
-			DryRun:           req.DryRun,
-			Source:           src,
+			DryRun:             req.DryRun,
+			RegistryStore:      cfg.Store,
+			RegistryBucket:     cfg.DataBucket,
+			Source:             src,
 			State:            scrapeStateStore(cfg),
 			Schedule:           &monitorScheduleAccessor{cfg: cfg, locker: locker},
 			AIParser:           aiClient,
@@ -1249,6 +1252,13 @@ func recordAndNotifyFailure(collector *Collector, cfg HandlerConfig, action, gro
 }
 
 func recordAndNotifyActivity(collector *Collector, cfg HandlerConfig, entry ActivityEntry) ActivityEntry {
+	if strings.TrimSpace(entry.GroupName) == "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		if reg, err := groups.Load(ctx, cfg.Store, cfg.DataBucket, groups.DefaultRegistryPath, groups.DefaultRegistryPath); err == nil {
+			entry.GroupName = groups.DisplayName(reg, entry.Group)
+		}
+		cancel()
+	}
 	webhookURL := strings.TrimSpace(cfg.WebhookURL)
 	if webhookURL == "" {
 		entry.NotificationStatus = "skipped_unconfigured"

@@ -35,14 +35,17 @@ func FormatDiscordNotification(entry ActivityEntry) string {
 		actionLabel = "[失敗] 名寄せ・重複整理エラー"
 	}
 
-	groupLabel := entry.Group
-	switch entry.Group {
-	case "ribonclock", "":
-		groupLabel = "リボンクロック"
-	case "dollykiss":
-		groupLabel = "Dolly Kiss"
-	case "all":
-		groupLabel = "全グループ"
+	groupLabel := strings.TrimSpace(entry.GroupName)
+	if groupLabel == "" {
+		groupLabel = entry.Group
+		switch entry.Group {
+		case "ribonclock", "":
+			groupLabel = "リボンクロック"
+		case "dollykiss":
+			groupLabel = "Dolly Kiss"
+		case "all":
+			groupLabel = "全グループ"
+		}
 	}
 
 	var lines []string
