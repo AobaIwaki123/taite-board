@@ -1197,3 +1197,42 @@ func TestServer_ConcurrentPromotePreservesAllSessions(t *testing.T) {
 		t.Fatalf("expected all 3 concurrent sessions preserved without lost updates, got %d", len(doc.Sessions))
 	}
 }
+
+func TestServer_IntakeReturnsMultiEventCandidatesAndSplitImageIndices(t *testing.T) {
+	fetcher := &mockFetcher{
+		post: &raw.Post{
+			Source:   "x",
+			SourceID: "2126617104392806525",
+			URL:      "https://x.com/Ribbon_Clock/status/2126617104392806525",
+			Text: `①『はなまるっVol.161』
+🗓11/29(日)
+📍渋谷RING
+🎤12:30-12:50
+②『アイコレ』
+📍横浜ランドマークホール
+🎤18:30-18:55`,
+			Images: []string{"img0.jpg", "img1.jpg", "img2.jpg", "img3.jpg"},
+		},
+	}
+	handler := NewHandlerWithDependencies(NewCollector("test-v1"), fetcher, nil)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/intake", strings.NewReader(`{"url":"https://x.com/Ribbon_Clock/status/2126617104392806525"}`))
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var res candidate.IntakeResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Candidates) != 2 {
+		t.Fatalf("expected 2 candidates returned from /api/intake, got %d", len(res.Candidates))
+	}
+	if res.Candidate.Title != "はなまるっVol.161" || res.Candidates[1].Title != "アイコレ" {
+		t.Errorf("unexpected titles: %+v", res.Candidates)
+	}
+	if len(res.Candidates[1].ImageIndices) != 2 || res.Candidates[1].ImageIndices[0] != 2 {
+		t.Errorf("expected second event image indices [2 3], got %v", res.Candidates[1].ImageIndices)
+	}
+}

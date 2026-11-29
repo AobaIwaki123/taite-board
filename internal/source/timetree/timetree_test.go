@@ -74,6 +74,42 @@ func TestExtractCalendarAndEventID(t *testing.T) {
 	}
 }
 
+func TestParseCalendarID(t *testing.T) {
+	valid := []struct {
+		input string
+		want  string
+	}{
+		{input: "ribbon_clock", want: "ribbon_clock"},
+		{input: "  lui_17707 ", want: "lui_17707"},
+		{input: "https://timetreeapp.com/public_calendars/ribbon_clock", want: "ribbon_clock"},
+		{input: "https://www.timetreeapp.com/public_calendars/dolly_kiss/?foo=1", want: "dolly_kiss"},
+		{input: "https://timetreeapp.com/public_calendars/ribbon_clock/events/3093691568935820727", want: "ribbon_clock"},
+		{input: "https://timetr.ee/pc/dolly_kiss", want: "dolly_kiss"},
+		{input: "https://timetr.ee/p/ribbon_clock/3093691568935820727", want: "ribbon_clock"},
+		{input: "https://lumitree.aooba.net/api/v1/calendars/ribbon_clock/events?page=1", want: "ribbon_clock"},
+	}
+	for _, tc := range valid {
+		got, err := ParseCalendarID(tc.input)
+		if err != nil || got != tc.want {
+			t.Errorf("ParseCalendarID(%q) = (%q, %v), want (%q, nil)", tc.input, got, err, tc.want)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"   ",
+		"bad/id",
+		"has spaces",
+		"https://x.com/Ribbon_Clock/status/123",
+		"https://timetreeapp.com/users/me",
+	}
+	for _, raw := range invalid {
+		if got, err := ParseCalendarID(raw); err == nil {
+			t.Errorf("ParseCalendarID(%q) succeeded with %q, expected error", raw, got)
+		}
+	}
+}
+
 func TestClient_FetchPost_LumitreeAndFallback(t *testing.T) {
 	lumiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

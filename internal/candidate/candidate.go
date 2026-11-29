@@ -59,22 +59,25 @@ type EventCandidate struct {
 	PhotoDevice      string `json:"photo_device,omitempty"`
 	PhotoNotes       string `json:"photo_notes,omitempty"`
 	SpecialNotes     string `json:"special_notes,omitempty"`
+	EventStatus      string `json:"event_status,omitempty"`
+	ImageIndices     []int  `json:"image_indices,omitempty"`
 	IsPatch          bool   `json:"is_patch,omitempty"`
 }
 
 // IntakeResult encapsulates the result of fetching and resolving a post.
 type IntakeResult struct {
-	Source         string          `json:"source"`
-	SourceID       string          `json:"source_id"`
-	URL            string          `json:"url"`
-	Author         string          `json:"author"`
-	Text           string          `json:"text"`
-	Images         []string        `json:"images"`
-	RawFingerprint string          `json:"raw_fingerprint"`
-	NeedsAI        bool            `json:"needs_ai"`
-	Status         CandidateStatus `json:"status"`
-	Candidate      EventCandidate  `json:"candidate"`
-	Evidence       []Evidence      `json:"evidence"`
+	Source         string           `json:"source"`
+	SourceID       string           `json:"source_id"`
+	URL            string           `json:"url"`
+	Author         string           `json:"author"`
+	Text           string           `json:"text"`
+	Images         []string         `json:"images"`
+	RawFingerprint string           `json:"raw_fingerprint"`
+	NeedsAI        bool             `json:"needs_ai"`
+	Status         CandidateStatus  `json:"status"`
+	Candidate      EventCandidate   `json:"candidate"`
+	Candidates     []EventCandidate `json:"candidates,omitempty"`
+	Evidence       []Evidence       `json:"evidence"`
 }
 
 // ComputeRawFingerprint generates SHA-256(source + source_id + normalized_text + ordered_images).

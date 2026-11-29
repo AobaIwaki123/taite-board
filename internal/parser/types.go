@@ -38,15 +38,16 @@ type UsageStats struct {
 
 // ParseResponse conforms to Section 9.2 of the Cloud Run AI Parser specification.
 type ParseResponse struct {
-	RequestID     string                   `json:"request_id"`
-	Status        candidate.CandidateStatus `json:"status"`
-	ParserVersion string                   `json:"parser_version"`
-	ModelID       string                   `json:"model_id"`
-	PromptVersion string                   `json:"prompt_version"`
-	Candidate     candidate.EventCandidate `json:"candidate"`
-	Evidence      []candidate.Evidence     `json:"evidence"`
-	Usage         UsageStats               `json:"usage"`
-	Error         string                   `json:"error,omitempty"`
+	RequestID     string                     `json:"request_id"`
+	Status        candidate.CandidateStatus  `json:"status"`
+	ParserVersion string                     `json:"parser_version"`
+	ModelID       string                     `json:"model_id"`
+	PromptVersion string                     `json:"prompt_version"`
+	Candidate     candidate.EventCandidate   `json:"candidate"`
+	Candidates    []candidate.EventCandidate `json:"candidates,omitempty"`
+	Evidence      []candidate.Evidence       `json:"evidence"`
+	Usage         UsageStats                 `json:"usage"`
+	Error         string                     `json:"error,omitempty"`
 }
 
 // VisionParser defines the interface for AI timetable extraction.

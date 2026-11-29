@@ -18,6 +18,7 @@ import (
 // LogEntry represents an anonymous Nginx access log entry.
 type LogEntry struct {
 	Timestamp string `json:"ts"`
+	Domain    string `json:"domain,omitempty"`
 	Route     string `json:"route"`
 	Status    int    `json:"status"`
 }
@@ -25,6 +26,7 @@ type LogEntry struct {
 // RequestRecord stores a single recent request record.
 type RequestRecord struct {
 	Time   string `json:"time"`
+	Domain string `json:"domain,omitempty"`
 	Route  string `json:"route"`
 	Status int    `json:"status"`
 }
@@ -43,6 +45,7 @@ type ActivityEntry struct {
 	Timestamp          string `json:"timestamp"`
 	Action             string `json:"action"` // "promote" | "patch" | "intake_error" | "promote_error" | "patch_error"
 	Group              string `json:"group"`
+	GroupName          string `json:"group_name,omitempty"`
 	SessionID          string `json:"session_id"`
 	Date               string `json:"date"`
 	Title              string `json:"title"`
@@ -66,6 +69,7 @@ type StatsSnapshot struct {
 	LastHourCount        int64                    `json:"last_hour_count"`
 	ErrorRate            float64                  `json:"error_rate"`
 	ByRoute              map[string]int64         `json:"by_route"`
+	ByDomain             map[string]int64         `json:"by_domain"`
 	ByStatus             map[string]int64         `json:"by_status"`
 	Hourly               []HourlyCount            `json:"hourly"`
 	RecentRequests       []RequestRecord          `json:"recent_requests"`
@@ -77,6 +81,12 @@ type StatsSnapshot struct {
 	DiscordNotifyEnabled bool                     `json:"discord_notify_enabled"`
 }
 
+type requestMetricKey struct {
+	Domain string
+	Route  string
+	Status string
+}
+
 // Collector collects, aggregates, and stores access statistics in memory.
 type Collector struct {
 	mu            sync.RWMutex
@@ -84,7 +94,8 @@ type Collector struct {
 	startTime     time.Time
 	totalRequests int64
 
-	byRouteStatus map[string]int64 // "document:200" -> count
+	byMetric      map[requestMetricKey]int64
+	byDomain      map[string]int64
 	byRoute       map[string]int64 // "document" -> count
 	byStatusGroup map[string]int64 // "2xx", "3xx", "4xx", "5xx" -> count
 	hourly        map[string]int64 // "2006-01-02 15:00" -> total count
@@ -116,7 +127,8 @@ func NewCollector(version string) *Collector {
 	return &Collector{
 		version:            version,
 		startTime:          time.Now(),
-		byRouteStatus:      make(map[string]int64),
+		byMetric:           make(map[requestMetricKey]int64),
+		byDomain:           make(map[string]int64),
 		byRoute:            make(map[string]int64),
 		byStatusGroup:      make(map[string]int64),
 		hourly:             make(map[string]int64),
@@ -437,6 +449,25 @@ func (c *Collector) RecentIntakes() []candidate.IntakeResult {
 	return out
 }
 
+func normalizeMetricDomain(raw string) string {
+	d := strings.ToLower(strings.TrimSpace(raw))
+	if d == "" {
+		return "unknown"
+	}
+	if len(d) > 32 {
+		return "other"
+	}
+	for i := 0; i < len(d); i++ {
+		ch := d[i]
+		isLower := ch >= 'a' && ch <= 'z'
+		isDigit := ch >= '0' && ch <= '9'
+		if !isLower && !isDigit && ch != '-' && ch != '_' {
+			return "other"
+		}
+	}
+	return d
+}
+
 // ProcessLine parses a single JSON line and updates metrics.
 func (c *Collector) ProcessLine(line string) error {
 	line = strings.TrimSpace(line)
@@ -458,7 +489,9 @@ func (c *Collector) ProcessLine(line string) error {
 	if route == "" {
 		route = "other"
 	}
+	domain := normalizeMetricDomain(entry.Domain)
 	c.byRoute[route]++
+	c.byDomain[domain]++
 
 	statusGroup := "other"
 	switch {
@@ -473,8 +506,12 @@ func (c *Collector) ProcessLine(line string) error {
 	}
 	c.byStatusGroup[statusGroup]++
 
-	key := fmt.Sprintf("%s:%d", route, entry.Status)
-	c.byRouteStatus[key]++
+	mKey := requestMetricKey{
+		Domain: domain,
+		Route:  route,
+		Status: fmt.Sprintf("%d", entry.Status),
+	}
+	c.byMetric[mKey]++
 
 	// Parse timestamp for hourly bucket (Asia/Tokyo)
 	jst := time.FixedZone("Asia/Tokyo", 9*60*60)
@@ -492,6 +529,7 @@ func (c *Collector) ProcessLine(line string) error {
 	// Append to recent ring buffer
 	rec := RequestRecord{
 		Time:   t.Format("15:04:05"),
+		Domain: domain,
 		Route:  route,
 		Status: entry.Status,
 	}
@@ -562,6 +600,12 @@ func (c *Collector) Snapshot() StatsSnapshot {
 		routes[k] = v
 	}
 
+	// Clone byDomain map
+	domains := make(map[string]int64, len(c.byDomain))
+	for k, v := range c.byDomain {
+		domains[k] = v
+	}
+
 	// Clone byStatusGroup map
 	statuses := make(map[string]int64, len(c.byStatusGroup))
 	for k, v := range c.byStatusGroup {
@@ -592,6 +636,7 @@ func (c *Collector) Snapshot() StatsSnapshot {
 		LastHourCount:        c.hourly[lastHourKey],
 		ErrorRate:            errorRate,
 		ByRoute:              routes,
+		ByDomain:             domains,
 		ByStatus:             statuses,
 		Hourly:               hourlyList,
 		RecentRequests:       recentReversed,
@@ -614,18 +659,23 @@ func (c *Collector) PrometheusMetrics() string {
 	sb.WriteString("# HELP ribonclock_http_requests_total Total HTTP requests handled by Ribbon Clock Nginx.\n")
 	sb.WriteString("# TYPE ribonclock_http_requests_total counter\n")
 
-	keys := make([]string, 0, len(c.byRouteStatus))
-	for k := range c.byRouteStatus {
+	keys := make([]requestMetricKey, 0, len(c.byMetric))
+	for k := range c.byMetric {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].Domain != keys[j].Domain {
+			return keys[i].Domain < keys[j].Domain
+		}
+		if keys[i].Route != keys[j].Route {
+			return keys[i].Route < keys[j].Route
+		}
+		return keys[i].Status < keys[j].Status
+	})
 
 	for _, k := range keys {
-		parts := strings.Split(k, ":")
-		if len(parts) == 2 {
-			sb.WriteString(fmt.Sprintf("ribonclock_http_requests_total{route=\"%s\",status=\"%s\"} %d\n",
-				parts[0], parts[1], c.byRouteStatus[k]))
-		}
+		sb.WriteString(fmt.Sprintf("ribonclock_http_requests_total{domain=\"%s\",route=\"%s\",status=\"%s\"} %d\n",
+			k.Domain, k.Route, k.Status, c.byMetric[k]))
 	}
 
 	sb.WriteString("\n# HELP ribonclock_monitor_uptime_seconds Uptime of the access monitor service.\n")

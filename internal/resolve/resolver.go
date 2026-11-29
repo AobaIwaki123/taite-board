@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/AobaIwaki123/taite-board/internal/candidate"
@@ -62,6 +63,8 @@ var (
 	monthDayDateRegex = regexp.MustCompile(`(\d{1,2})[月/](\d{1,2})日?`)
 
 	liveTimeRegex      = regexp.MustCompile(`(?i)(?:LIVE|出演|出番|本番|ライブ)\s*[:：]?\s*(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})`)
+	liveStartOnlyRegex = regexp.MustCompile(`(?i)(?:LIVE|出演|出番|本番|ライブ)\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~〜ー―-](?:\s*$|\s|[(（※])`)
+	openStartLineRegex = regexp.MustCompile(`(?i)(?:OPEN|START|開場|開演)`)
 	benefitTimeRegex   = regexp.MustCompile(`(?i)(?:特典会|物販|終演後物販|並行物販)\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})[）)]?(?:\s*[（(]([^）)\n\r]+)[）)])?`)
 	venueFallbackRegex = regexp.MustCompile(`(?i)(?:会場|場所)\s*[:：]?\s*([^\n\r]+)`)
 	genericTimeRegex   = regexp.MustCompile(`(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})`)
@@ -72,6 +75,8 @@ var (
 	photoSongRegex      = regexp.MustCompile(`(?i)(?:(?:撮影可能曲|撮可曲|撮影曲|撮可)[^\n【『「｢]{0,20}(?:\n[^\n【『「｢]{0,20})?[【『「｢]([^】』」｣\n\r]+)[】』」｣])|(?:[【『「｢]([^】』」｣\n\r]+)[】』」｣]\s*(?:のみ)?\s*(?:動画|静止画|写真)?\s*(?:の)?\s*(?:撮影可能|撮影OK|撮可))`)
 	photoSongNumberRx   = regexp.MustCompile(`(?:^|[^\d])(?:第\s*)?(\d{1,2})\s*曲目?`)
 	photoGeneralRegex   = regexp.MustCompile(`(?i)(?:全曲)?(?:動画|静止画|写真)(?:の)?(?:撮影可能|撮影OK|撮可)`)
+	photoStillOnlyRegex = regexp.MustCompile(`(?i)(?:静止画のみ|動画禁止|動画撮影不可|動画NG)`)
+	photoDeniedRegex    = regexp.MustCompile(`(?i)(?:全面撮影禁止|撮影禁止|撮影NG|撮影不可|撮可なし)`)
 )
 
 // NormalizeText standardizes full-width digits, punctuation, and whitespace into standard ASCII.
@@ -96,6 +101,10 @@ func NormalizeText(s string) string {
 
 // Resolve analyzes post text and image metadata, returning an EventCandidate and evidence list.
 func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandidate, []candidate.Evidence, bool) {
+	return r.resolveSingleWithTime(text, images, time.Time{})
+}
+
+func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime time.Time) (candidate.EventCandidate, []candidate.Evidence, bool) {
 	norm := NormalizeText(text)
 	var cand candidate.EventCandidate
 	var evidences []candidate.Evidence
@@ -173,27 +182,50 @@ func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandida
 			Confidence: 1.0,
 		})
 	} else if m := monthDayDateRegex.FindStringSubmatch(norm); len(m) == 3 {
-		// Default to year 2026
+		// Default to year 2026 (or refTime year when supplied)
+		year := 2026
+		if !refTime.IsZero() {
+			year = refTime.Year()
+		}
 		month, _ := strconv.Atoi(m[1])
 		day, _ := strconv.Atoi(m[2])
-		cand.Date = fmt.Sprintf("2026-%02d-%02d", month, day)
+		cand.Date = fmt.Sprintf("%04d-%02d-%02d", year, month, day)
 		evidences = append(evidences, candidate.Evidence{
 			Field:      "date",
 			Source:     "text",
 			Quote:      m[0],
 			Confidence: 0.9,
 		})
+	} else if !refTime.IsZero() {
+		if relDate, quote, ok := resolveRelativeDate(norm, refTime); ok {
+			cand.Date = relDate
+			evidences = append(evidences, candidate.Evidence{
+				Field:      "date",
+				Source:     "text",
+				Quote:      quote,
+				Confidence: 0.85,
+			})
+		}
 	}
 
-	// 4. Resolve Live Time
-	if m := liveTimeRegex.FindStringSubmatch(norm); len(m) == 3 {
+	// 4. Resolve Live Time (including multiple slots and open-ended start times)
+	liveMatches := liveTimeRegex.FindAllStringSubmatch(norm, -1)
+	if len(liveMatches) > 0 {
+		cand.LiveStartRaw = padTime(liveMatches[0][1])
+		cand.LiveEndRaw = padTime(liveMatches[0][2])
+		evidences = append(evidences, candidate.Evidence{
+			Field:      "live_start_raw",
+			Source:     "text",
+			Quote:      liveMatches[0][0],
+			Confidence: 0.95,
+		})
+	} else if m := liveStartOnlyRegex.FindStringSubmatch(norm); len(m) == 2 {
 		cand.LiveStartRaw = padTime(m[1])
-		cand.LiveEndRaw = padTime(m[2])
 		evidences = append(evidences, candidate.Evidence{
 			Field:      "live_start_raw",
 			Source:     "text",
 			Quote:      m[0],
-			Confidence: 0.95,
+			Confidence: 0.85,
 		})
 	}
 
@@ -247,19 +279,24 @@ func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandida
 	// Extract Clean Title (prefer quoted event title, ignoring photo song lines)
 	cand.Title = extractCleanTitle(text)
 
-	// If no liveTime found yet, check genericTimeRegex if not benefit
+	// If no liveTime found yet, check genericTimeRegex ignoring OPEN/START-only lines and benefit times
 	if cand.LiveStartRaw == "" {
-		if m := genericTimeRegex.FindStringSubmatch(norm); len(m) == 3 {
-			// Ensure it's not the benefit time we just found
-			if padTime(m[1]) != cand.BenefitStartRaw {
-				cand.LiveStartRaw = padTime(m[1])
-				cand.LiveEndRaw = padTime(m[2])
-				evidences = append(evidences, candidate.Evidence{
-					Field:      "live_start_raw",
-					Source:     "text",
-					Quote:      m[0],
-					Confidence: 0.8,
-				})
+		for _, line := range strings.Split(norm, "\n") {
+			if openStartLineRegex.MatchString(line) && !strings.Contains(line, "出演") && !strings.Contains(line, "LIVE") && !strings.Contains(line, "出番") {
+				continue
+			}
+			if m := genericTimeRegex.FindStringSubmatch(line); len(m) == 3 {
+				if padTime(m[1]) != cand.BenefitStartRaw {
+					cand.LiveStartRaw = padTime(m[1])
+					cand.LiveEndRaw = padTime(m[2])
+					evidences = append(evidences, candidate.Evidence{
+						Field:      "live_start_raw",
+						Source:     "text",
+						Quote:      m[0],
+						Confidence: 0.8,
+					})
+					break
+				}
 			}
 		}
 	}
@@ -284,14 +321,26 @@ func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandida
 		}
 	}
 
-	// Photo song extraction (e.g. 『シャイニーデイズ』のみ動画撮影可能 / 撮影可能曲：【未来へのファンファーレ】動画撮影OK)
-	if song, songNum, matchLine, ok := ExtractPhotoSongDetails(text); ok {
+	// Photo song & fine-grained photo policy extraction
+	if photoDeniedRegex.MatchString(text) {
+		denied := false
+		cand.PhotoAllowed = &denied
+		cand.PhotoNotes = strings.TrimSpace(photoDeniedRegex.FindString(text))
+		evidences = append(evidences, candidate.Evidence{
+			Field:      "photo_allowed",
+			Source:     "text",
+			Quote:      cand.PhotoNotes,
+			Confidence: 0.95,
+		})
+	} else if song, songNum, matchLine, ok := ExtractPhotoSongDetails(text); ok {
 		cand.PhotoSong = song
 		cand.PhotoSongNumber = songNum
 		allowed := true
 		cand.PhotoAllowed = &allowed
 
-		if strings.Contains(matchLine, "動画") {
+		if photoStillOnlyRegex.MatchString(text) || strings.Contains(matchLine, "静止画") {
+			cand.PhotoDevice = "still_only"
+		} else if strings.Contains(matchLine, "動画") {
 			cand.PhotoDevice = "video_ok"
 		} else {
 			cand.PhotoDevice = "photo_ok"
@@ -308,7 +357,9 @@ func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandida
 		if strings.Contains(m[0], "全曲") {
 			cand.PhotoSong = "全曲"
 		}
-		if strings.Contains(m[0], "動画") {
+		if photoStillOnlyRegex.MatchString(text) || strings.Contains(m[0], "静止画") {
+			cand.PhotoDevice = "still_only"
+		} else if strings.Contains(m[0], "動画") {
 			cand.PhotoDevice = "video_ok"
 		} else {
 			cand.PhotoDevice = "photo_ok"
@@ -319,21 +370,48 @@ func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandida
 			Quote:      m[0],
 			Confidence: 0.9,
 		})
+	} else if m := photoStillOnlyRegex.FindStringSubmatch(text); len(m) > 0 {
+		allowed := true
+		cand.PhotoAllowed = &allowed
+		cand.PhotoDevice = "still_only"
+		evidences = append(evidences, candidate.Evidence{
+			Field:      "photo_allowed",
+			Source:     "text",
+			Quote:      m[0],
+			Confidence: 0.9,
+		})
 	}
 
-	// 6.5 Extract Special Notes (operational caveats, cashback, member lineup, multiple live slots)
+	// 6.5 Extract Special Notes + multi-slot / cancellation/postponement guards
+	cand.EventStatus = detectEventStatus(text)
+	var extraNotes []string
+	if cand.EventStatus == "cancelled" {
+		extraNotes = append(extraNotes, "開催中止・出演辞退の告知")
+	} else if cand.EventStatus == "postponed" {
+		extraNotes = append(extraNotes, "開催延期・変更の告知")
+	}
+	if len(liveMatches) > 1 {
+		var slots []string
+		for _, lm := range liveMatches {
+			slots = append(slots, padTime(lm[1])+"-"+padTime(lm[2]))
+		}
+		extraNotes = append(extraNotes, "出演枠: "+strings.Join(slots, " / "))
+	}
 	if notes := ExtractSpecialNotes(text, SpecialNotesOptions{Title: cand.Title}); notes != "" {
-		cand.SpecialNotes = notes
+		extraNotes = append(extraNotes, notes)
+	}
+	if len(extraNotes) > 0 {
+		cand.SpecialNotes = strings.Join(extraNotes, " / ")
 		evidences = append(evidences, candidate.Evidence{
 			Field:      "special_notes",
 			Source:     "text",
-			Quote:      notes,
+			Quote:      cand.SpecialNotes,
 			Confidence: 0.85,
 		})
 	}
 
-	// If no live start time but perk or photo info is present, mark as patch
-	if cand.LiveStartRaw == "" && (cand.AdmissionBonus != "" || cand.PhotoSong != "" || cand.PhotoAllowed != nil) {
+	// If no live start time but perk, photo info, or status change is present, mark as patch
+	if cand.LiveStartRaw == "" && (cand.AdmissionBonus != "" || cand.PhotoSong != "" || cand.PhotoAllowed != nil || cand.EventStatus != "") {
 		cand.IsPatch = true
 	}
 

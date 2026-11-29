@@ -49,6 +49,8 @@ interface IntakeCandidate {
   photo_song_number?: number;
   photo_device?: string;
   special_notes?: string;
+  event_status?: string;
+  image_indices?: number[];
 }
 
 interface IntakeItem {
@@ -60,6 +62,7 @@ interface IntakeItem {
   images?: string[];
   needs_ai?: boolean;
   candidate?: IntakeCandidate;
+  candidates?: IntakeCandidate[];
 }
 
 interface QueueForm {
@@ -93,6 +96,9 @@ interface QueueEntry {
   detailsOpen: boolean;
   item: IntakeItem | null;
   form: QueueForm;
+  selectedImageIndices: number[];
+  subEventIndex?: number;
+  subEventTotal?: number;
 }
 
 interface AdminSessionSummary {
@@ -203,6 +209,24 @@ function deriveFormFromItem(item: IntakeItem): QueueForm {
     notes: c.special_notes || '',
     targetSessionId: '',
   };
+}
+
+function resolveInitialImageIndices(images: string[], cand?: IntakeCandidate): number[] {
+  if (!images || images.length === 0) return [];
+  const raw = cand?.image_indices;
+  if (Array.isArray(raw) && raw.length > 0) {
+    const valid = Array.from(new Set(raw.filter((i) => Number.isInteger(i) && i >= 0 && i < images.length)));
+    if (valid.length > 0) return valid;
+  }
+  return images.map((_, i) => i);
+}
+
+function getSelectedImages(entry: QueueEntry): string[] {
+  const images = entry.item?.images || [];
+  if (images.length === 0) return [];
+  return entry.selectedImageIndices
+    .filter((idx) => idx >= 0 && idx < images.length)
+    .map((idx) => images[idx]);
 }
 
 function emptyForm(): QueueForm {
@@ -368,7 +392,8 @@ export function AdminView() {
     }));
   };
 
-  const runAiParse = async (qid: number, item: IntakeItem) => {
+  const runAiParse = async (qid: number, item: IntakeItem, overrideImages?: string[]) => {
+    const targetImages = overrideImages ?? (item.images || []);
     updateEntry(qid, (e) => ({ ...e, aiRunning: true, commitError: '' }));
     try {
       const res = await authorizedAdminFetch('/intake/ai-parse', {
@@ -376,7 +401,7 @@ export function AdminView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           source_id: item.source_id || '',
-          images: item.images || [],
+          images: targetImages,
           text: item.text || '',
         }),
       });
@@ -450,6 +475,7 @@ export function AdminView() {
       detailsOpen: false,
       item: null,
       form: emptyForm(),
+      selectedImageIndices: [],
     }));
     setSeq(nextId);
     setUrlsInput('');
@@ -467,17 +493,62 @@ export function AdminView() {
           throw new Error(data?.error || `取得に失敗しました (HTTP ${res.status})`);
         }
 
-        const derived = deriveFormFromItem(data);
-        updateEntry(entry.qid, (prev) => ({
-          ...prev,
-          status: 'ready',
-          item: data,
-          form: derived,
-          detailsOpen: hasOptionalDetails(derived),
-        }));
+        const candList =
+          Array.isArray(data.candidates) && data.candidates.length > 0
+            ? data.candidates
+            : [data.candidate || {}];
 
-        if (data.needs_ai && Array.isArray(data.images) && data.images.length > 0) {
-          await runAiParse(entry.qid, data);
+        if (candList.length === 1) {
+          const singleItem: IntakeItem = { ...data, candidate: candList[0] };
+          const derived = deriveFormFromItem(singleItem);
+          const selIdx = resolveInitialImageIndices(singleItem.images || [], candList[0]);
+          updateEntry(entry.qid, (prev) => ({
+            ...prev,
+            status: 'ready',
+            item: singleItem,
+            form: derived,
+            selectedImageIndices: selIdx,
+            detailsOpen: hasOptionalDetails(derived),
+          }));
+
+          if (data.needs_ai && Array.isArray(data.images) && data.images.length > 0) {
+            const picked = selIdx.map((i) => data.images![i]).filter(Boolean);
+            await runAiParse(entry.qid, singleItem, picked);
+          }
+        } else {
+          const extraQids = candList.slice(1).map(() => nextId++);
+          setSeq(nextId);
+          const expanded: QueueEntry[] = candList.map((cand, idx) => {
+            const subItem: IntakeItem = { ...data, candidate: cand };
+            const derived = deriveFormFromItem(subItem);
+            const selIdx = resolveInitialImageIndices(subItem.images || [], cand);
+            return {
+              qid: idx === 0 ? entry.qid : extraQids[idx - 1],
+              url: entry.url,
+              status: 'ready',
+              aiRunning: false,
+              error: '',
+              commitError: '',
+              detailsOpen: hasOptionalDetails(derived),
+              item: subItem,
+              form: derived,
+              selectedImageIndices: selIdx,
+              subEventIndex: idx + 1,
+              subEventTotal: candList.length,
+            };
+          });
+          setQueue((prev) => prev.flatMap((q) => (q.qid === entry.qid ? expanded : [q])));
+
+          if (data.needs_ai && Array.isArray(data.images) && data.images.length > 0) {
+            for (const sub of expanded) {
+              if (!sub.form.liveStart) {
+                const picked = getSelectedImages(sub);
+                if (picked.length > 0 && sub.item) {
+                  await runAiParse(sub.qid, sub.item, picked);
+                }
+              }
+            }
+          }
         }
       } catch (err) {
         updateEntry(entry.qid, (prev) => ({
@@ -506,6 +577,7 @@ export function AdminView() {
         detailsOpen: false,
         item: { source: 'manual', source_id: `manual-${Date.now()}`, url: '', text: '', images: [] },
         form: emptyForm(),
+        selectedImageIndices: [],
       },
     ]);
   };
@@ -547,6 +619,7 @@ export function AdminView() {
         detailsOpen: false,
         item: sampleItem,
         form: derived,
+        selectedImageIndices: resolveInitialImageIndices(sampleItem.images || [], sampleItem.candidate),
       },
     ]);
   };
@@ -577,8 +650,8 @@ export function AdminView() {
           booth: f.booth.trim(),
           ticket_url: f.ticketUrl.trim(),
           ticket_prices: parseTicketPricesInput(f.ticketPrices),
-          image_url: entry.item?.images?.[0] || '',
-          images: entry.item?.images || [],
+          image_url: getSelectedImages(entry)[0] || '',
+          images: getSelectedImages(entry),
           admission_bonus: f.bonus.trim(),
           photo_song: f.photoSong.trim(),
           photo_song_number: songNum,
@@ -679,6 +752,7 @@ export function AdminView() {
         detailsOpen: pending.status === 'ambiguous' || hasOptionalDetails(derived),
         item: mergedItem,
         form: derived,
+        selectedImageIndices: resolveInitialImageIndices(mergedItem.images || [], mergedItem.candidate),
       },
     ]);
   };
@@ -1013,6 +1087,11 @@ export function AdminView() {
                     {/* カード上端: 最小限の操作 */}
                     <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/5">
                       <div class="flex items-center gap-2 min-w-0">
+                        {entry.subEventTotal && entry.subEventTotal > 1 && (
+                          <span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/30 text-[10px] font-bold text-rose-200 shrink-0">
+                            イベント {entry.subEventIndex}/{entry.subEventTotal}
+                          </span>
+                        )}
                         {entry.aiRunning && (
                           <span class="flex items-center gap-1 text-xs font-bold text-amber-300">
                             <Icon icon={RefreshCw} class="w-3.5 h-3.5 animate-spin" />
@@ -1035,8 +1114,8 @@ export function AdminView() {
                         {images.length > 0 && entry.item && (
                           <button
                             type="button"
-                            disabled={entry.aiRunning}
-                            onClick={() => void runAiParse(entry.qid, entry.item!)}
+                            disabled={entry.aiRunning || entry.selectedImageIndices.length === 0}
+                            onClick={() => void runAiParse(entry.qid, entry.item!, getSelectedImages(entry))}
                             class="px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs font-bold text-amber-300 disabled:opacity-50"
                           >
                             AI再解析
@@ -1053,26 +1132,49 @@ export function AdminView() {
                       </div>
                     </div>
 
-                    {/* 添付画像 & 原文 */}
+                    {/* 添付画像（個別イベントごとの選択チェック付き） & 原文 */}
                     {(images.length > 0 || entry.item?.text) && (
                       <div class="space-y-2">
                         {images.length > 0 && (
                           <div class="flex gap-2 overflow-x-auto no-scrollbar">
-                            {images.map((img) => (
-                              <a
-                                key={img}
-                                href={img}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="shrink-0"
-                              >
-                                <img
-                                  src={img}
-                                  alt="添付画像"
-                                  class="w-20 h-20 object-cover rounded-xl border border-white/10"
-                                />
-                              </a>
-                            ))}
+                            {images.map((img, idx) => {
+                              const checked = entry.selectedImageIndices.includes(idx);
+                              return (
+                                <div key={`${img}-${idx}`} class="shrink-0 flex flex-col items-center gap-1">
+                                  <a
+                                    href={img}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class={`block rounded-xl overflow-hidden border transition-opacity ${
+                                      checked ? 'border-rose-400/70 opacity-100' : 'border-white/10 opacity-40'
+                                    }`}
+                                  >
+                                    <img
+                                      src={img}
+                                      alt={`添付画像 ${idx + 1}`}
+                                      class="w-20 h-20 object-cover"
+                                    />
+                                  </a>
+                                  <label class="inline-flex items-center gap-1 text-[11px] text-stone-300 cursor-pointer select-none">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(ev) => {
+                                        const isOn = (ev.target as HTMLInputElement).checked;
+                                        updateEntry(entry.qid, (prev) => {
+                                          const next = isOn
+                                            ? Array.from(new Set([...prev.selectedImageIndices, idx])).sort((a, b) => a - b)
+                                            : prev.selectedImageIndices.filter((n) => n !== idx);
+                                          return { ...prev, selectedImageIndices: next };
+                                        });
+                                      }}
+                                      class="accent-rose-500"
+                                    />
+                                    <span>#{idx + 1}</span>
+                                  </label>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                         {entry.item?.text && (

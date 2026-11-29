@@ -16,12 +16,12 @@ func TestCollector_ProcessLine(t *testing.T) {
 
 	today := time.Now().Format("2006-01-02")
 
-	// Sample JSON log lines
+	// Sample JSON log lines (mix of domain-tagged and legacy domain-less lines)
 	lines := []string{
-		fmt.Sprintf(`{"ts":"%sT15:00:00+09:00","route":"document","status":200}`, today),
-		fmt.Sprintf(`{"ts":"%sT15:05:00+09:00","route":"schedule","status":200}`, today),
+		fmt.Sprintf(`{"ts":"%sT15:00:00+09:00","domain":"ribonclock","route":"document","status":200}`, today),
+		fmt.Sprintf(`{"ts":"%sT15:05:00+09:00","domain":"dollykiss","route":"schedule","status":200}`, today),
 		fmt.Sprintf(`{"ts":"%sT15:10:00+09:00","route":"asset","status":304}`, today),
-		fmt.Sprintf(`{"ts":"%sT15:15:00+09:00","route":"other","status":404}`, today),
+		fmt.Sprintf(`{"ts":"%sT15:15:00+09:00","domain":"weird host header","route":"other","status":404}`, today),
 		``, // empty line
 		`invalid json`,
 	}
@@ -56,12 +56,22 @@ func TestCollector_ProcessLine(t *testing.T) {
 		t.Errorf("expected 25.0%% error rate, got %f", snap.ErrorRate)
 	}
 
-	prom := c.PrometheusMetrics()
-	if !strings.Contains(prom, `ribonclock_http_requests_total{route="document",status="200"} 1`) {
-		t.Errorf("prometheus metrics missing document:200 counter:\n%s", prom)
+	if snap.ByDomain["ribonclock"] != 1 || snap.ByDomain["dollykiss"] != 1 || snap.ByDomain["unknown"] != 1 || snap.ByDomain["other"] != 1 {
+		t.Errorf("unexpected ByDomain breakdown: %+v", snap.ByDomain)
 	}
-	if !strings.Contains(prom, `ribonclock_http_requests_total{route="other",status="404"} 1`) {
-		t.Errorf("prometheus metrics missing other:404 counter:\n%s", prom)
+
+	prom := c.PrometheusMetrics()
+	if !strings.Contains(prom, `ribonclock_http_requests_total{domain="ribonclock",route="document",status="200"} 1`) {
+		t.Errorf("prometheus metrics missing ribonclock document:200 counter:\n%s", prom)
+	}
+	if !strings.Contains(prom, `ribonclock_http_requests_total{domain="dollykiss",route="schedule",status="200"} 1`) {
+		t.Errorf("prometheus metrics missing dollykiss schedule:200 counter:\n%s", prom)
+	}
+	if !strings.Contains(prom, `ribonclock_http_requests_total{domain="unknown",route="asset",status="304"} 1`) {
+		t.Errorf("prometheus metrics missing legacy domain=unknown fallback counter:\n%s", prom)
+	}
+	if !strings.Contains(prom, `ribonclock_http_requests_total{domain="other",route="other",status="404"} 1`) {
+		t.Errorf("prometheus metrics missing sanitized other:404 counter:\n%s", prom)
 	}
 }
 
