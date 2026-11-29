@@ -4,10 +4,10 @@ metadata:
   name: taite-board-staging
   namespace: argocd
   annotations:
-    argocd-image-updater.argocd.argoproj.io/image-list: web=ghcr.io/aobaiwaki123/taite-board
-    argocd-image-updater.argocd.argoproj.io/web.update-strategy: alphabetical
-    argocd-image-updater.argocd.argoproj.io/web.allow-tags: regexp:^stg-[0-9]{14}$
-    argocd-image-updater.argocd.argoproj.io/write-back-method: argocd
+    argocd-image-updater.argoproj.io/image-list: web=ghcr.io/aobaiwaki123/taite-board
+    argocd-image-updater.argoproj.io/web.update-strategy: alphabetical
+    argocd-image-updater.argoproj.io/web.allow-tags: regexp:^stg-[0-9]{14}$
+    argocd-image-updater.argoproj.io/write-back-method: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
