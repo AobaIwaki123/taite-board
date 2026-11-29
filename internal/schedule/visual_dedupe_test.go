@@ -202,3 +202,89 @@ func TestVisualDedupePrefersXOverTimeTreeWhenTimeTreeCameFirst(t *testing.T) {
 		t.Fatalf("expected untouched session 20261101-1 to keep 2 images")
 	}
 }
+
+func uniformGrid(val float64) [16][16]float64 {
+	var g [16][16]float64
+	for y := 0; y < 16; y++ {
+		for x := 0; x < 16; x++ {
+			g[y][x] = val
+		}
+	}
+	return g
+}
+
+func TestIsVisuallyDuplicate_NearDuplicateLowMAEVsDistinctPage(t *testing.T) {
+	base := ImageSignature{
+		Hash:        0x0000000000000000,
+		Grid:        uniformGrid(100),
+		AspectRatio: 0.707,
+		Valid:       true,
+	}
+	// Hamming dist=9, MAE=6.0, arDelta=0.000 -> catches edited/recompressed duplicate flyer (e.g. 20261123-1 pattern)
+	nearDup := ImageSignature{
+		Hash:        0x01ff,
+		Grid:        uniformGrid(106),
+		AspectRatio: 0.707,
+		Valid:       true,
+	}
+	if !IsVisuallyDuplicate(base, nearDup) {
+		t.Fatal("expected dist=9 low-MAE same-aspect flyer to match as visually duplicate")
+	}
+
+	// Hamming dist=10, MAE=18.88, arDelta=0.000 -> distinct flyer vs timetable (e.g. 20261104-1 pattern) MUST NOT match
+	distinctTimetable := ImageSignature{
+		Hash:        0x03ff,
+		Grid:        uniformGrid(118.88),
+		AspectRatio: 0.707,
+		Valid:       true,
+	}
+	if IsVisuallyDuplicate(base, distinctTimetable) {
+		t.Fatal("expected dist=10 high-MAE timetable not to match flyer")
+	}
+}
+
+func TestVisualDedupe_PreservesSpecificTimetableMetadataOnUpgrade(t *testing.T) {
+	raw := []byte(`{
+  "schema_version": 1,
+  "timezone": "Asia/Tokyo",
+  "sessions": [
+    {
+      "id": "20261130-1",
+      "image_url": "https://attachments.timetreeapp.com/tt-table.jpg",
+      "images": [
+        {"type": "timetable", "label": "タイムテーブル", "url": "https://attachments.timetreeapp.com/tt-table.jpg"},
+        {"type": "flyer", "label": "告知画像", "url": "https://pbs.twimg.com/media/x-table.jpg?name=large"}
+      ]
+    }
+  ]
+}`)
+	fp := &stubFingerprinter{
+		sigs: map[string]ImageSignature{
+			"https://attachments.timetreeapp.com/tt-table.jpg":    {Hash: 0x000000000000001f, AspectRatio: 0.707, Valid: true},
+			"https://pbs.twimg.com/media/x-table.jpg?name=large":  {Hash: 0x0000000000000000, AspectRatio: 0.707, Valid: true},
+		},
+	}
+	out, removed, err := VisualDedupeSessionByIDBytes(context.Background(), raw, "20261130-1", fp)
+	if err != nil {
+		t.Fatalf("VisualDedupeSessionByIDBytes: %v", err)
+	}
+	if removed != 1 {
+		t.Fatalf("expected 1 duplicate removed, got %d", removed)
+	}
+	var doc struct {
+		Sessions []struct {
+			Images []struct {
+				Type  string `json:"type"`
+				Label string `json:"label"`
+				URL   string `json:"url"`
+			} `json:"images"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	got := doc.Sessions[0].Images[0]
+	if got.URL != "https://pbs.twimg.com/media/x-table.jpg?name=large" || got.Type != "timetable" || got.Label != "タイムテーブル" {
+		t.Fatalf("expected X URL inheriting timetable metadata, got %+v", got)
+	}
+}
