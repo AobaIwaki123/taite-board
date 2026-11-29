@@ -15,6 +15,7 @@ import (
 
 	"github.com/AobaIwaki123/taite-board/internal/gcs"
 	"github.com/AobaIwaki123/taite-board/internal/monitor"
+	"github.com/AobaIwaki123/taite-board/internal/schedule"
 	"github.com/AobaIwaki123/taite-board/internal/syncapi"
 	"github.com/AobaIwaki123/taite-board/internal/version"
 )
@@ -78,14 +79,7 @@ func main() {
 	webhookURL := strings.TrimSpace(os.Getenv("DISCORD_WEBHOOK_URL"))
 	collector.SetDiscordNotifyEnabled(webhookURL != "")
 
-	handler := monitor.NewHandlerWithConfig(collector, nil, nil, monitor.HandlerConfig{
-		Store:           gcsStore,
-		DataBucket:      dataBucket,
-		StateBucket:     stateBucket,
-		WebhookURL:      webhookURL,
-		CloudRunJob:     strings.TrimSpace(os.Getenv("CLOUD_RUN_RECONCILE_JOB")),
-		CloudRunAPIBase: strings.TrimSpace(os.Getenv("CLOUD_RUN_API_BASE")),
-	})
+	handler := monitor.NewHandlerWithConfig(collector, nil, nil, buildMonitorHandlerConfig(gcsStore, dataBucket, stateBucket, webhookURL))
 
 	// Metrics Server (port 9090, separate port for internal Prometheus scraping)
 	metricsMux := http.NewServeMux()
@@ -146,6 +140,18 @@ func main() {
 	_ = syncServer.Shutdown(shutdownCtx)
 	_ = metricsServer.Shutdown(shutdownCtx)
 	slog.Info("Monitor cleanly stopped")
+}
+
+func buildMonitorHandlerConfig(store gcs.ObjectStore, dataBucket, stateBucket, webhookURL string) monitor.HandlerConfig {
+	return monitor.HandlerConfig{
+		Store:              store,
+		DataBucket:         dataBucket,
+		StateBucket:        stateBucket,
+		WebhookURL:         webhookURL,
+		CloudRunJob:        strings.TrimSpace(os.Getenv("CLOUD_RUN_RECONCILE_JOB")),
+		CloudRunAPIBase:    strings.TrimSpace(os.Getenv("CLOUD_RUN_API_BASE")),
+		ImageFingerprinter: schedule.NewHTTPImageFingerprinter(8 * time.Second),
+	}
 }
 
 func getEnv(key, fallback string) string {

@@ -147,10 +147,11 @@ type RunOptions struct {
 	GroupsJSONPath   string
 	EntitiesPath     string
 	Source           TimelineSource
-	State            StateStore
-	Schedule         ScheduleAccessor
-	AIParser         AIParserClient
-	NowFunc          func() time.Time
+	State              StateStore
+	Schedule           ScheduleAccessor
+	AIParser           AIParserClient
+	ImageFingerprinter schedule.ImageFingerprinter
+	NowFunc            func() time.Time
 }
 
 // ItemOutcome captures the pipeline decision for a single fetched post.
@@ -342,6 +343,11 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 		canAutoUpsert := opts.AutoUpsert && opts.Schedule != nil && len(schedBytes) > 0 && cand.Date != "" && (!needsAI || cand.IsPatch)
 		if canAutoUpsert {
 			updatedBytes, sessID, uErr := applyUpsertFromCandidate(schedBytes, cand, post)
+			if uErr == nil && opts.ImageFingerprinter != nil {
+				if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sessID, opts.ImageFingerprinter); dedupeErr == nil {
+					updatedBytes = deduped
+				}
+			}
 			switch {
 			case uErr == nil:
 				if rep, vErr := validate.ValidateBytes(updatedBytes); vErr == nil && rep != nil && rep.IsValid {

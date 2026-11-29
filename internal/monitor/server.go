@@ -1107,8 +1107,9 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 			DryRun:           req.DryRun,
 			Source:           src,
 			State:            scrapeStateStore(cfg),
-			Schedule:         &monitorScheduleAccessor{cfg: cfg, locker: locker},
-			AIParser:         aiClient,
+			Schedule:           &monitorScheduleAccessor{cfg: cfg, locker: locker},
+			AIParser:           aiClient,
+			ImageFingerprinter: cfg.ImageFingerprinter,
 		})
 		if err != nil {
 			writeJSONError(w, http.StatusUnprocessableEntity, err.Error())

@@ -15,6 +15,7 @@ import (
 	"github.com/AobaIwaki123/taite-board/internal/filter"
 	"github.com/AobaIwaki123/taite-board/internal/parser"
 	"github.com/AobaIwaki123/taite-board/internal/raw"
+	"github.com/AobaIwaki123/taite-board/internal/schedule"
 )
 
 type roundTripFunc func(req *http.Request) (*http.Response, error)
@@ -319,4 +320,101 @@ type stubAIParser struct{}
 
 func (stubAIParser) Parse(_ context.Context, _ *raw.Post) (*parser.ParseResponse, error) {
 	return nil, nil
+}
+
+type stubFingerprinter map[string]schedule.ImageSignature
+
+func (s stubFingerprinter) Fingerprint(_ context.Context, rawURL string) (schedule.ImageSignature, error) {
+	sig, ok := s[rawURL]
+	if !ok {
+		return schedule.ImageSignature{}, errors.New("unknown url")
+	}
+	return sig, nil
+}
+
+func TestRunner_AutoUpsertRunsVisualDedupe(t *testing.T) {
+	tmp := t.TempDir()
+	statePath := filepath.Join(tmp, "scrape_state.json")
+	schedPath := filepath.Join(tmp, "schedule.json")
+	now := time.Date(2026, 11, 29, 19, 0, 0, 0, time.FixedZone("JST", 9*3600))
+
+	initialSched := `{
+		"schema_version": 1,
+		"generated_at": "2026-11-28T00:00:00Z",
+		"timezone": "Asia/Tokyo",
+		"target_group": {"name": "リボンクロック"},
+		"sessions": [
+			{
+				"id": "20261130-1",
+				"date": "2026-11-30",
+				"title": "Girls Carnival vol.15",
+				"venue": {"name": "日暮里ネコシアター"},
+				"live": {"start_time": "18:35", "end_time": "18:55"},
+				"benefit": {"type": "並行", "start_time": "19:05", "end_time": "20:05"},
+				"ticket": {"platform": "", "url": null, "prices": []},
+				"image_url": "https://attachments.timetreeapp.com/tt-flyer.jpg",
+				"images": [
+					{"type": "flyer", "label": "告知画像", "url": "https://attachments.timetreeapp.com/tt-flyer.jpg"}
+				],
+				"source_refs": []
+			}
+		]
+	}`
+	if err := os.WriteFile(schedPath, []byte(initialSched), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	runner, _ := NewRunner("")
+	src := &URLListSource{
+		URLs: []string{"https://x.com/Ribbon_Clock/status/901"},
+		Fetcher: &stubPostFetcher{
+			posts: map[string]*raw.Post{
+				"https://x.com/Ribbon_Clock/status/901": {
+					Source:    "x",
+					SourceID:  "901",
+					URL:       "https://x.com/Ribbon_Clock/status/901",
+					Text:      "11/30(月) 日暮里ネコシアター Girls Carnival vol.15\n出演 18:35-18:55\n特典会 19:05-20:05",
+					Images:    []string{"https://pbs.twimg.com/media/x-flyer.jpg?name=large"},
+					FetchedAt: now.Format(time.RFC3339),
+				},
+			},
+		},
+	}
+
+	report, err := runner.Run(context.Background(), RunOptions{
+		Group:      "ribonclock",
+		Source:     src,
+		State:      &FileStateStore{Path: statePath},
+		Schedule:   &FileScheduleAccessor{Path: schedPath},
+		AutoUpsert: true,
+		ImageFingerprinter: stubFingerprinter{
+			"https://attachments.timetreeapp.com/tt-flyer.jpg":   {Hash: 0x000000000000000f, AspectRatio: 0.707, Valid: true},
+			"https://pbs.twimg.com/media/x-flyer.jpg?name=large": {Hash: 0x0000000000000000, AspectRatio: 0.707, Valid: true},
+		},
+		NowFunc: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if report.AutoUpsertedCount != 1 {
+		t.Fatalf("expected 1 auto_upserted, got %+v", report)
+	}
+
+	updated, err := os.ReadFile(schedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Sessions []struct {
+			Images []struct {
+				URL string `json:"url"`
+			} `json:"images"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(updated, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions[0].Images) != 1 || doc.Sessions[0].Images[0].URL != "https://pbs.twimg.com/media/x-flyer.jpg?name=large" {
+		t.Fatalf("expected visual dedupe during auto_upsert to collapse to X image, got %+v", doc.Sessions[0].Images)
+	}
 }

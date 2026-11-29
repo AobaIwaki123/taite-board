@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
@@ -17,11 +18,14 @@ import (
 )
 
 const (
-	visualMaxHammingDist  = 8
-	visualMaxMAE16        = 7.0
-	visualMaxAspectDelta  = 0.12
-	maxVisualImageBytes   = 16 << 20
-	visualMinLumaContrast = 2.0 // minimum [0..255] luma contrast to compute perceptual hash
+	visualMaxHammingDist     = 8
+	visualNearHammingDist    = 12
+	visualMaxMAE16           = 7.0
+	visualNearMaxMAE16       = 6.5
+	visualMaxAspectDelta     = 0.12
+	visualNearMaxAspectDelta = 0.03
+	maxVisualImageBytes      = 16 << 20
+	visualMinLumaContrast    = 2.0 // minimum [0..255] luma contrast to compute perceptual hash
 )
 
 // ImageSignature summarizes an image's aspect ratio, 16x16 luma grid, and 64-bit dHash.
@@ -216,18 +220,22 @@ func gridMAE16(a, b [16][16]float64) float64 {
 	return total / 256.0
 }
 
-// IsVisuallyDuplicate returns true when two valid signatures share aspect ratio, dHash, and 16x16 luma grid within thresholds.
+// IsVisuallyDuplicate returns true when two valid signatures match within strict
+// re-encode thresholds or tight near-duplicate bounds (low MAE and aspect ratio delta).
 func IsVisuallyDuplicate(a, b ImageSignature) bool {
 	if !a.Valid || !b.Valid {
 		return false
 	}
-	if math.Abs(a.AspectRatio-b.AspectRatio) > visualMaxAspectDelta {
+	arDelta := math.Abs(a.AspectRatio - b.AspectRatio)
+	if arDelta > visualMaxAspectDelta {
 		return false
 	}
-	if bits.OnesCount64(a.Hash^b.Hash) > visualMaxHammingDist {
-		return false
+	dist := bits.OnesCount64(a.Hash ^ b.Hash)
+	mae := gridMAE16(a.Grid, b.Grid)
+	if dist <= visualMaxHammingDist {
+		return mae <= visualMaxMAE16
 	}
-	return gridMAE16(a.Grid, b.Grid) <= visualMaxMAE16
+	return dist <= visualNearHammingDist && arDelta <= visualNearMaxAspectDelta && mae <= visualNearMaxMAE16
 }
 
 type keptVisualImage struct {
@@ -298,6 +306,7 @@ func VisualDedupeSession(ctx context.Context, sMap map[string]interface{}, fp Im
 		}
 		if dupIdx >= 0 {
 			existing := &kept[dupIdx]
+			mergeImageMetadata(existing.entry, im)
 			if imageSourceRank(u) > imageSourceRank(existing.url) {
 				oldURL := existing.url
 				existing.entry["url"] = u
@@ -402,4 +411,17 @@ func visualDedupeScheduleBytesFiltered(ctx context.Context, raw []byte, targetSe
 		return nil, 0, err
 	}
 	return out, totalRemoved, nil
+}
+
+// mergeImageMetadata preserves specific image role metadata (such as timetable)
+// when deduplicating across generic and specifically labelled entries.
+func mergeImageMetadata(keptEntry, droppedEntry map[string]interface{}) {
+	if stringField(keptEntry, "type") != "timetable" && stringField(droppedEntry, "type") == "timetable" {
+		keptEntry["type"] = "timetable"
+	}
+	keptLabel := strings.TrimSpace(stringField(keptEntry, "label"))
+	droppedLabel := strings.TrimSpace(stringField(droppedEntry, "label"))
+	if (keptLabel == "" || keptLabel == "告知画像") && droppedLabel != "" && droppedLabel != "告知画像" {
+		keptEntry["label"] = droppedLabel
+	}
 }

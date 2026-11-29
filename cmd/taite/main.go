@@ -664,8 +664,9 @@ func runScrape(args []string) {
 		EntitiesPath:     *entitiesFile,
 		Source:           src,
 		State:            &scrape.FileStateStore{Path: *stateFile},
-		Schedule:         &scrape.FileScheduleAccessor{Path: targetSchedule},
-		AIParser:         aiClient,
+		Schedule:           &scrape.FileScheduleAccessor{Path: targetSchedule},
+		AIParser:           aiClient,
+		ImageFingerprinter: schedule.NewHTTPImageFingerprinter(10 * time.Second),
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Scrape run failed: %v\n", err)
