@@ -62,12 +62,15 @@ var (
 	fullYearDateRegex = regexp.MustCompile(`(20\d\d)[年/.-](\d{1,2})[月/.-](\d{1,2})`)
 	monthDayDateRegex = regexp.MustCompile(`(\d{1,2})[月/](\d{1,2})日?`)
 
-	liveTimeRegex      = regexp.MustCompile(`(?i)(?:LIVE|出演|出番|本番|ライブ)\s*[:：]?\s*(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})`)
-	liveStartOnlyRegex = regexp.MustCompile(`(?i)(?:LIVE|出演|出番|本番|ライブ)\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~〜ー―-](?:\s*$|\s|[(（※])`)
-	openStartLineRegex = regexp.MustCompile(`(?i)(?:OPEN|START|開場|開演)`)
-	benefitTimeRegex   = regexp.MustCompile(`(?i)(?:特典会|物販|終演後物販|並行物販)\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})[）)]?(?:\s*[（(]([^）)\n\r]+)[）)])?`)
-	venueFallbackRegex = regexp.MustCompile(`(?i)(?:会場|場所)\s*[:：]?\s*([^\n\r]+)`)
-	genericTimeRegex   = regexp.MustCompile(`(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})`)
+	liveTimeRegex        = regexp.MustCompile(`(?i)(?:LIVE|出演|出番|本番|ライブ)\s*[:：]?\s*(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})`)
+	liveStartOnlyRegex   = regexp.MustCompile(`(?i)(?:LIVE|出演|出番|本番|ライブ)\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~〜ー―-](?:\s*$|\s|[(（※])`)
+	micOpenRegex         = regexp.MustCompile(`(?i)🎤\s*(?:開演|START)\s*[:：]?\s*(\d{1,2}:\d{2})(?:\s*[-~〜ー―]\s*(\d{1,2}:\d{2}))?`)
+	openStartLineRegex   = regexp.MustCompile(`(?i)(?:OPEN|START|開場|開演)`)
+	nonLiveTimeLineRegex = regexp.MustCompile(`(?i)(?:前物販|物販|特典会|販売開始|発売開始|チケ発|OPEN|開場|受付)`)
+	benefitTimeRegex     = regexp.MustCompile(`(?i)(?:特典会|終演後物販|並行物販|物販)(?:\s*[（(]([^）)\n\r]+)[）)])?\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})[）)]?(?:\s*[（(]([^）)\n\r]+)[）)])?`)
+	benefitStartRegex    = regexp.MustCompile(`(?i)(?:特典会|終演後物販|並行物販|物販)(?:\s*[（(]([^）)\n\r]+)[）)])?\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[~〜ー―-]`)
+	venueFallbackRegex   = regexp.MustCompile(`(?i)(?:会場|場所)\s*[:：]?\s*([^\n\r]+)`)
+	genericTimeRegex     = regexp.MustCompile(`(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})`)
 
 	admissionBonusRegex = regexp.MustCompile(`(?i)(?:入場特典|お目当て特典|指名入場特典|動員特典|来場特典|🎁|🎀入場特典決定🎀)\s*[:：]?\s*([^\n\r]+)`)
 	titleQuoteRegex     = regexp.MustCompile(`[『「｢]([^』」｣\n\r]+)[』」｣]`)
@@ -227,28 +230,64 @@ func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime t
 			Quote:      m[0],
 			Confidence: 0.85,
 		})
-	}
-
-	// 5. Resolve Benefit Time & Booth
-	if m := benefitTimeRegex.FindStringSubmatch(norm); len(m) >= 3 {
-		cand.BenefitStartRaw = padTime(m[1])
-		cand.BenefitEndRaw = padTime(m[2])
+	} else if m := micOpenRegex.FindStringSubmatch(norm); len(m) >= 2 {
+		cand.LiveStartRaw = padTime(m[1])
+		if len(m) >= 3 && m[2] != "" {
+			cand.LiveEndRaw = padTime(m[2])
+		}
 		evidences = append(evidences, candidate.Evidence{
-			Field:      "benefit_start_raw",
+			Field:      "live_start_raw",
 			Source:     "text",
 			Quote:      m[0],
-			Confidence: 0.95,
+			Confidence: 0.85,
 		})
-		if len(m) >= 4 && strings.TrimSpace(m[3]) != "" {
-			cand.BenefitBoothRaw = strings.TrimSpace(m[3])
+	}
+
+	// 5. Resolve Benefit Time & Booth (skipping pre-merch 前物販 lines, which belong in special_notes)
+	for _, line := range strings.Split(norm, "\n") {
+		if strings.Contains(line, "前物販") {
+			continue
+		}
+		if m := benefitTimeRegex.FindStringSubmatch(line); len(m) >= 4 {
+			cand.BenefitStartRaw = padTime(m[2])
+			cand.BenefitEndRaw = padTime(m[3])
 			evidences = append(evidences, candidate.Evidence{
-				Field:      "benefit_booth_raw",
+				Field:      "benefit_start_raw",
 				Source:     "text",
-				Quote:      cand.BenefitBoothRaw,
+				Quote:      m[0],
+				Confidence: 0.95,
+			})
+			booth := strings.TrimSpace(m[4])
+			if booth == "" {
+				booth = strings.TrimSpace(m[1])
+			}
+			if booth != "" {
+				cand.BenefitBoothRaw = booth
+				evidences = append(evidences, candidate.Evidence{
+					Field:      "benefit_booth_raw",
+					Source:     "text",
+					Quote:      cand.BenefitBoothRaw,
+					Confidence: 0.9,
+				})
+			} else if strings.Contains(m[0], "終演後") {
+				cand.BenefitBoothRaw = "終演後"
+			}
+			break
+		}
+		if m := benefitStartRegex.FindStringSubmatch(line); len(m) >= 3 {
+			cand.BenefitStartRaw = padTime(m[2])
+			evidences = append(evidences, candidate.Evidence{
+				Field:      "benefit_start_raw",
+				Source:     "text",
+				Quote:      m[0],
 				Confidence: 0.9,
 			})
-		} else if strings.Contains(m[0], "終演後") {
-			cand.BenefitBoothRaw = "終演後"
+			if booth := strings.TrimSpace(m[1]); booth != "" {
+				cand.BenefitBoothRaw = booth
+			} else if strings.Contains(m[0], "終演後") {
+				cand.BenefitBoothRaw = "終演後"
+			}
+			break
 		}
 	}
 
@@ -279,9 +318,12 @@ func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime t
 	// Extract Clean Title (prefer quoted event title, ignoring photo song lines)
 	cand.Title = extractCleanTitle(text)
 
-	// If no liveTime found yet, check genericTimeRegex ignoring OPEN/START-only lines and benefit times
+	// If no liveTime found yet, check genericTimeRegex ignoring OPEN/START, pre-merch, merch, benefit, and ticket sale lines
 	if cand.LiveStartRaw == "" {
 		for _, line := range strings.Split(norm, "\n") {
+			if nonLiveTimeLineRegex.MatchString(line) {
+				continue
+			}
 			if openStartLineRegex.MatchString(line) && !strings.Contains(line, "出演") && !strings.Contains(line, "LIVE") && !strings.Contains(line, "出番") {
 				continue
 			}
