@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -108,5 +109,52 @@ func TestResolve_FreeformCoverage_RelativeDateOpenStartCancelAndPhotoPolicy(t *t
 	denied, _, _ := r.Resolve("『ワンマン』\n12/15(火)\n出演 19:00-20:00\n本日は全面撮影禁止となります。", nil)
 	if denied.PhotoAllowed == nil || *denied.PhotoAllowed {
 		t.Errorf("expected PhotoAllowed=false on 全面撮影禁止, got %v", denied.PhotoAllowed)
+	}
+}
+
+func TestResolve_Regression_1206PreMerchAndOpenStart(t *testing.T) {
+	r, err := NewResolver("")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Regression test for Tweet 2127311671094091937 (2026-12-06 神楽あゆ生誕祭)
+	text := `🎂『神楽あゆ生誕祭』❤️
+
+🗓️日付：12/6（日）
+🎪会場：ANTHEM AKIBA
+
+📸前物販（あゆのみ）：16:30〜17:30
+🎤開演：18:30〜
+📸特典会：20:00〜
+※あゆ以外のメンバーの特典会は、21:00までとなります。
+
+🎟️チケット
+♡前方エリア：¥4,000
+♡通常エリア：¥2,000
+♡当日券：各チケット+¥500
+※各チケット+1D 
+
+❤︎チケットは明日12/1（火）22:00〜販売開始！❤︎
+https://ticketdive.com/event/VyebhDsTYgTZU6uQYfxc`
+
+	cand, _, _ := r.Resolve(text, []string{"img1.jpg", "img2.jpg"})
+	if cand.Date != "2026-12-06" {
+		t.Errorf("expected date 2026-12-06, got %q", cand.Date)
+	}
+	if cand.LiveStartRaw != "18:30" || cand.LiveEndRaw != "" {
+		t.Errorf("pre-merch 16:30-17:30 must NOT hijack live time; expected 18:30/empty, got %q-%q", cand.LiveStartRaw, cand.LiveEndRaw)
+	}
+	if cand.BenefitStartRaw != "20:00" {
+		t.Errorf("expected BenefitStartRaw=20:00, got %q", cand.BenefitStartRaw)
+	}
+	if !strings.Contains(cand.SpecialNotes, "前物販") || !strings.Contains(cand.SpecialNotes, "16:30-17:30") {
+		t.Errorf("expected pre-merch preserved in SpecialNotes, got %q", cand.SpecialNotes)
+	}
+	if !strings.Contains(cand.SpecialNotes, "あゆ以外のメンバーの特典会は、21:00までとなります。") {
+		t.Errorf("expected caveat preserved in SpecialNotes, got %q", cand.SpecialNotes)
+	}
+	if cand.TicketURL != "https://ticketdive.com/event/VyebhDsTYgTZU6uQYfxc" || len(cand.TicketPrices) != 3 {
+		t.Errorf("expected ticket URL and 3 price tiers, got url=%q prices=%+v", cand.TicketURL, cand.TicketPrices)
 	}
 }

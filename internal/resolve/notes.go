@@ -135,6 +135,9 @@ func ExtractSpecialNotes(text string, opts SpecialNotesOptions) string {
 }
 
 func isStructuredMetadataLine(rawLine, norm, stripped string) bool {
+	if strings.Contains(stripped, "前物販") {
+		return false
+	}
 	for _, p := range []string{"🗓", "📅", "📍", "🎪", "📸", "🪄", "🎁", "🎟", "🕰", "⏰", "♡"} {
 		if strings.HasPrefix(rawLine, p) {
 			return true
@@ -182,7 +185,7 @@ func isActionableNote(rawLine, cleanLine string) bool {
 	for _, kw := range []string{
 		"私服", "特別衣装", "生誕衣装", "浴衣", "コスプレ", "人体制",
 		"トップバッター", "友達招待", "招待特典", "出演キャンセル", "出演辞退", "時間変更",
-		"動画撮影OK", "静止画撮影OK", "撮影OK", "presents",
+		"動画撮影OK", "静止画撮影OK", "撮影OK", "presents", "前物販",
 	} {
 		if strings.Contains(cleanLine, kw) {
 			return true
