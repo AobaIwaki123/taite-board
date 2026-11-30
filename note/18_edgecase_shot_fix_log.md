@@ -5,7 +5,7 @@
 ## エスカレーションルール（5件スタック時）
 
 - **トリガー条件**: 構造的見直し未実施のインシデントが **5 件** 蓄積した時点（`現在の未エスカレーション件数: 1 / 5`）で、個別の正規表現・ヒューリスティック追加をいったん止め、パイプライン全体の構造的恒久対応（例: AI パーサー強制検証ゲート、取込時サニティルールによる自動 Pending 退避、通知アラート強化等）の設計レビューと TODO 起票を実施する。
-- **運用手順**: 毎回 [.agents/skills/taite-edgecase-triage/SKILL.md](../../../.agents/skills/taite-edgecase-triage/SKILL.md) に従って「生データ・画像確認 → GCS CAS ショット修正 → 恒久修正＋回帰テスト → 本ログ追記 → カウンタ確認」を一貫実行する。
+- **運用手順**: 毎回 [.agents/skills/taite-edgecase-triage/SKILL.md](../.agents/skills/taite-edgecase-triage/SKILL.md) に従って「生データ・画像確認 → GCS CAS ショット修正 → 恒久修正＋回帰テスト → 本ログ追記 → カウンタ確認」を一貫実行する。
 
 ## インシデント記録一覧
 

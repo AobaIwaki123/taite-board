@@ -200,5 +200,19 @@ AI対話時における「コマンドを打つたびに処理が停止するオ
 4. **設計チェックリストの遵守**:
    - 設計・実装時は `.agents/rules/ui-transparency.md` に定義された「実装・検証チェックリスト (Closed-Loop State Checklist)」をセルフレビューで適用します。
 
+---
+
+## 13. リポジトリ内エージェントスキル (`.agents/skills/`)
+
+本リポジトリ固有の運用手順は `.agents/skills/` 配下で管理します（親ワークスペース `ai-workspace` 側から作業する場合も該当手順を参照して進めます）。
+
+| スキル | 概要 | パス |
+|---|---|---|
+| `taite-edgecase-triage` | 一次ソース確認、GCS CAS ショット修正、恒久修正、`taite capture-case`＋AI ダブルチェック、`note/18` ログ追記と 5 件エスカレーション判定 | [.agents/skills/taite-edgecase-triage/SKILL.md](.agents/skills/taite-edgecase-triage/SKILL.md) |
+| `taite-tenant-scaffold` | 新規アイドルグループ追加（`taite add-group` / `sync-groups`、設定ファイル群、`./scripts/verify.sh`） | [.agents/skills/taite-tenant-scaffold/SKILL.md](.agents/skills/taite-tenant-scaffold/SKILL.md) |
+| `taite-timetree-sync` | TimeTree 公開カレンダーの予定を `lumitree` API 経由で確定枠非破壊で同期する規約 | [.agents/skills/taite-timetree-sync/SKILL.md](.agents/skills/taite-timetree-sync/SKILL.md) |
+| `taite-board-json-ingest` | X URL やフライヤー画像から証跡付き候補 JSON を生成する手順 | [.agents/skills/taite-board-json-ingest/SKILL.md](.agents/skills/taite-board-json-ingest/SKILL.md) |
+
+
 
 

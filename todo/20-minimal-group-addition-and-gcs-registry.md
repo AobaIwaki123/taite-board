@@ -21,7 +21,7 @@
    - [cmd/timetree-sync/main.go](../cmd/timetree-sync/main.go) や [internal/monitor/notify.go](../internal/monitor/notify.go) に残っている `ribonclock` / `dollykiss` の固定 `switch` 表示名も `groups.json` の `name` から動的解決する。
    - これにより、既存グループの TimeTree ID や表示名・X 設定変更は PR や再デプロイなしにオンライン側（GCS）で完結できる。
 3. **最小入力のグループ追加コマンド＋スキル整備**:
-   - `id`（DNS サブドメインに使える英小文字・数字・ハイフン）・`name`・任意 `timetree`（ID または URL）の **3 入力だけ** で、次の手順を一貫実行するコマンド（`cmd/taite` サブコマンドまたは `scripts/`）と [taite-tenant-scaffold](../../../.agents/skills/taite-tenant-scaffold/SKILL.md) の更新を行う。
+   - `id`（DNS サブドメインに使える英小文字・数字・ハイフン）・`name`・任意 `timetree`（ID または URL）の **3 入力だけ** で、次の手順を一貫実行するコマンド（`cmd/taite` サブコマンドまたは `scripts/`）と [taite-tenant-scaffold](../.agents/skills/taite-tenant-scaffold/SKILL.md) の更新を行う。
      - [data/groups.json](../data/groups.json)（および可能なら GCS 上の `data/groups.json`）追記
      - [apps/web/src/config/group.ts](../apps/web/src/config/group.ts) / [docs/architecture.manifest.json](../docs/architecture.manifest.json) / [k8s/manifests/ingress.yaml](../k8s/manifests/ingress.yaml) 更新
      - 初期空スケジュール生成（`data/groups/<id>/schedule.json`・`apps/web/public/data/groups/<id>/schedule.json`）と `scripts/gen-d2.mjs --render` 実行
