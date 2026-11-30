@@ -1,0 +1,31 @@
+{
+  "id": "20261206-1",
+  "description": "神楽あゆ生誕祭 (2026-12-06) — pre-merch time must not hijack open-ended mic 開演 18:30〜",
+  "group": "ribonclock",
+  "source_url": "https://x.com/ribbon_clock/status/2127311671094091937",
+  "fetched_at": "2026-11-30T08:00:00+09:00",
+  "text": "🎂『神楽あゆ生誕祭』❤️\n\n🗓️日付：12/6（日）\n🎪会場：ANTHEM AKIBA\n\n📸前物販（あゆのみ）：16:30〜17:30\n🎤開演：18:30〜\n📸特典会：20:00〜\n※あゆ以外のメンバーの特典会は、21:00までとなります。\n\n🎟️チケット\n♡前方エリア：¥4,000\n♡通常エリア：¥2,000\n♡当日券：各チケット+¥500\n※各チケット+1D \n\n❤︎チケットは明日12/1（火）22:00〜販売開始！❤︎\nhttps://ticketdive.com/event/VyebhDsTYgTZU6uQYfxc",
+  "images": [
+    "https://pbs.twimg.com/media/HYWxYyPaEAA9s2H.jpg?name=large",
+    "https://pbs.twimg.com/media/HYWxYyLbEAAJo0r.jpg?name=large"
+  ],
+  "expected": [
+    {
+      "title": "神楽あゆ生誕祭",
+      "date": "2026-12-06",
+      "venue_raw": "ANTHEM AKIBA",
+      "live_start_raw": "18:30",
+      "benefit_start_raw": "20:00",
+      "ticket_url": "https://ticketdive.com/event/VyebhDsTYgTZU6uQYfxc",
+      "special_notes_contains": [
+        "前物販",
+        "16:30-17:30",
+        "あゆ以外のメンバーの特典会は、21:00までとなります。"
+      ],
+      "verify": {
+        "assert_empty_live_end": true,
+        "assert_empty_benefit_end": true
+      }
+    }
+  ]
+}
