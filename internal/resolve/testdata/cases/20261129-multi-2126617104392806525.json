@@ -1,0 +1,40 @@
+{
+  "id": "20261129-multi-2126617104392806525",
+  "description": "Double-header post split with image index slicing and cross-referenced URLs/photo songs",
+  "group": "ribonclock",
+  "source_url": "https://x.com/ribbon_clock/status/2126617104392806525",
+  "fetched_at": "2026-11-28T20:00:00+09:00",
+  "text": "明日はライブ2本回し！🎀\n\n①『はなまるっVol.161』\n🗓11/29(日)\n📍SHIBUYA RING\n🎤12:30-12:50\n📸12:55-13:55\n🎁サインチェキ1枚\n②『アイコレ』\n📍横浜ランドマークホール\n🎤18:30-18:55\n📸19:00-20:00\n\n①https://t-dv.com/hanamaru161\n②https://tiget.net/events/icore999\n①の撮影可能曲は、4曲目『いろとりどりのパレード』\n②の撮影可能曲は、1曲目『歌は甘い砂糖菓子』",
+  "images": [
+    "img0.jpg",
+    "img1.jpg",
+    "img2.jpg",
+    "img3.jpg"
+  ],
+  "expected": [
+    {
+      "title": "はなまるっVol.161",
+      "date": "2026-11-29",
+      "live_start_raw": "12:30",
+      "live_end_raw": "12:50",
+      "benefit_start_raw": "12:55",
+      "benefit_end_raw": "13:55",
+      "ticket_url": "https://t-dv.com/hanamaru161",
+      "photo_song": "いろとりどりのパレード",
+      "photo_song_number": 4,
+      "image_indices": [0, 1]
+    },
+    {
+      "title": "アイコレ",
+      "date": "2026-11-29",
+      "live_start_raw": "18:30",
+      "live_end_raw": "18:55",
+      "benefit_start_raw": "19:00",
+      "benefit_end_raw": "20:00",
+      "ticket_url": "https://tiget.net/events/icore999",
+      "photo_song": "歌は甘い砂糖菓子",
+      "photo_song_number": 1,
+      "image_indices": [2, 3]
+    }
+  ]
+}
