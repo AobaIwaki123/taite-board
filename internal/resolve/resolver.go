@@ -67,8 +67,8 @@ var (
 	micOpenRegex         = regexp.MustCompile(`(?i)🎤\s*(?:開演|START)\s*[:：]?\s*(\d{1,2}:\d{2})(?:\s*[-~〜ー―]\s*(\d{1,2}:\d{2}))?`)
 	openStartLineRegex   = regexp.MustCompile(`(?i)(?:OPEN|START|開場|開演)`)
 	nonLiveTimeLineRegex = regexp.MustCompile(`(?i)(?:前物販|物販|特典会|販売開始|発売開始|チケ発|OPEN|開場|受付)`)
-	benefitTimeRegex     = regexp.MustCompile(`(?i)(?:特典会|終演後物販|並行物販|物販)(?:\s*[（(]([^）)\n\r]+)[）)])?\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})[）)]?(?:\s*[（(]([^）)\n\r]+)[）)])?`)
-	benefitStartRegex    = regexp.MustCompile(`(?i)(?:特典会|終演後物販|並行物販|物販)(?:\s*[（(]([^）)\n\r]+)[）)])?\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[~〜ー―-]`)
+	benefitTimeRegex     = regexp.MustCompile(`(?i)(?:特典会|終演後物販|並行物販|物販|📸)(?:\s*[（(]([^）)\n\r]+)[）)])?\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})[）)]?(?:\s*[（(]([^）)\n\r]+)[）)])?`)
+	benefitStartRegex    = regexp.MustCompile(`(?i)(?:特典会|終演後物販|並行物販|物販|📸)(?:\s*[（(]([^）)\n\r]+)[）)])?\s*[:：]?\s*(?:終演後\s*[（(]?)?(\d{1,2}:\d{2})\s*[~〜ー―-]`)
 	venueFallbackRegex   = regexp.MustCompile(`(?i)(?:会場|場所)\s*[:：]?\s*([^\n\r]+)`)
 	genericTimeRegex     = regexp.MustCompile(`(\d{1,2}:\d{2})\s*[-~〜ー―]\s*(\d{1,2}:\d{2})`)
 
