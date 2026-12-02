@@ -1,0 +1,28 @@
+{
+  "id": "20261202-1",
+  "description": "POLAROID - FREE - (2026-12-02) base X announcement (2124480514828415477), double-checked against raw text and flyer/timetable images",
+  "group": "ribonclock",
+  "source_url": "https://x.com/Ribbon_Clock/status/2124480514828415477",
+  "fetched_at": "2026-11-25T12:00:00+09:00",
+  "text": "🎀『POLAROID - FREE -』🎀\n\n🗓️日付：12月2日（水）\n🎪会場：原宿RUIDO\n🎤出演：18:25〜18:45\n📸特典会：18:50〜19:50（並行A）\n\n🎟️チケット\n♡前方エリア：¥2,000\n♡通常エリア：¥0\n※各チケット+1D\n\n🪄お目当て特典：下記3つの中から選択\n① 10秒動画券（複数使用可）\n② 写真＋30秒トーク（複数使用不可）\n③ 券5枚⇒集合写真/券10枚⇒私物サイン\n\n📸新規特典：写真+30秒トーク(×6人)\n\n❤︎下記リンクにてチケット販売中！❤︎\nhttp://ticketdive.com/event/261202_PF",
+  "images": [
+    "https://pbs.twimg.com/media/HXuoS23agAArPHA.jpg?name=large",
+    "https://pbs.twimg.com/media/HXuoSrhb0AAPe6Y.jpg?name=large"
+  ],
+  "expected": [
+    {
+      "title": "POLAROID - FREE -",
+      "date": "2026-12-02",
+      "venue_raw": "原宿RUIDO",
+      "live_start_raw": "18:25",
+      "live_end_raw": "18:45",
+      "benefit_start_raw": "18:50",
+      "benefit_end_raw": "19:50",
+      "benefit_booth_raw": "並行A",
+      "admission_bonus": "下記3つの中から選択（① 10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
+      "ticket_url": "http://ticketdive.com/event/261202_PF",
+      "image_indices": [0, 1],
+      "verify": {}
+    }
+  ]
+}

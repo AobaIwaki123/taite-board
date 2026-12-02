@@ -81,3 +81,68 @@ func TestApplyAddSession_MultipleImageURLs(t *testing.T) {
 		t.Fatalf("expected 2 images, got %+v", got)
 	}
 }
+
+func TestApplyAddSession_TimeTreeAndXLinkMergesCleanly(t *testing.T) {
+	initial := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[]}`)
+
+	// Case 1: Sparse TimeTree entry ("ライブ@原宿") added first, followed by X entry with full details & image.
+	afterTT, idTT, err := ApplyAddSession(initial, AddSessionOptions{
+		Date:                    "2026-12-02",
+		Title:                   "ライブ@原宿",
+		VenueName:               "未定",
+		LiveStartTime:           "--:--",
+		ImageURLs:               []string{"https://attachments.timetreeapp.com/tt-flyer.jpg", "https://attachments.timetreeapp.com/tt-table.jpg"},
+		SourceTweetURL:          "https://timetr.ee/p/ribbon_clock/3072473058519965659",
+		PreserveExisting:        true,
+		RequireMatchForFallback: true,
+	})
+	if err != nil {
+		t.Fatalf("ApplyAddSession TimeTree: %v", err)
+	}
+
+	afterX, idX, err := ApplyAddSession(afterTT, AddSessionOptions{
+		Date:             "2026-12-02",
+		Title:            "POLAROID - FREE -",
+		VenueName:        "原宿RUIDO",
+		VenueCanonicalID: "venue:harajuku-ruido",
+		LiveStartTime:    "18:25",
+		LiveEndTime:      "18:45",
+		BenefitStartTime: "18:50",
+		BenefitEndTime:   "19:50",
+		Booth:            "並行A",
+		ImageURLs:        []string{"https://pbs.twimg.com/media/HXuoS23agAArPHA.jpg?name=large", "https://pbs.twimg.com/media/HYYPz_1bYAA9bh-.jpg?name=large"},
+		SourceTweetURL:   "https://x.com/Ribbon_Clock/status/2124480514828415477",
+	})
+	if err != nil || idX != idTT {
+		t.Fatalf("expected merge into %s, got id=%s err=%v", idTT, idX, err)
+	}
+
+	var doc struct {
+		Sessions []struct {
+			Title          string `json:"title"`
+			SourceTweetURL string `json:"source_tweet_url"`
+			SourceRefs     []struct {
+				Type string `json:"type"`
+			} `json:"source_refs"`
+			Images []struct {
+				URL string `json:"url"`
+			} `json:"images"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(afterX, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 1 {
+		t.Fatalf("expected 1 merged session, got %d", len(doc.Sessions))
+	}
+	got := doc.Sessions[0]
+	if got.Title != "POLAROID - FREE -" {
+		t.Fatalf("expected TimeTree placeholder title ライブ@原宿 to be replaced, got %q", got.Title)
+	}
+	if got.SourceTweetURL != "https://x.com/Ribbon_Clock/status/2124480514828415477" {
+		t.Fatalf("expected X source_tweet_url, got %q", got.SourceTweetURL)
+	}
+	if len(got.SourceRefs) != 2 {
+		t.Fatalf("expected both timetree_event and x_post refs, got %+v", got.SourceRefs)
+	}
+}
