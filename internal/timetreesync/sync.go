@@ -116,7 +116,7 @@ func syncGroup(ctx context.Context, opts Options, target Target, events []timetr
 				candidate, err = preserveRootFields(updated, candidate)
 			}
 			if err == nil && opts.ImageFingerprinter != nil {
-				candidate, _, err = schedule.VisualDedupeScheduleBytes(ctx, candidate, opts.ImageFingerprinter)
+				candidate, _, err = schedule.VisualDedupeSessionByIDBytes(ctx, candidate, id, opts.ImageFingerprinter)
 			}
 			if err == nil {
 				report, validateErr := validate.ValidateBytes(candidate)
