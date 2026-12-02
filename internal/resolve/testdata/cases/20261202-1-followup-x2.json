@@ -1,0 +1,29 @@
+{
+  "id": "20261202-1-followup-x2",
+  "description": "POLAROID - FREE - (2026-12-02) follow-up X post (2127689164066046033) with photo song announcement and 2 attached images",
+  "group": "ribonclock",
+  "source_url": "https://x.com/ribbon_clock/status/2127689164066046033",
+  "fetched_at": "2026-12-01T21:00:00+09:00",
+  "text": "/／\n明日のライブ\n\\＼\n\n🎀『POLAROID - FREE -』🎀\n\n🗓️日付：12月2日（水）\n🎪会場：原宿RUIDO\n🎤出演：18:25〜18:45\n📸特典会：18:50〜19:50（並行A）\n\n明日の撮影可能曲は、\n4曲目『いろとりどりのパレード』です！\n\n​❤︎チケットは下記リンクにて発売中！❤︎\nhttps://ticketdive.com/event/261202_PF",
+  "images": [
+    "https://pbs.twimg.com/media/HYYP0AHakAA16Ul.jpg?name=large",
+    "https://pbs.twimg.com/media/HYYPz_1bYAA9bh-.jpg?name=large"
+  ],
+  "expected": [
+    {
+      "title": "POLAROID - FREE -",
+      "date": "2026-12-02",
+      "venue_raw": "原宿RUIDO",
+      "live_start_raw": "18:25",
+      "live_end_raw": "18:45",
+      "benefit_start_raw": "18:50",
+      "benefit_end_raw": "19:50",
+      "benefit_booth_raw": "並行A",
+      "ticket_url": "https://ticketdive.com/event/261202_PF",
+      "photo_song": "いろとりどりのパレード",
+      "photo_song_number": 4,
+      "image_indices": [0, 1],
+      "verify": {}
+    }
+  ]
+}

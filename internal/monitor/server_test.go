@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 	"github.com/AobaIwaki123/taite-board/internal/gcs"
 	"github.com/AobaIwaki123/taite-board/internal/parser"
 	"github.com/AobaIwaki123/taite-board/internal/raw"
+	"github.com/AobaIwaki123/taite-board/internal/schedule"
 )
 
 type mockFetcher struct {
@@ -1234,5 +1236,103 @@ func TestServer_IntakeReturnsMultiEventCandidatesAndSplitImageIndices(t *testing
 	}
 	if len(res.Candidates[1].ImageIndices) != 2 || res.Candidates[1].ImageIndices[0] != 2 {
 		t.Errorf("expected second event image indices [2 3], got %v", res.Candidates[1].ImageIndices)
+	}
+}
+
+type stubServerFingerprinter struct {
+	sigs map[string]schedule.ImageSignature
+}
+
+func (s *stubServerFingerprinter) Fingerprint(_ context.Context, rawURL string) (schedule.ImageSignature, error) {
+	if sig, ok := s.sigs[rawURL]; ok {
+		return sig, nil
+	}
+	return schedule.ImageSignature{}, fmt.Errorf("missing sig for %s", rawURL)
+}
+
+func TestServer_Promote_TimeTreeAndXLinksDeduplicateAcrossOrders(t *testing.T) {
+	var flyerGrid, tableGrid [16][16]float64
+	for y := 0; y < 16; y++ {
+		for x := 0; x < 16; x++ {
+			flyerGrid[y][x] = 60.0 + float64(x*6)
+			tableGrid[y][x] = 180.0 - float64(y*7) + float64(x%4)
+		}
+	}
+	tableGridRe := tableGrid
+	tableGridRe[3][3] += 2.0
+
+	fp := &stubServerFingerprinter{
+		sigs: map[string]schedule.ImageSignature{
+			"https://attachments.timetreeapp.com/tt-flyer.jpg":                {Hash: 0x0f0f0f0f0f0f0f0f, Grid: flyerGrid, AspectRatio: 0.7078, Valid: true},
+			"https://pbs.twimg.com/media/x-flyer.jpg?name=large":              {Hash: 0x0f0f0f0f0f0f0f00, Grid: flyerGrid, AspectRatio: 0.7070, Valid: true}, // hamming=4
+			"https://attachments.timetreeapp.com/tt-timetable.jpg":            {Hash: 0x6868646c6c893716, Grid: tableGridRe, AspectRatio: 0.7073, Valid: true},
+			"https://pbs.twimg.com/media/x-timetable.jpg?name=large":          {Hash: 0xeae4eaeeecabb517, Grid: tableGrid, AspectRatio: 0.7070, Valid: true}, // hamming=17, corr~1.0
+		},
+	}
+
+	ttPayload := `{"group":"ribonclock","title":"POLAROID - FREE -","date":"2026-12-02","venue":"原宿RUIDO","live_start":"18:25","live_end":"18:45","benefit_start":"18:50","benefit_end":"19:50","booth":"並行A","source_url":"https://timetr.ee/p/ribbon_clock/3072473058519965659","image_url":"https://attachments.timetreeapp.com/tt-flyer.jpg","images":["https://attachments.timetreeapp.com/tt-flyer.jpg","https://attachments.timetreeapp.com/tt-timetable.jpg"]}`
+	xPayload := `{"group":"ribonclock","title":"POLAROID - FREE -","date":"2026-12-02","venue":"原宿RUIDO","live_start":"18:25","live_end":"18:45","benefit_start":"18:50","benefit_end":"19:50","booth":"並行A","source_url":"https://x.com/ribbon_clock/status/2127689164066046033","image_url":"https://pbs.twimg.com/media/x-flyer.jpg?name=large","images":["https://pbs.twimg.com/media/x-flyer.jpg?name=large","https://pbs.twimg.com/media/x-timetable.jpg?name=large"]}`
+
+	for _, tc := range []struct {
+		name  string
+		first string
+		sec   string
+	}{
+		{name: "timetree_then_x", first: ttPayload, sec: xPayload},
+		{name: "x_then_timetree", first: xPayload, sec: ttPayload},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newMemoryObjectStore()
+			initial := `{"schema_version":1,"generated_at":"2026-11-20T00:00:00Z","timezone":"Asia/Tokyo","target_group":{"name":"リボンクロック"},"sessions":[]}`
+			_ = store.PutObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json", "", "", []byte(initial))
+			handler := NewHandlerWithConfig(NewCollector("test-v1"), &mockFetcher{}, &mockResolver{}, HandlerConfig{
+				Store:              store,
+				DataBucket:         "taite-board-data",
+				StateBucket:        "taite-board-state",
+				ImageFingerprinter: fp,
+			})
+
+			for _, body := range []string{tc.first, tc.sec} {
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/intake/promote", strings.NewReader(body)))
+				if rec.Code != http.StatusOK {
+					t.Fatalf("promote failed: %d %s", rec.Code, rec.Body.String())
+				}
+			}
+
+			saved, err := store.GetObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc struct {
+				Sessions []struct {
+					ImageURL       string `json:"image_url"`
+					SourceTweetURL string `json:"source_tweet_url"`
+					Images         []struct {
+						URL string `json:"url"`
+					} `json:"images"`
+				} `json:"sessions"`
+			}
+			if err := json.Unmarshal(saved, &doc); err != nil {
+				t.Fatal(err)
+			}
+			if len(doc.Sessions) != 1 {
+				t.Fatalf("expected 1 merged session, got %d", len(doc.Sessions))
+			}
+			got := doc.Sessions[0]
+			if got.ImageURL != "https://pbs.twimg.com/media/x-flyer.jpg?name=large" {
+				t.Fatalf("expected X flyer as primary image_url, got %q", got.ImageURL)
+			}
+			if len(got.Images) != 2 {
+				t.Fatalf("expected 2 deduplicated X images, got %+v", got.Images)
+			}
+			if got.Images[0].URL != "https://pbs.twimg.com/media/x-flyer.jpg?name=large" ||
+				got.Images[1].URL != "https://pbs.twimg.com/media/x-timetable.jpg?name=large" {
+				t.Fatalf("unexpected images slice: %+v", got.Images)
+			}
+			if got.SourceTweetURL != "https://x.com/ribbon_clock/status/2127689164066046033" {
+				t.Fatalf("expected X source_tweet_url, got %q", got.SourceTweetURL)
+			}
+		})
 	}
 }

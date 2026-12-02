@@ -611,7 +611,7 @@ func isDistinctSessionLabel(a, b string) bool {
 
 func isPlaceholderTitle(title string) bool {
 	t := strings.TrimSpace(title)
-	return t == "" || t == "未定" || strings.HasPrefix(t, "ライブ出演 (")
+	return t == "" || t == "未定" || strings.HasPrefix(t, "ライブ出演 (") || strings.HasPrefix(t, "ライブ@") || strings.HasPrefix(t, "ライブ @")
 }
 
 func parseHHMM(s string) (int, bool) {
@@ -711,7 +711,7 @@ func imageKey(raw string) (string, int) {
 		if i := strings.LastIndex(id, "."); i >= 0 {
 			id = id[:i]
 		}
-		quality := map[string]int{"small": 1, "medium": 2, "large": 3, "orig": 4}[u.Query().Get("name")]
+		quality := map[string]int{"small": 1, "medium": 2, "large": 3, "orig": 4, "4096x4096": 4}[u.Query().Get("name")]
 		return "twimg:" + id, quality
 	}
 	u.Scheme = "https"
@@ -722,9 +722,15 @@ func imageKey(raw string) (string, int) {
 }
 
 func dedupeImages(sMap map[string]interface{}) bool {
+	changed, _ := dedupeImagesWithReplacements(sMap)
+	return changed
+}
+
+func dedupeImagesWithReplacements(sMap map[string]interface{}) (bool, map[string]string) {
+	replacements := make(map[string]string)
 	imgs, _ := sMap["images"].([]interface{})
 	if len(imgs) <= 1 {
-		return false
+		return false, replacements
 	}
 	seen := make(map[string]int)
 	out := make([]interface{}, 0, len(imgs))
@@ -735,14 +741,24 @@ func dedupeImages(sMap map[string]interface{}) bool {
 			changed = true
 			continue
 		}
-		u := stringField(im, "url")
+		u := strings.TrimSpace(stringField(im, "url"))
 		if u != "" {
 			key, quality := imageKey(u)
 			if idx, exists := seen[key]; exists {
 				old, _ := out[idx].(map[string]interface{})
-				_, oldQuality := imageKey(stringField(old, "url"))
+				oldURL := strings.TrimSpace(stringField(old, "url"))
+				_, oldQuality := imageKey(oldURL)
 				if quality > oldQuality {
+					mergeImageMetadata(im, old)
 					out[idx] = im
+					if oldURL != "" && oldURL != u {
+						replacements[oldURL] = u
+					}
+				} else {
+					mergeImageMetadata(old, im)
+					if oldURL != "" && u != oldURL {
+						replacements[u] = oldURL
+					}
 				}
 				changed = true
 				continue
@@ -753,8 +769,29 @@ func dedupeImages(sMap map[string]interface{}) bool {
 	}
 	if changed {
 		sMap["images"] = out
+		applyImageReplacementsToPrimary(sMap, replacements)
 	}
-	return changed
+	return changed, replacements
+}
+
+func applyImageReplacementsToPrimary(sMap map[string]interface{}, replacements map[string]string) bool {
+	curImgURL := strings.TrimSpace(stringField(sMap, "image_url"))
+	if curImgURL == "" || len(replacements) == 0 {
+		return false
+	}
+	updated := curImgURL
+	for step := 0; step < 4; step++ {
+		if replacement, ok := replacements[updated]; ok && replacement != "" && replacement != updated {
+			updated = replacement
+			continue
+		}
+		break
+	}
+	if updated == curImgURL {
+		return false
+	}
+	sMap["image_url"] = updated
+	return true
 }
 
 func orderChanged(before []json.RawMessage, afterBytes []byte) bool {

@@ -4,14 +4,15 @@
 
 ## エスカレーションルール（5件スタック時）
 
-- **トリガー条件**: 構造的見直し未実施のインシデントが **5 件** 蓄積した時点（`現在の未エスカレーション件数: 1 / 5`）で、個別の正規表現・ヒューリスティック追加をいったん止め、パイプライン全体の構造的恒久対応（例: AI パーサー強制検証ゲート、取込時サニティルールによる自動 Pending 退避、通知アラート強化等）の設計レビューと TODO 起票を実施する。
-- **運用手順**: 毎回 [.agents/skills/taite-edgecase-triage/SKILL.md](../../../.agents/skills/taite-edgecase-triage/SKILL.md) に従って「生データ・画像確認 → GCS CAS ショット修正 → 恒久修正＋回帰テスト → 本ログ追記 → カウンタ確認」を一貫実行する。
+- **トリガー条件**: 構造的見直し未実施のインシデントが **5 件** 蓄積した時点（`現在の未エスカレーション件数: 2 / 5`）で、個別の正規表現・ヒューリスティック追加をいったん止め、パイプライン全体の構造的恒久対応（例: AI パーサー強制検証ゲート、取込時サニティルールによる自動 Pending 退避、通知アラート強化等）の設計レビューと TODO 起票を実施する。
+- **運用手順**: 毎回 [.agents/skills/taite-edgecase-triage/SKILL.md](../.agents/skills/taite-edgecase-triage/SKILL.md) に従って「生データ・画像確認 → GCS CAS ショット修正 → 恒久修正＋回帰テスト → 本ログ追記 → カウンタ確認」を一貫実行する。
 
 ## インシデント記録一覧
 
 | # | 日付 | 対象グループ / Session ID | 発生事象（概要） | 原因分類 | ショット修正 | 恒久対応・回帰テスト | 状態 |
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-11-30 | `ribonclock` / `20261206-1` (`神楽あゆ生誕祭`) | 前物販 `16:30〜17:30` が `live` に誤吸出しされ、`🎤開演：18:30〜`・`📸特典会：20:00〜`・前物販注記が欠落 | プレ物販行への `genericTimeRegex` フォールバック誤吸出し / 片側開放時刻・`🎤開演` 未対応 | GCS CAS で `live: 18:30〜`・`benefit: 終演後 20:00〜`・`special_notes` 補完（gen `1796025695068810` 基準で更新・`taite validate` 通過） | `internal/resolve/resolver.go`・`notes.go` 修正 + `TestResolve_Regression_1206PreMerchAndOpenStart` | 完了（PR 反映） |
+| 2 | 2026-12-02 | `ribonclock` / `20261202-1` (`POLAROID - FREE -`) | TimeTree と X を併用登録した際、同一のタイムテーブル画像が TimeTree 版 (`attachments.timetreeapp.com`) と X 版 (`pbs.twimg.com`) で二重掲載 | `dHash` が斜めストライプ/細線テーブルの再圧縮で `ham=17` となり視覚重複判定漏れ（`MAE16=2.35`, `corr=0.987`）+ `dedupeImages` の `image_url`/メタデータ非追従・TimeTree `ライブ@` プレースホルダ判定漏れ | GCS CAS で重複 TimeTree 画像を除去し X 版フライヤー＋タイムテーブル 2 枚へ整理（gen `1796199276084508` 基準で更新・`taite validate` 通過） | `visual_dedupe.go` へ高相関 `Grid16` フォトメトリック一致判定・`image_url` 同期追加、`reconcile.go` / `timetreesync/sync.go` 修正＋回帰テスト一式 | 完了（PR 反映） |
 
 ---
 
@@ -38,3 +39,27 @@
   - [internal/resolve/resolver.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/resolve/resolver.go): `genericTimeRegex` フォールバックから `前物販|物販|特典会|販売開始|発売開始|チケ発|OPEN|開場|受付` 行を除外。`🎤` 付きの `開演`/`START` 抽出（対バンの単なる `OPEN/START` 誤認は引き続きガード）と、前物販以外の開放型 `特典会：HH:MM〜`（括弧注記付き対応）を追加。
   - [internal/resolve/notes.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/resolve/notes.go): `前物販` を含む行は `📸` 接頭辞であってもスキップせず `special_notes` へ保持。
   - [internal/resolve/multi_test.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/resolve/multi_test.go): 実投稿テキストをそのまま用いた `TestResolve_Regression_1206PreMerchAndOpenStart` を追加。
+
+---
+
+### #2: 2026-12-02 POLAROID - FREE - (`20261202-1`)
+
+- **発生時刻 / 発見経緯**: 2026-12-02 ユーザー報告（「12.2の画像データのバグがある / TimeTree と X の link を投入した際の考慮漏れがありそう」）
+- **一次ソース**:
+  - X 投稿 1: `https://x.com/Ribbon_Clock/status/2124480514828415477`（フライヤー `HXuoS23agAArPHA.jpg` + タイムテーブル `HXuoSrhb0AAPe6Y.jpg`、`1448x2048`）
+  - TimeTree: `https://timetr.ee/p/ribbon_clock/3072473058519965659`（フライヤー `0-1795004002673.jpg` `1359x1920` + タイムテーブル `0-1795510049855.jpg` `1358x1920`）
+  - X 投稿 2（前日告知）: `https://x.com/ribbon_clock/status/2127689164066046033`（フライヤー `HYYP0AHakAA16Ul.jpg` + タイムテーブル `HYYPz_1bYAA9bh-.jpg`、`1448x2048`）
+- **本番データ上の症状**:
+  - `images` に `[HXuoS23agAArPHA (Xフライヤー), 0-1795510049855.jpg (TimeTreeタイテ), HYYPz_1bYAA9bh- (Xタイテ)]` が並び、同一タイムテーブル画像が 2 重に表示されていた。
+- **原因**:
+  1. TimeTree 再圧縮＋リサイズ（`1448x2048` -> `1358x1920`）されたタイムテーブル（白基調表＋斜めストライプ背景）は、`9x8 dHash` ハミング距離が `17` となり、従来上限（`12`）を超えて別画像と誤判定されていた（一方 `16x16` 輝度平均誤差 `MAE16` は `2.350`、最大セル差 `14.73`、Pearson 相関 `0.9872`、縦横比差 `0.0003`）。
+  2. `dedupeImages`（[internal/schedule/reconcile.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/schedule/reconcile.go)）が同一 `imageKey` の低画質側（`?name=small` 等）を高画質側へ置換した際に `image_url` や `timetable` メタデータを追従させておらず、`VisualDedupeSession` でも `images` 外や `dedupeImages` 後の `image_url` 整合に漏れがあった。
+  3. TimeTree 単独仮タイトル形式（`ライブ@<会場>`）が `isPlaceholderTitle` に含まれず、後続の X 正式イベント名で自動上書きされない経路があった。
+  4. `internal/timetreesync/sync.go` がイベント 1 件ごとに `VisualDedupeScheduleBytes` で全セッションを再スキャンしていた。
+- **ショット修正内容**:
+  - Live GCS `gs://taite-board-data/data/groups/ribonclock/schedule.json` を `--if-generation-match=1796199276084508` 付きで CAS 更新し、`20261202-1` の重複 `0-1795510049855.jpg` を除去して X 版 2 枚（`HXuoS23agAArPHA.jpg?name=large` + `HYYPz_1bYAA9bh-.jpg?name=large`）へ整理。
+- **恒久対応内容**:
+  - [internal/schedule/visual_dedupe.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/schedule/visual_dedupe.go): `gridMetrics16` による高相関フォトメトリック一致判定（`dist<=28 && arDelta<=0.025 && mae<=4.0 && maxCell<=22.0 && corr>=0.96`）を追加し、斜めストライプ・表画像のリサイズ重複を確実に統合。`dedupeImagesWithReplacements` / `image_url` 同期および 1 枚整合時の高速スキップも実装。
+  - [internal/schedule/reconcile.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/schedule/reconcile.go): `imageKey` の `4096x4096` 対応、`dedupeImagesWithReplacements` によるメタデータ・`image_url` 引継ぎ、`isPlaceholderTitle` への `ライブ@` 追加。
+  - [internal/timetreesync/sync.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/timetreesync/sync.go): 対象セッション限定の `VisualDedupeSessionByIDBytes` へ変更。
+  - テスト一式追加: `TestIsVisuallyDuplicate_DiagonalStripeTimetableResize`, `TestIsVisuallyDuplicate_PhotometricAgreementHighHamming1202`, `TestVisualDedupeSession_SyncsPrimaryURLOnVariantAndStaleTimeTree`, `TestApplyAddSession_TimeTreeAndXLinkMergesCleanly`, `TestServer_Promote_TimeTreeAndXLinksDeduplicateAcrossOrders`, ゴールデンフィクスチャ `20261202-1.json` / `20261202-1-followup-x2.json`。

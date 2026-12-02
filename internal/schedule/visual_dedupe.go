@@ -18,14 +18,19 @@ import (
 )
 
 const (
-	visualMaxHammingDist     = 8
-	visualNearHammingDist    = 12
-	visualMaxMAE16           = 7.0
-	visualNearMaxMAE16       = 6.5
-	visualMaxAspectDelta     = 0.12
-	visualNearMaxAspectDelta = 0.03
-	maxVisualImageBytes      = 16 << 20
-	visualMinLumaContrast    = 2.0 // minimum [0..255] luma contrast to compute perceptual hash
+	visualMaxHammingDist      = 8
+	visualNearHammingDist     = 12
+	visualPhotoMaxHammingDist = 28
+	visualMaxMAE16            = 7.0
+	visualNearMaxMAE16        = 6.5
+	visualPhotoMaxMAE16       = 4.0
+	visualPhotoMaxCellDelta   = 22.0
+	visualPhotoMinCorr16      = 0.96
+	visualMaxAspectDelta      = 0.12
+	visualNearMaxAspectDelta  = 0.03
+	visualPhotoMaxAspectDelta = 0.025
+	maxVisualImageBytes       = 16 << 20
+	visualMinLumaContrast     = 2.0 // minimum [0..255] luma contrast to compute perceptual hash
 )
 
 // ImageSignature summarizes an image's aspect ratio, 16x16 luma grid, and 64-bit dHash.
@@ -210,18 +215,40 @@ func ComputeImageSignature(img image.Image) (ImageSignature, error) {
 	}, nil
 }
 
-func gridMAE16(a, b [16][16]float64) float64 {
-	var total float64
+func gridMetrics16(a, b [16][16]float64) (mae, maxDelta, corr float64) {
+	var total, sumA, sumB float64
 	for y := 0; y < 16; y++ {
 		for x := 0; x < 16; x++ {
-			total += math.Abs(a[y][x] - b[y][x])
+			sumA += a[y][x]
+			sumB += b[y][x]
+			d := math.Abs(a[y][x] - b[y][x])
+			total += d
+			if d > maxDelta {
+				maxDelta = d
+			}
 		}
 	}
-	return total / 256.0
+	mae = total / 256.0
+	meanA, meanB := sumA/256.0, sumB/256.0
+	var num, denA, denB float64
+	for y := 0; y < 16; y++ {
+		for x := 0; x < 16; x++ {
+			da := a[y][x] - meanA
+			db := b[y][x] - meanB
+			num += da * db
+			denA += da * da
+			denB += db * db
+		}
+	}
+	if denA > 0 && denB > 0 {
+		corr = num / math.Sqrt(denA*denB)
+	}
+	return mae, maxDelta, corr
 }
 
 // IsVisuallyDuplicate returns true when two valid signatures match within strict
-// re-encode thresholds or tight near-duplicate bounds (low MAE and aspect ratio delta).
+// re-encode thresholds, near-duplicate dHash bounds, or high-correlation 16x16 luma
+// photometric agreement (resizing/JPEG re-encoding of text-heavy/striped timetables).
 func IsVisuallyDuplicate(a, b ImageSignature) bool {
 	if !a.Valid || !b.Valid {
 		return false
@@ -231,11 +258,18 @@ func IsVisuallyDuplicate(a, b ImageSignature) bool {
 		return false
 	}
 	dist := bits.OnesCount64(a.Hash ^ b.Hash)
-	mae := gridMAE16(a.Grid, b.Grid)
+	mae, maxDelta, corr := gridMetrics16(a.Grid, b.Grid)
 	if dist <= visualMaxHammingDist {
 		return mae <= visualMaxMAE16
 	}
-	return dist <= visualNearHammingDist && arDelta <= visualNearMaxAspectDelta && mae <= visualNearMaxMAE16
+	if dist <= visualNearHammingDist && arDelta <= visualNearMaxAspectDelta && mae <= visualNearMaxMAE16 {
+		return true
+	}
+	return dist <= visualPhotoMaxHammingDist &&
+		arDelta <= visualPhotoMaxAspectDelta &&
+		mae <= visualPhotoMaxMAE16 &&
+		maxDelta <= visualPhotoMaxCellDelta &&
+		corr >= visualPhotoMinCorr16
 }
 
 type keptVisualImage struct {
@@ -265,20 +299,29 @@ func VisualDedupeSession(ctx context.Context, sMap map[string]interface{}, fp Im
 	if imgs, ok := sMap["images"].([]interface{}); ok {
 		beforeLen = len(imgs)
 	}
-	if dedupeImages(sMap) {
+	urlDedupChanged, droppedURLs := dedupeImagesWithReplacements(sMap)
+	if urlDedupChanged {
 		changed = true
 	}
 	imgs, _ := sMap["images"].([]interface{})
-	if fp == nil || len(imgs) <= 1 {
+	curPrimary := strings.TrimSpace(stringField(sMap, "image_url"))
+	if fp == nil || len(imgs) == 0 {
 		if afterLen := len(imgs); afterLen < beforeLen {
 			removed = beforeLen - afterLen
 		}
 		return removed, changed
 	}
+	if len(imgs) == 1 {
+		if onlyMap, ok := imgs[0].(map[string]interface{}); ok && curPrimary != "" && curPrimary == strings.TrimSpace(stringField(onlyMap, "url")) {
+			if afterLen := len(imgs); afterLen < beforeLen {
+				removed = beforeLen - afterLen
+			}
+			return removed, changed
+		}
+	}
 
 	kept := make([]keptVisualImage, 0, len(imgs))
 	out := make([]interface{}, 0, len(imgs))
-	droppedURLs := make(map[string]string)
 
 	for _, rawImg := range imgs {
 		im, _ := rawImg.(map[string]interface{})
@@ -326,20 +369,28 @@ func VisualDedupeSession(ctx context.Context, sMap map[string]interface{}, fp Im
 
 	if changed {
 		sMap["images"] = out
-		curImgURL := strings.TrimSpace(stringField(sMap, "image_url"))
-		if curImgURL != "" {
-			for step := 0; step < 4; step++ {
-				if replacement, dropped := droppedURLs[curImgURL]; dropped && replacement != curImgURL {
-					curImgURL = replacement
-					continue
+	}
+
+	curImgURL := strings.TrimSpace(stringField(sMap, "image_url"))
+	if curImgURL != "" {
+		if applyImageReplacementsToPrimary(sMap, droppedURLs) {
+			changed = true
+		} else {
+			curImgURL = strings.TrimSpace(stringField(sMap, "image_url"))
+			if curSig, err := fp.Fingerprint(ctx, curImgURL); err == nil && curSig.Valid {
+				for _, k := range kept {
+					if k.url != "" && k.url != curImgURL && IsVisuallyDuplicate(k.sig, curSig) && imageSourceRank(k.url) > imageSourceRank(curImgURL) {
+						sMap["image_url"] = k.url
+						changed = true
+						break
+					}
 				}
-				break
 			}
-			sMap["image_url"] = curImgURL
 		}
-		if stringField(sMap, "image_url") == "" && len(kept) > 0 {
-			sMap["image_url"] = kept[0].url
-		}
+	}
+	if stringField(sMap, "image_url") == "" && len(kept) > 0 {
+		sMap["image_url"] = kept[0].url
+		changed = true
 	}
 	return removed, changed
 }
