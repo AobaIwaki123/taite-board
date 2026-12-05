@@ -1,0 +1,29 @@
+{
+  "id": "20261205-1",
+  "description": "はなまるっ Vol.162～全組30分SP～ (2026-12-05) official day-of post (2128987719636238345), double-checked against raw text and flyer/timetable images",
+  "group": "ribonclock",
+  "source_url": "https://x.com/Ribbon_Clock/status/2128987719636238345",
+  "fetched_at": "2026-12-05T08:00:01+09:00",
+  "text": "/／\n本日のライブ\n\\＼\n\n🎀『はなまるっ Vol.162～全組30分SP～』🎀\n\n🗓️日付：12/5(土)\n🎪会場：浅草VAMPKIN\n🎤出演：14:35〜15:05\n📸特典会：15:10〜16:10（並行C）\n\n明日の撮影可能曲は、\n1曲目『歌は甘い砂糖菓子』です！\n\n​❤︎チケットは下記リンクにて発売中！❤︎\nhttps://ticketdive.com/event/hanamaru_162",
+  "images": [
+    "https://pbs.twimg.com/media/HYt6aY5aEAAloBC.jpg?name=large",
+    "https://pbs.twimg.com/media/HYt6aY3bgAABXPU.jpg?name=large"
+  ],
+  "expected": [
+    {
+      "title": "はなまるっ Vol.162～全組30分SP～",
+      "date": "2026-12-05",
+      "venue_raw": "浅草VAMPKIN",
+      "live_start_raw": "14:35",
+      "live_end_raw": "15:05",
+      "benefit_start_raw": "15:10",
+      "benefit_end_raw": "16:10",
+      "benefit_booth_raw": "並行C",
+      "ticket_url": "https://ticketdive.com/event/hanamaru_162",
+      "photo_song": "歌は甘い砂糖菓子",
+      "photo_song_number": 1,
+      "image_indices": [0, 1],
+      "verify": {}
+    }
+  ]
+}

@@ -1336,3 +1336,62 @@ func TestServer_Promote_TimeTreeAndXLinksDeduplicateAcrossOrders(t *testing.T) {
 		})
 	}
 }
+
+func TestServer_Promote_OverwriteResolvesConflictAndReplacesCorruptedSession(t *testing.T) {
+	store := newMemoryObjectStore()
+	initial := `{
+  "schema_version": 1,
+  "generated_at": "2026-12-03T00:00:00Z",
+  "timezone": "Asia/Tokyo",
+  "target_group": {"name": "リボンクロック"},
+  "sessions": [
+    {
+      "id": "20261205-1",
+      "title": "POLAROID - FREE -",
+      "date": "2026-12-05",
+      "day_of_week": "土",
+      "venue": {"canonical_id": "venue:harajuku-ruido", "name": "原宿RUIDO", "map_query": "原宿RUIDO", "map_url": "https://maps.google.com/?q=原宿RUIDO"},
+      "live": {"start_time": "14:35", "end_time": "15:05", "stage": null},
+      "benefit": {"type": "並行", "start_time": "15:10", "end_time": "16:10", "booth": "並行C"},
+      "ticket": {"platform": "TicketDive", "url": "https://ticketdive.com/event/hanamaru_162", "prices": []},
+      "image_url": "https://pbs.twimg.com/media/HYiGO0BasAAK6wn.jpg?name=large",
+      "images": [{"type": "flyer", "label": "告知画像", "url": "https://pbs.twimg.com/media/HYiGO0BasAAK6wn.jpg?name=large"}],
+      "source_tweet_url": "https://x.com/ribbon_clock/status/2128098420611248131",
+      "source_refs": [{"type": "x_post", "source_id": "2128098420611248131", "url": "https://x.com/ribbon_clock/status/2128098420611248131"}]
+    }
+  ]
+}`
+	_ = store.PutObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json", "", "", []byte(initial))
+
+	handler := NewHandlerWithConfig(NewCollector("test-v1"), &mockFetcher{}, &mockResolver{}, HandlerConfig{
+		Store:       store,
+		DataBucket:  "taite-board-data",
+		StateBucket: "taite-board-state",
+	})
+
+	// 1. Without overwrite, registering a different venue at overlapping time fails validation (422)
+	nonOverwriteBody := `{"group":"ribonclock","title":"はなまるっ Vol.162～全組30分SP～","date":"2026-12-05","venue":"浅草VAMPKIN","live_start":"14:35","live_end":"15:05","benefit_start":"15:10","benefit_end":"16:10","booth":"並行C","source_url":"https://x.com/Ribbon_Clock/status/2128987719636238345"}`
+	rec422 := httptest.NewRecorder()
+	handler.ServeHTTP(rec422, httptest.NewRequest(http.MethodPost, "/api/intake/promote", strings.NewReader(nonOverwriteBody)))
+	if rec422.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422 overlap rejection without overwrite, got %d: %s", rec422.Code, rec422.Body.String())
+	}
+
+	// 2. With target_session_id + overwrite:true, 20261205-1 is cleanly overwritten and validated
+	overwriteBody := `{"group":"ribonclock","target_session_id":"20261205-1","overwrite":true,"title":"はなまるっ Vol.162～全組30分SP～","date":"2026-12-05","venue":"浅草VAMPKIN","live_start":"14:35","live_end":"15:05","benefit_start":"15:10","benefit_end":"16:10","booth":"並行C","ticket_url":"https://ticketdive.com/event/hanamaru_162","image_url":"https://pbs.twimg.com/media/HYt6aY5aEAAloBC.jpg?name=large","images":["https://pbs.twimg.com/media/HYt6aY5aEAAloBC.jpg?name=large","https://pbs.twimg.com/media/HYt6aY3bgAABXPU.jpg?name=large"],"photo_song":"歌は甘い砂糖菓子","photo_song_number":1,"photo_device":"photo_ok","source_url":"https://x.com/Ribbon_Clock/status/2128987719636238345"}`
+	rec200 := httptest.NewRecorder()
+	handler.ServeHTTP(rec200, httptest.NewRequest(http.MethodPost, "/api/intake/promote", strings.NewReader(overwriteBody)))
+	if rec200.Code != http.StatusOK {
+		t.Fatalf("expected 200 OK with overwrite=true, got %d: %s", rec200.Code, rec200.Body.String())
+	}
+	var resp struct {
+		SessionID string `json:"session_id"`
+		Action    string `json:"action"`
+	}
+	if err := json.Unmarshal(rec200.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.SessionID != "20261205-1" || resp.Action != "overwritten" {
+		t.Fatalf("expected overwritten 20261205-1, got %+v", resp)
+	}
+}
