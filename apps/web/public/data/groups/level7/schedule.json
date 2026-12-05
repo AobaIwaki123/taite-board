@@ -1,6 +1,12 @@
 {
-  "sessions": [],
+  "schema_version": 1,
+  "generated_at": "2026-12-05T13:25:53+09:00",
   "timezone": "Asia/Tokyo",
-  "updated_at": "2026-12-05T13:25:53+09:00",
-  "version": "1.0"
+  "target_group": {
+    "name": "LEVEL7",
+    "short_name": "LEVEL7",
+    "official_x": "https://x.com/LEVEL7_koshiki",
+    "canonical_id": "group:level7"
+  },
+  "sessions": []
 }
