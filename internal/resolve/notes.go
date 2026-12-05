@@ -176,6 +176,9 @@ func hasAlertOrDiscountKeyword(rawLine, stripped string) bool {
 }
 
 func isActionableNote(rawLine, cleanLine string) bool {
+	if isGreetingOrFillerLine(cleanLine) {
+		return false
+	}
 	if hasAlertOrDiscountKeyword(rawLine, cleanLine) {
 		return true
 	}
@@ -185,6 +188,7 @@ func isActionableNote(rawLine, cleanLine string) bool {
 	for _, kw := range []string{
 		"私服", "特別衣装", "生誕衣装", "浴衣", "コスプレ", "人体制",
 		"トップバッター", "友達招待", "招待特典", "出演キャンセル", "出演辞退", "時間変更",
+		"予定枚数終了", "完売", "SOLD OUT", "ソールドアウト", "当日券にて", "当日券あり", "当日券のみ", "当日券販売",
 		"動画撮影OK", "静止画撮影OK", "撮影OK", "presents", "前物販",
 	} {
 		if strings.Contains(cleanLine, kw) {
@@ -193,6 +197,22 @@ func isActionableNote(rawLine, cleanLine string) bool {
 	}
 	if strings.HasPrefix(cleanLine, "出演:") && noteMultiTimeRegex.FindStringIndex(cleanLine) == nil {
 		return true
+	}
+	return false
+}
+
+func isGreetingOrFillerLine(cleanLine string) bool {
+	for _, greet := range []string{
+		"ご来場をお待ちしております",
+		"ご来場お待ちしております",
+		"お待ちしております",
+		"お待ちしています",
+		"お越しいただきありがとう",
+		"ありがとうございました",
+	} {
+		if strings.Contains(cleanLine, greet) && !hasAlertOrDiscountKeyword("", cleanLine) {
+			return true
+		}
 	}
 	return false
 }

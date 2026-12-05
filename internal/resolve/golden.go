@@ -12,6 +12,8 @@ import (
 // GoldenVerifyFlags enables explicit assertions on intentionally empty boundaries
 // (for example guaranteeing open-ended live times do not absorb pre-merch end times).
 type GoldenVerifyFlags struct {
+	AssertEmptyTitle      bool `json:"assert_empty_title,omitempty"`
+	AssertIsPatch         bool `json:"assert_is_patch,omitempty"`
 	AssertEmptyLiveEnd    bool `json:"assert_empty_live_end,omitempty"`
 	AssertEmptyBenefitEnd bool `json:"assert_empty_benefit_end,omitempty"`
 }
@@ -33,6 +35,7 @@ type GoldenExpectation struct {
 	PhotoSongNumber     int               `json:"photo_song_number,omitempty"`
 	PhotoDevice         string            `json:"photo_device,omitempty"`
 	SpecialNotesSub     []string          `json:"special_notes_contains,omitempty"`
+	SpecialNotesNot     []string          `json:"special_notes_excludes,omitempty"`
 	EventStatus         string            `json:"event_status,omitempty"`
 	ImageIndices        []int             `json:"image_indices,omitempty"`
 	Verify              GoldenVerifyFlags `json:"verify,omitempty"`

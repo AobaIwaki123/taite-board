@@ -339,9 +339,6 @@ func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime t
 		})
 	}
 
-	// Extract Clean Title (prefer quoted event title, ignoring photo song lines)
-	cand.Title = extractCleanTitle(text)
-
 	// If no liveTime found yet, check genericTimeRegex ignoring OPEN/START, pre-merch, merch, benefit, and ticket sale lines
 	if cand.LiveStartRaw == "" {
 		for _, line := range strings.Split(norm, "\n") {
@@ -367,24 +364,18 @@ func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime t
 		}
 	}
 
+	// Extract Clean Title (prefer quoted event title, ignoring photo song / bonus gift lines)
+	cand.Title = extractCleanTitle(text, cand.LiveStartRaw == "" && cand.VenueRaw == "")
+
 	// 6. Extract Admission Bonus & Photo Regulations (Patch Detection)
-	if m := admissionBonusRegex.FindStringSubmatch(text); len(m) > 1 {
-		bonus := strings.TrimSpace(m[1])
-		bonus = strings.TrimPrefix(bonus, "🎁")
-		bonus = strings.TrimSpace(bonus)
-		if bonus != "" {
-			// Append numbered choice lines (①/②/③) immediately following the header line if present
-			if choiceSummary := extractBonusChoiceLines(text, m[0]); choiceSummary != "" && !strings.Contains(bonus, "①") {
-				bonus = bonus + "（" + choiceSummary + "）"
-			}
-			cand.AdmissionBonus = bonus
-			evidences = append(evidences, candidate.Evidence{
-				Field:      "admission_bonus",
-				Source:     "text",
-				Quote:      m[0],
-				Confidence: 0.9,
-			})
-		}
+	if bonus, quote := extractAdmissionBonus(text); bonus != "" {
+		cand.AdmissionBonus = bonus
+		evidences = append(evidences, candidate.Evidence{
+			Field:      "admission_bonus",
+			Source:     "text",
+			Quote:      quote,
+			Confidence: 0.9,
+		})
 	}
 
 	// Photo song & fine-grained photo policy extraction
@@ -476,8 +467,8 @@ func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime t
 		})
 	}
 
-	// If no live start time but perk, photo info, or status change is present, mark as patch
-	if cand.LiveStartRaw == "" && (cand.AdmissionBonus != "" || cand.PhotoSong != "" || cand.PhotoAllowed != nil || cand.EventStatus != "") {
+	// If no live start time but perk, photo info, status change, or venue-less special note is present, mark as patch
+	if cand.LiveStartRaw == "" && (cand.AdmissionBonus != "" || cand.PhotoSong != "" || cand.PhotoAllowed != nil || cand.EventStatus != "" || (cand.VenueRaw == "" && cand.SpecialNotes != "")) {
 		cand.IsPatch = true
 	}
 
@@ -624,20 +615,26 @@ func CleanWhitespace(s string) string {
 	return strings.TrimSpace(strings.Join(cleaned, "\n"))
 }
 
-func extractCleanTitle(text string) string {
+func extractCleanTitle(text string, strictPatchNoFallback ...bool) string {
+	skipUnquotedFallback := len(strictPatchNoFallback) > 0 && strictPatchNoFallback[0]
 	for _, line := range strings.Split(text, "\n") {
 		t := strings.TrimSpace(line)
 		if t == "" || strings.Contains(t, "撮影") || strings.Contains(t, "撮可") {
 			continue
 		}
 		if m := titleQuoteRegex.FindStringSubmatch(t); len(m) == 2 {
+			if isNonTitleQuotedLine(t, m[0], m[1]) {
+				continue
+			}
 			return strings.TrimSpace(m[1])
 		}
 	}
+	if skipUnquotedFallback {
+		return ""
+	}
 	for _, line := range strings.Split(text, "\n") {
 		t := strings.TrimSpace(line)
-		if t == "" || strings.HasPrefix(t, "/") || strings.HasPrefix(t, "\\") ||
-			strings.Contains(t, "明日のライブ") || strings.Contains(t, "次回LIVE") {
+		if isNonTitleUnquotedLine(t) {
 			continue
 		}
 		cleaned := strings.TrimFunc(t, func(r rune) bool {
@@ -648,6 +645,142 @@ func extractCleanTitle(text string) string {
 		}
 	}
 	return ""
+}
+
+func isNonTitleQuotedLine(line, fullMatch, inner string) bool {
+	if strings.HasPrefix(strings.TrimSpace(line), "🎁") {
+		return true
+	}
+	for _, kw := range []string{"入場特典", "お目当て特典", "指名入場特典", "動員特典", "来場特典", "新規特典", "特典情報"} {
+		if strings.Contains(line, kw) || strings.Contains(inner, kw) {
+			return true
+		}
+	}
+	outside := strings.Replace(line, fullMatch, "", 1)
+	for _, kw := range []string{"プレゼント", "配布", "贈呈", "進呈", "お渡し", "を特典", "が特典", "ハッシュタグ", "タグ"} {
+		if strings.Contains(outside, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func isNonTitleUnquotedLine(line string) bool {
+	if line == "" || strings.HasPrefix(line, "/") || strings.HasPrefix(line, "\\") ||
+		strings.HasPrefix(line, "http://") || strings.HasPrefix(line, "https://") ||
+		strings.HasPrefix(line, "※") || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "🎁") ||
+		strings.HasPrefix(line, "①") || strings.HasPrefix(line, "②") || strings.HasPrefix(line, "③") || strings.HasPrefix(line, "④") ||
+		strings.HasPrefix(line, "・") || strings.HasPrefix(line, "▶") {
+		return true
+	}
+	norm := strings.TrimSpace(NormalizeText(line))
+	for _, kw := range []string{
+		"明日のライブ", "次回LIVE", "次回のライブ",
+		"入場特典", "お目当て特典", "指名入場特典", "動員特典", "来場特典", "新規特典",
+		"特典情報", "プレゼント", "お渡し", "配布",
+		"前売りチケット", "予定枚数終了", "完売", "当日券", "チケット販売", "先行予約", "一般発売",
+		"ご来場", "お待ちして", "お楽しみに", "ありがとうございま", "お目当てでご入場",
+		"について", "お知らせ", "ご案内",
+	} {
+		if strings.Contains(norm, kw) {
+			return true
+		}
+	}
+	for _, prefix := range []string{
+		"🗓", "📅", "📍", "🎪", "🎤", "📸", "🎟", "🪄", "⏰", "🚨", "⚠", "🉐", "🌹",
+		"日付:", "日時:", "会場:", "場所:", "開場:", "開演:", "出演:", "出番:", "LIVE:", "特典会:", "物販:", "料金:", "チケット:",
+	} {
+		if strings.HasPrefix(line, prefix) || strings.HasPrefix(norm, prefix) {
+			return true
+		}
+	}
+	for _, suffix := range []string{"、", "。", "ください", "方に", "ます!", "ます！", "です!", "です！", "ました!", "ました！", "となります"} {
+		if strings.HasSuffix(norm, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func extractAdmissionBonus(text string) (string, string) {
+	m := admissionBonusRegex.FindStringSubmatch(text)
+	if len(m) <= 1 {
+		return "", ""
+	}
+	header := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m[1]), "🎁"))
+	if header == "" {
+		return "", ""
+	}
+	if choiceSummary := extractBonusChoiceLines(text, m[0]); choiceSummary != "" && !strings.Contains(header, "①") {
+		return header + "（" + choiceSummary + "）", m[0]
+	}
+	if isBonusAnnouncementHeader(header) {
+		if detail := extractFollowingBonusDetail(text, m[0]); detail != "" {
+			return detail, m[0] + " / " + detail
+		}
+	}
+	return header, m[0]
+}
+
+func isBonusAnnouncementHeader(header string) bool {
+	for _, concrete := range []string{"チェキ", "写メ", "動画", "トーク", "券", "ポイント", "ブロマイド", "写真", "グッズ", "ステッカー", "無料", "引換", "円", "1D", "ドリンク", "サイン", "特典:"} {
+		if strings.Contains(header, concrete) {
+			return false
+		}
+	}
+	norm := NormalizeText(header)
+	for _, ann := range []string{"決定", "お知らせ", "解禁", "発表", "詳細", "こちら"} {
+		if strings.Contains(norm, ann) {
+			return true
+		}
+	}
+	return false
+}
+
+func extractFollowingBonusDetail(text, matchLine string) string {
+	lines := strings.Split(text, "\n")
+	startIdx := -1
+	for i, l := range lines {
+		if strings.Contains(l, matchLine) {
+			startIdx = i
+			break
+		}
+	}
+	if startIdx < 0 {
+		return ""
+	}
+	blankGapUsed := false
+	scanned := 0
+	for i := startIdx + 1; i < len(lines) && scanned < 5; i++ {
+		t := strings.TrimSpace(lines[i])
+		if t == "" {
+			if scanned == 0 && !blankGapUsed {
+				blankGapUsed = true
+				continue
+			}
+			break
+		}
+		scanned++
+		if isBonusStopLine(t) {
+			break
+		}
+		if q := titleQuoteRegex.FindStringSubmatch(t); len(q) == 2 && !strings.Contains(t, "撮影") && !strings.Contains(t, "撮可") {
+			if val := strings.TrimSpace(q[1]); val != "" {
+				return val
+			}
+		}
+	}
+	return ""
+}
+
+func isBonusStopLine(t string) bool {
+	norm := NormalizeText(t)
+	for _, p := range []string{"http://", "https://", "🗓", "📅", "📍", "🎪", "🎤", "📸", "🎟", "日付:", "日時:", "会場:", "場所:", "料金:", "チケット:", "前売り", "当日券", "皆さま", "皆様"} {
+		if strings.HasPrefix(t, p) || strings.HasPrefix(norm, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func extractBonusChoiceLines(text, matchLine string) string {
@@ -663,9 +796,14 @@ func extractBonusChoiceLines(text, matchLine string) string {
 		return ""
 	}
 	var choices []string
+	blankGapUsed := false
 	for i := startIdx + 1; i < len(lines) && len(choices) < 4; i++ {
 		t := strings.TrimSpace(lines[i])
 		if t == "" {
+			if len(choices) == 0 && !blankGapUsed {
+				blankGapUsed = true
+				continue
+			}
 			break
 		}
 		if strings.HasPrefix(t, "①") || strings.HasPrefix(t, "②") || strings.HasPrefix(t, "③") || strings.HasPrefix(t, "④") {

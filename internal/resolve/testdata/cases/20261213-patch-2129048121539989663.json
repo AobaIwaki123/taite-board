@@ -1,0 +1,22 @@
+{
+  "id": "20261213-patch-2129048121539989663",
+  "description": "MARQUEE祭 mini Vol.362 (2026-12-13) bonus/same-day ticket patch post (2129048121539989663) must not treat bonus item quote as title, extracts multi-line bonus, and retains walk-up ticket status without greeting filler",
+  "group": "ribonclock",
+  "source_url": "https://x.com/Ribbon_Clock/status/2129048121539989663",
+  "fetched_at": "2026-12-05T12:00:00+09:00",
+  "text": "🎁 12/13の入場特典が決定！\n\n当日、リボンクロックお目当てでご入場いただいた方に、\n『ソロワイドチェキ（推しメンからのサイン入り）』をプレゼント！🎀\n\n前売りチケットは予定枚数終了となっておりますので、ぜひ当日券にてリボンクロックをお目当てにご入場ください🫶🏻✨\n\n皆さまのご来場をお待ちしております♡",
+  "expected": [
+    {
+      "date": "2026-12-13",
+      "admission_bonus": "ソロワイドチェキ（推しメンからのサイン入り）",
+      "special_notes_contains": ["予定枚数終了", "当日券"],
+      "special_notes_excludes": ["お待ちしております", "ご来場をお待ち"],
+      "verify": {
+        "assert_empty_title": true,
+        "assert_is_patch": true,
+        "assert_empty_live_end": true,
+        "assert_empty_benefit_end": true
+      }
+    }
+  ]
+}

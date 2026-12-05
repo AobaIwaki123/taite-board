@@ -7,10 +7,20 @@ import {
 } from '../utils/sync';
 import { setAttendedSessionIds as persistAttendedIds } from '../utils/attendance';
 import {
-  IntakeTicketPrice,
   formatTicketPricesInput,
   parseTicketPricesInput,
 } from '../utils/ticket';
+import {
+  cleanTitleText,
+  deriveFormFromItem,
+  emptyQueueForm as emptyForm,
+  shouldUsePatchEndpoint,
+} from '../utils/adminForm';
+import type {
+  IntakeCandidate,
+  IntakeItem,
+  QueueForm,
+} from '../utils/adminForm';
 import { Icon } from './Icon';
 import { SyncAccountModal } from './SyncAccountModal';
 import {
@@ -32,58 +42,6 @@ import {
 } from '../utils/icons';
 
 type AdminTab = 'intake' | 'sessions';
-
-interface IntakeCandidate {
-  title?: string;
-  date?: string;
-  venue_raw?: string;
-  live_start_raw?: string;
-  live_end_raw?: string;
-  benefit_start_raw?: string;
-  benefit_end_raw?: string;
-  benefit_booth_raw?: string;
-  admission_bonus?: string;
-  ticket_url?: string;
-  ticket_prices?: IntakeTicketPrice[];
-  photo_song?: string;
-  photo_song_number?: number;
-  photo_device?: string;
-  special_notes?: string;
-  event_status?: string;
-  image_indices?: number[];
-}
-
-interface IntakeItem {
-  source?: string;
-  source_id?: string;
-  url?: string;
-  author?: string;
-  text?: string;
-  images?: string[];
-  needs_ai?: boolean;
-  candidate?: IntakeCandidate;
-  candidates?: IntakeCandidate[];
-}
-
-interface QueueForm {
-  title: string;
-  date: string;
-  venue: string;
-  liveStart: string;
-  liveEnd: string;
-  benefitStart: string;
-  benefitEnd: string;
-  booth: string;
-  bonus: string;
-  ticketUrl: string;
-  ticketPrices: string;
-  photoSong: string;
-  photoSongNumber: string;
-  photoDevice: string;
-  notes: string;
-  targetSessionId: string;
-  overwrite: boolean;
-}
 
 interface QueueEntry {
   qid: number;
@@ -135,16 +93,6 @@ const MANAGED_GROUPS: GroupConfig[] = Object.values(REGISTERED_GROUPS).filter(
   (g) => g.id !== 'sample',
 );
 
-const TICKET_URL_PATTERN =
-  /https?:\/\/(?:[\w-]+\.)?(?:livepocket\.jp|tiget\.net|t-dv\.com|ticketdive\.com|eplus\.jp|ticketvillage\.jp|pia\.jp|l-tike\.com)\/[^\s)\]>」』"']+/i;
-
-function cleanTitleText(raw: string): string {
-  return raw
-    .replace(/^[🎀✨🎂🤍🕰️\s]+|[🎀✨🎂🤍🕰️\s]+$/g, '')
-    .replace(/[『』｢｣]/g, '')
-    .trim();
-}
-
 function formatTimeRange(start?: string, end?: string): string {
   const s = (start || '').trim();
   const e = (end || '').trim();
@@ -163,56 +111,6 @@ async function readJsonSafe<T = Record<string, any>>(res: Response): Promise<T |
   }
 }
 
-function deriveFormFromItem(item: IntakeItem): QueueForm {
-  const c = item.candidate || {};
-  const text = item.text || '';
-  const lines = text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  const rawTitle =
-    c.title ||
-    lines.find(
-      (l) =>
-        (l.includes('『') || l.includes('｢') || l.includes('Vol') || l.includes('SP')) &&
-        !l.includes('撮影') &&
-        !l.includes('撮可'),
-    ) ||
-    lines.find((l) => !l.startsWith('/') && !l.includes('明日のライブ')) ||
-    '';
-
-  const fallbackBonus =
-    lines.find(
-      (l) =>
-        !l.includes('特典会') &&
-        !l.includes('撮影') &&
-        (l.includes('入場特典') || l.includes('お目当て特典') || l.includes('新規特典')),
-    ) || '';
-
-  const ticketMatch = text.match(TICKET_URL_PATTERN);
-
-  return {
-    title: cleanTitleText(rawTitle),
-    date: c.date || '',
-    venue: c.venue_raw || '',
-    liveStart: c.live_start_raw || '',
-    liveEnd: c.live_end_raw || '',
-    benefitStart: c.benefit_start_raw || '',
-    benefitEnd: c.benefit_end_raw || '',
-    booth: c.benefit_booth_raw || '',
-    bonus: c.admission_bonus || fallbackBonus,
-    ticketUrl: c.ticket_url || (ticketMatch ? ticketMatch[0] : ''),
-    ticketPrices: formatTicketPricesInput(c.ticket_prices),
-    photoSong: c.photo_song || '',
-    photoSongNumber: c.photo_song_number ? String(c.photo_song_number) : '',
-    photoDevice: c.photo_device || '',
-    notes: c.special_notes || '',
-    targetSessionId: '',
-    overwrite: false,
-  };
-}
-
 function resolveInitialImageIndices(images: string[], cand?: IntakeCandidate): number[] {
   if (!images || images.length === 0) return [];
   const raw = cand?.image_indices;
@@ -229,28 +127,6 @@ function getSelectedImages(entry: QueueEntry): string[] {
   return entry.selectedImageIndices
     .filter((idx) => idx >= 0 && idx < images.length)
     .map((idx) => images[idx]);
-}
-
-function emptyForm(): QueueForm {
-  return {
-    title: '',
-    date: '',
-    venue: '',
-    liveStart: '',
-    liveEnd: '',
-    benefitStart: '',
-    benefitEnd: '',
-    booth: '',
-    bonus: '',
-    ticketUrl: '',
-    ticketPrices: '',
-    photoSong: '',
-    photoSongNumber: '',
-    photoDevice: '',
-    notes: '',
-    targetSessionId: '',
-    overwrite: false,
-  };
 }
 
 function hasOptionalDetails(f: QueueForm): boolean {
@@ -634,35 +510,57 @@ export function AdminView() {
 
     try {
       const songNum = parseInt(f.photoSongNumber.trim(), 10) || 0;
-      const res = await authorizedAdminFetch('/intake/promote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          group: groupId,
-          target_session_id: f.targetSessionId,
-          overwrite: f.overwrite,
-          source_id: entry.item?.source_id || '',
-          source_url: entry.item?.url || '',
-          author: entry.item?.author || '',
-          title: f.title.trim(),
-          date: f.date.trim(),
-          venue: f.venue.trim(),
-          live_start: f.liveStart.trim(),
-          live_end: f.liveEnd.trim(),
-          benefit_start: f.benefitStart.trim(),
-          benefit_end: f.benefitEnd.trim(),
-          booth: f.booth.trim(),
-          ticket_url: f.ticketUrl.trim(),
-          ticket_prices: parseTicketPricesInput(f.ticketPrices),
-          image_url: getSelectedImages(entry)[0] || '',
-          images: getSelectedImages(entry),
-          admission_bonus: f.bonus.trim(),
-          photo_song: f.photoSong.trim(),
-          photo_song_number: songNum,
-          photo_device: f.photoDevice,
-          special_notes: f.notes.trim(),
-        }),
-      });
+      const sameDateMatchesCount = sessions.filter((s) => s.date === f.date.trim()).length;
+      const usePatch = shouldUsePatchEndpoint(f, sameDateMatchesCount);
+      const res = await authorizedAdminFetch(
+        usePatch ? '/intake/patch' : '/intake/promote',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            usePatch
+              ? {
+                  group: groupId,
+                  session_id: f.targetSessionId,
+                  date: f.date.trim(),
+                  admission_bonus: f.bonus.trim(),
+                  ticket_url: f.ticketUrl.trim(),
+                  ticket_prices: parseTicketPricesInput(f.ticketPrices),
+                  photo_song: f.photoSong.trim(),
+                  photo_song_number: songNum,
+                  photo_device: f.photoDevice,
+                  special_notes: f.notes.trim(),
+                  source_url: entry.item?.url || '',
+                  update_official_url: false,
+                }
+              : {
+                  group: groupId,
+                  target_session_id: f.targetSessionId,
+                  overwrite: f.overwrite,
+                  source_id: entry.item?.source_id || '',
+                  source_url: entry.item?.url || '',
+                  author: entry.item?.author || '',
+                  title: f.title.trim(),
+                  date: f.date.trim(),
+                  venue: f.venue.trim(),
+                  live_start: f.liveStart.trim(),
+                  live_end: f.liveEnd.trim(),
+                  benefit_start: f.benefitStart.trim(),
+                  benefit_end: f.benefitEnd.trim(),
+                  booth: f.booth.trim(),
+                  ticket_url: f.ticketUrl.trim(),
+                  ticket_prices: parseTicketPricesInput(f.ticketPrices),
+                  image_url: getSelectedImages(entry)[0] || '',
+                  images: getSelectedImages(entry),
+                  admission_bonus: f.bonus.trim(),
+                  photo_song: f.photoSong.trim(),
+                  photo_song_number: songNum,
+                  photo_device: f.photoDevice,
+                  special_notes: f.notes.trim(),
+                },
+          ),
+        },
+      );
       const data = await readJsonSafe<any>(res);
       if (res.status === 409) {
         updateEntry(entry.qid, (prev) => ({
@@ -688,8 +586,9 @@ export function AdminView() {
       }
       if (!res.ok) throw new Error(data?.error || `反映に失敗しました (HTTP ${res.status})`);
 
-      const nextAction: QueueEntry['committedAction'] =
-        data?.action === 'overwritten'
+      const nextAction: QueueEntry['committedAction'] = usePatch
+        ? 'merged'
+        : data?.action === 'overwritten'
           ? 'overwritten'
           : data?.action === 'merged'
             ? 'merged'
@@ -1518,6 +1417,12 @@ export function AdminView() {
                       </p>
                     )}
 
+                    {f.isPatch && !f.overwrite && (
+                      <p class="text-xs text-sky-300 bg-sky-500/10 border border-sky-500/30 rounded-xl px-3 py-2">
+                        追記パッチ判定: 既存公演のタイトル・会場・時間を保持したまま特典・撮影・特記のみ補完します。
+                      </p>
+                    )}
+
                     <button
                       type="button"
                       disabled={entry.aiRunning}
@@ -1528,7 +1433,11 @@ export function AdminView() {
                           : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/45 text-emerald-200'
                       }`}
                     >
-                      {f.overwrite ? '既存予定を上書き反映する' : '本番反映する'}
+                      {f.overwrite
+                        ? '既存予定を上書き反映する'
+                        : f.isPatch
+                          ? '既存予定に特典・特記を追記する'
+                          : '本番反映する'}
                     </button>
                   </div>
                 );
