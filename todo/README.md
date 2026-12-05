@@ -27,6 +27,7 @@
 | **19** | [`19-lightweight-release-branch-and-ui-staging.md`](19-lightweight-release-branch-and-ui-staging.md) | 軽量 `release` ブランチ運用と UI 専用 Staging（`stg-ribonclock.iorin.net`）導入 | **完了（Staging・`release` 分離・`promote.sh` 構築済み）** | `.github/workflows/`, `k8s/`, `scripts/` |
 | **20** | [`20-minimal-group-addition-and-gcs-registry.md`](20-minimal-group-addition-and-gcs-registry.md) | 最小グループ追加（3入力・TimeTree ID/URL パース）・GCS 優先 `groups.json` 統一と段階的自動化 | **MVP完了（Phase 2 GitHub Actions 自動化は後続）** | `internal/source/timetree/`, `internal/groups/`, `cmd/timetree-sync/`, `cmd/taite/`, `internal/scrape/`, `internal/filter/` |
 | **21** | [`21-dual-path-parser-and-ai-discretion.md`](21-dual-path-parser-and-ai-discretion.md) | 雑なフロー（仮抽出）＋正確なフロー（厳格・AI裁量拡大）の二系統パースと正確優先採用 | **可能（5件エスカレーション時の構造的恒久対応候補）** | `internal/resolve/`, `internal/scrape/`, `internal/parser/` |
+| **22** | [`22-privacy-auth-label-and-crawler-policy.md`](22-privacy-auth-label-and-crawler-policy.md) | 匿名アクセス集計へのログイン状態区分（`auth`/`anon`）追加、ポリシー第5項整合、クローラー方針整理 | **可能（独立タスク・緊急変更不要）** | `deploy/nginx.conf`, `internal/monitor/`, `scripts/prom-report.mjs`, `privacy-policy.html` |
 
 ## 共通の開発ルール・前提
 
