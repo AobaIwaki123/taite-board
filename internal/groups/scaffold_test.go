@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AobaIwaki123/taite-board/internal/validate"
 )
 
 func TestScaffoldTenantMinimal3InputsAndIdempotency(t *testing.T) {
@@ -102,5 +104,13 @@ spec:
 	ng, _ := os.ReadFile(filepath.Join(tmp, "deploy/nginx.conf"))
 	if !strings.Contains(string(ng), `~^starlight\.iorin\.net(:[0-9]+)?$ starlight;`) {
 		t.Errorf("nginx.conf missing starlight privacy_domain entry:\n%s", string(ng))
+	}
+	schedBytes, err := os.ReadFile(filepath.Join(tmp, "data/groups/starlight/schedule.json"))
+	if err != nil {
+		t.Fatalf("read initial schedule: %v", err)
+	}
+	report, err := validate.ValidateBytes(schedBytes)
+	if err != nil || !report.IsValid {
+		t.Fatalf("scaffolded schedule.json must pass ADR-0001 validation: err=%v errors=%v", err, report.Errors)
 	}
 }

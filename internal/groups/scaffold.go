@@ -122,10 +122,15 @@ func ScaffoldTenant(opts ScaffoldOptions) (ScaffoldResult, error) {
 
 	// 6. Initial empty schedules (data/groups/<id>/schedule.json & apps/web/public/...)
 	schedBody, err := json.MarshalIndent(map[string]any{
-		"version":    "1.0",
-		"timezone":   "Asia/Tokyo",
-		"updated_at": now.Format(time.RFC3339),
-		"sessions":   []any{},
+		"schema_version": 1,
+		"generated_at":   now.Format(time.RFC3339),
+		"timezone":       "Asia/Tokyo",
+		"target_group": map[string]any{
+			"name":         entry.Name,
+			"short_name":   entry.ShortName,
+			"canonical_id": "group:" + entry.ID,
+		},
+		"sessions": []any{},
 	}, "", "  ")
 	if err != nil {
 		return ScaffoldResult{}, err
