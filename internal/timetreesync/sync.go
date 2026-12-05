@@ -85,6 +85,12 @@ func syncGroup(ctx context.Context, opts Options, target Target, events []timetr
 		updated := before
 		result.Processed, result.Changed, result.Conflicts = 0, 0, nil
 		sort.SliceStable(events, func(i, j int) bool { return events[i].StartAt < events[j].StartAt })
+		activeEventIDs := make(map[string]bool, len(events))
+		for _, ev := range events {
+			if ev.ID != "" {
+				activeEventIDs[ev.ID] = true
+			}
+		}
 		seen := make(map[string]bool)
 		for _, event := range events {
 			if event.ID == "" {
@@ -110,6 +116,8 @@ func syncGroup(ctx context.Context, opts Options, target Target, events []timetr
 				continue
 			}
 			add.TargetSessionID = id
+			add.IncomingTimeTreeEventID = event.ID
+			add.ActiveTimeTreeEventIDs = activeEventIDs
 			add.ImageURLs = event.ImageUrls
 			candidate, id, err := schedule.ApplyAddSession(updated, add)
 			if err == nil {

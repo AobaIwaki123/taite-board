@@ -11,6 +11,7 @@ resources:
   - grafana-dashboard.yaml
   - tailscale-service.yaml
   - timetree-sync-cronjob.yaml
+  - reconcile-cronjob.yaml
 
 images:
   - name: ghcr.io/aobaiwaki123/taite-board

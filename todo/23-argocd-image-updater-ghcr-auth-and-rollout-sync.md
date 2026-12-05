@@ -1,6 +1,10 @@
 # TODO-23: ArgoCD Image Updater の GHCR 認証エラー復旧と自動ロールアウト同期
 
-- **ステータス**: 未着手（2026-12-05 セルフレビューで検知）
+- **ステータス**: **完了（2026-12-05 復旧・`v1.32.0` / `stg-20261205024808` 稼働確認済み）**
+- **解決内容**:
+  - `argocd/ghcr-secret`（作成日 2026-11-02）の PAT 失効により、2026-12-02 13:51Z 以降 `ghcr.io/token` が `HTTP 403 denied: denied` を返していたことを特定。
+  - パッケージ `taite-board` / `taite-board-monitor` はパブリック公開（匿名トークン取得 HTTP 200）であるため、`k8s-cluster` PR #44 にて `argocd-image-updater` Helm values から期限切れのグローバル `credentials: secret:argocd/ghcr-secret#creds` 指定を除去し、コントローラを再起動して自動更新を復旧。
+  - `argocd-image-updater` ステータスが `ReconcileSucceeded` (`errors=0`, `images_updated=3`) に戻り、`taite-board`（`v1.32.0`）、`taite-timetree-sync`（`v1.32.0`）、`taite-board-staging`（`stg-20261205024808`）が稼働したことを確認。
 - **優先度**: 最高（新機能のクラスタ反映が停止中）
 - **現象（実測事実）**:
   - GitHub Actions（`Deploy ribonclock` / `Preview` / `Staging`）は最新イメージ（例: `v1.32.0`、`stg-*`）を GHCR に Push しているが、`argocd-image-updater-controller` のログで全 3 イメージのタグ取得が `401/denied` で失敗している。
@@ -19,5 +23,5 @@
 
 ## 検証条件
 
-- [ ] `kubectl logs -n argocd deployment/argocd-image-updater-controller` から `denied: denied` が消え、`images_updated` または最新 SemVer (`v1.32.0` 以降) / `stg-*` への追従が確認できること。
-- [ ] `ribonclock` 本番 Pod・`taite-timetree-sync` CronJob・`ribonclock-staging` Pod がそれぞれ最新のリリースイメージ／ステージングイメージで `Running` になっていること。
+- [x] `kubectl logs -n argocd deployment/argocd-image-updater-controller` から `denied: denied` が消え、`images_updated` または最新 SemVer (`v1.32.0` 以降) / `stg-*` への追従が確認できること。
+- [x] `ribonclock` 本番 Pod・`taite-timetree-sync` CronJob・`ribonclock-staging` Pod がそれぞれ最新のリリースイメージ／ステージングイメージで `Running` になっていること。

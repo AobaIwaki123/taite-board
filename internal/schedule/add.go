@@ -22,6 +22,8 @@ type AddSessionOptions struct {
 	Overwrite               bool
 	PreserveExisting        bool
 	RequireMatchForFallback bool
+	IncomingTimeTreeEventID string
+	ActiveTimeTreeEventIDs  map[string]bool
 	Date                    string
 	Title                   string
 	SessionName             string
@@ -198,6 +200,12 @@ func ApplyAddSession(raw []byte, opts AddSessionOptions) ([]byte, string, error)
 		}
 		if sDate, _ := sMap["date"].(string); sDate != opts.Date {
 			continue
+		}
+		if !opts.Overwrite && opts.TargetSessionID == "" && opts.IncomingTimeTreeEventID != "" {
+			if boundTT := sessionBoundTimeTreeID(sMap); boundTT != "" && boundTT != opts.IncomingTimeTreeEventID && opts.ActiveTimeTreeEventIDs[boundTT] {
+				// Distinct active TimeTree events on the same date stay separate sessions.
+				continue
+			}
 		}
 
 		sameDate = append(sameDate, sessionMatch{i, sMap})
@@ -672,4 +680,21 @@ func buildTicketPricesSlice(prices []TicketPrice) []interface{} {
 
 func isZeroYenPriceLabel(price string) bool {
 	return strings.Contains(price, "無料") || price == "¥0" || price == "￥0" || price == "0円"
+}
+
+func sessionBoundTimeTreeID(sMap map[string]interface{}) string {
+	if refs, ok := sMap["source_refs"].([]interface{}); ok {
+		for _, r := range refs {
+			rm, ok := r.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if t, _ := rm["type"].(string); t == "timetree_event" {
+				if id := strings.TrimSpace(stringField(rm, "source_id")); id != "" {
+					return id
+				}
+			}
+		}
+	}
+	return strings.TrimSpace(stringField(sMap, "source_timetree_id"))
 }
