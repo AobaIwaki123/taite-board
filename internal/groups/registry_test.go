@@ -121,4 +121,36 @@ func TestLoadPrefersGCSAndFallsBackToLocal(t *testing.T) {
 	if DisplayName(reg2, "alpha") != "Alpha Idol" {
 		t.Fatalf("expected Alpha Idol from GCS registry, got %q", DisplayName(reg2, "alpha"))
 	}
+
+	// 3. Stale GCS entry with blank timetree_id/heroImage gets backfilled from local
+	// while non-empty GCS fields remain authoritative.
+	staleEntry := DefaultEntry("ribonclock", "リボンクロック", "")
+	staleEntry.HeroImage = ""
+	if _, err := UpsertGCS(context.Background(), store, "taite-board-data", DefaultRegistryPath, localPath, staleEntry); err != nil {
+		t.Fatalf("upsert stale failed: %v", err)
+	}
+	overrideLocal := Registry{
+		DefaultGroup: "ribonclock",
+		Groups: map[string]Entry{
+			"ribonclock": {ID: "ribonclock", Name: "リボンクロック", ShortName: "リボクロ", TimeTreeID: "ribbon_clock", HeroImage: "https://example.test/hero.jpg"},
+			"alpha":      DefaultEntry("alpha", "Local Should Not Override", "local_tt"),
+			"beta":       DefaultEntry("beta", "Beta Local", "beta_tt"),
+		},
+	}
+	if err := WriteFile(localPath, overrideLocal); err != nil {
+		t.Fatal(err)
+	}
+	reg3, err := Load(context.Background(), store, "taite-board-data", DefaultRegistryPath, localPath)
+	if err != nil {
+		t.Fatalf("merged load failed: %v", err)
+	}
+	if reg3.Groups["ribonclock"].TimeTreeID != "ribbon_clock" || reg3.Groups["ribonclock"].HeroImage != "https://example.test/hero.jpg" {
+		t.Fatalf("expected blank GCS fields backfilled from local, got %+v", reg3.Groups["ribonclock"])
+	}
+	if reg3.Groups["alpha"].TimeTreeID != "alpha_tt" || reg3.Groups["alpha"].Name != "Alpha Idol" {
+		t.Fatalf("expected non-empty GCS fields preserved over local, got %+v", reg3.Groups["alpha"])
+	}
+	if reg3.Groups["beta"].TimeTreeID != "beta_tt" {
+		t.Fatalf("expected missing local-only group added, got %+v", reg3.Groups["beta"])
+	}
 }

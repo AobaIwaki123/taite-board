@@ -9,6 +9,7 @@ COPY internal/ internal/
 
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X github.com/AobaIwaki123/taite-board/internal/version.BuildVersion=${APP_VERSION}" -o /bin/monitor ./cmd/monitor
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X github.com/AobaIwaki123/taite-board/internal/version.BuildVersion=${APP_VERSION}" -o /bin/timetree-sync ./cmd/timetree-sync
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X github.com/AobaIwaki123/taite-board/internal/version.BuildVersion=${APP_VERSION}" -o /bin/reconcile ./cmd/reconcile
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X github.com/AobaIwaki123/taite-board/internal/version.BuildVersion=${APP_VERSION}" -o /bin/taite ./cmd/taite
 
 FROM alpine:3.20
@@ -25,6 +26,7 @@ RUN apk add --no-cache tzdata ca-certificates
 WORKDIR /app
 COPY --from=builder /bin/monitor /bin/monitor
 COPY --from=builder /bin/timetree-sync /bin/timetree-sync
+COPY --from=builder /bin/reconcile /bin/reconcile
 COPY --from=builder /bin/taite /bin/taite
 COPY data ./data
 COPY docs/system-graph.json docs/graph-overview.svg docs/graph-dataflow.svg docs/architecture.manifest.json ./docs/

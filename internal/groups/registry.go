@@ -128,6 +128,8 @@ func LoadFile(localPath string) (Registry, error) {
 }
 
 // Load reads groups.json from GCS first when available, falling back cleanly to localPath.
+// Missing groups or blank metadata fields (such as a newly configured timetree_id) are
+// backfilled from localPath without overwriting non-empty GCS entries.
 func Load(ctx context.Context, store gcs.ObjectStore, bucket, objectPath, localPath string) (Registry, error) {
 	if strings.TrimSpace(objectPath) == "" {
 		objectPath = DefaultRegistryPath
@@ -139,11 +141,58 @@ func Load(ctx context.Context, store gcs.ObjectStore, bucket, objectPath, localP
 		data, err := store.GetObject(ctx, bucket, objectPath)
 		if err == nil {
 			if reg, perr := ParseRegistry(data); perr == nil {
+				if localReg, lerr := LoadFile(localPath); lerr == nil {
+					mergeMissingRegistryDefaults(&reg, localReg)
+				}
 				return reg, nil
 			}
 		}
 	}
 	return LoadFile(localPath)
+}
+
+func mergeMissingRegistryDefaults(dst *Registry, fallback Registry) {
+	if dst.DefaultGroup == "" {
+		dst.DefaultGroup = fallback.DefaultGroup
+	}
+	for id, localEntry := range fallback.Groups {
+		cur, exists := dst.Groups[id]
+		if !exists {
+			dst.Groups[id] = localEntry
+			continue
+		}
+		if strings.TrimSpace(cur.Name) == "" {
+			cur.Name = localEntry.Name
+		}
+		if strings.TrimSpace(cur.ShortName) == "" {
+			cur.ShortName = localEntry.ShortName
+		}
+		if strings.TrimSpace(cur.XAccount) == "" {
+			cur.XAccount = localEntry.XAccount
+		}
+		if strings.TrimSpace(cur.XUserID) == "" {
+			cur.XUserID = localEntry.XUserID
+		}
+		if len(cur.Aliases) == 0 && len(localEntry.Aliases) > 0 {
+			cur.Aliases = append([]string(nil), localEntry.Aliases...)
+		}
+		if strings.TrimSpace(cur.TimeTreeID) == "" {
+			cur.TimeTreeID = localEntry.TimeTreeID
+		}
+		if strings.TrimSpace(cur.DataPath) == "" {
+			cur.DataPath = localEntry.DataPath
+		}
+		if strings.TrimSpace(cur.HeroImage) == "" {
+			cur.HeroImage = localEntry.HeroImage
+		}
+		if strings.TrimSpace(cur.Theme.Primary) == "" {
+			cur.Theme.Primary = localEntry.Theme.Primary
+		}
+		if strings.TrimSpace(cur.Theme.Accent) == "" {
+			cur.Theme.Accent = localEntry.Theme.Accent
+		}
+		dst.Groups[id] = cur
+	}
 }
 
 // DisplayName resolves a human-readable Japanese/display label for a group ID.

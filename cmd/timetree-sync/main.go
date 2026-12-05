@@ -118,6 +118,19 @@ func formatSummaryWithRegistry(summary timetreesync.Summary, runErr error, reg g
 			line += "・失敗（実行ログを参照）"
 		}
 		lines = append(lines, line)
+		if len(result.Conflicts) > 0 {
+			const maxConflictLines = 5
+			limit := len(result.Conflicts)
+			if limit > maxConflictLines {
+				limit = maxConflictLines
+			}
+			for _, c := range result.Conflicts[:limit] {
+				lines = append(lines, "  - 保留: "+c)
+			}
+			if len(result.Conflicts) > limit {
+				lines = append(lines, fmt.Sprintf("  - ...ほか %d 件", len(result.Conflicts)-limit))
+			}
+		}
 	}
 	return strings.Join(lines, "\n")
 }

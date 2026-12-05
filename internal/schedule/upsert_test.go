@@ -95,3 +95,47 @@ func TestReconcilePromotesMoreDetailedSource(t *testing.T) {
 		t.Fatalf("wrong source: %#v", dst)
 	}
 }
+
+func TestUpsertActiveTimeTreeDistinctSlotVsGuards(t *testing.T) {
+	base := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[
+		{"id":"20261220-1","date":"2026-12-20","title":"ライブ予定","venue":{"canonical_id":"venue:未定","name":"未定"},"live":{"start_time":"--:--"},"benefit":{"type":"並行","start_time":"--:--"},"source_refs":[{"type":"timetree_event","source_id":"ev1"}]}
+	]}`)
+
+	// Active ev1 + new ev2 -> creates 20261220-2 without ambiguity.
+	out, newID, err := ApplyAddSession(base, AddSessionOptions{
+		Date:                    "2026-12-20",
+		Title:                   "ライブ予定",
+		VenueName:               "未定",
+		RequireMatchForFallback: true,
+		IncomingTimeTreeEventID: "ev2",
+		ActiveTimeTreeEventIDs:  map[string]bool{"ev1": true, "ev2": true},
+		SourceTweetURL:          "https://timetr.ee/p/cal/ev2",
+	})
+	if err != nil || newID != "20261220-2" {
+		t.Fatalf("expected 20261220-2, got id=%q err=%v", newID, err)
+	}
+
+	// Guard: Overwrite without TargetSessionID on two-session date must still return ErrAmbiguousSession.
+	if _, _, err := ApplyAddSession(out, AddSessionOptions{
+		Date:                    "2026-12-20",
+		Title:                   "新公演",
+		VenueName:               "渋谷",
+		Overwrite:               true,
+		IncomingTimeTreeEventID: "ev2",
+		ActiveTimeTreeEventIDs:  map[string]bool{"ev1": true, "ev2": true},
+	}); !errors.Is(err, ErrAmbiguousSession) {
+		t.Fatalf("expected ErrAmbiguousSession for untargeted Overwrite, got %v", err)
+	}
+
+	// Guard: If ev1 is missing from ActiveTimeTreeEventIDs, ev3 must still fail as ambiguous.
+	if _, _, err := ApplyAddSession(base, AddSessionOptions{
+		Date:                    "2026-12-20",
+		Title:                   "ライブ予定",
+		VenueName:               "未定",
+		RequireMatchForFallback: true,
+		IncomingTimeTreeEventID: "ev3",
+		ActiveTimeTreeEventIDs:  map[string]bool{"ev3": true},
+	}); !errors.Is(err, ErrAmbiguousSession) {
+		t.Fatalf("expected ErrAmbiguousSession when ev1 inactive, got %v", err)
+	}
+}

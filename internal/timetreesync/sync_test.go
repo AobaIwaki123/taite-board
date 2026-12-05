@@ -240,3 +240,49 @@ func TestExtractIncludesTicketPricesFromDescription(t *testing.T) {
 		t.Errorf("unexpected extracted prices: %+v", opts.TicketPrices)
 	}
 }
+
+func TestRunAllowsMultipleDistinctActiveTimeTreeEventsOnSameDate(t *testing.T) {
+	initial := []byte(`{"schema_version":1,"generated_at":"2026-11-01T00:00:00Z","timezone":"Asia/Tokyo","target_group":{"name":"group"},"sessions":[{"id":"20261220-1","date":"2026-12-20","title":"ライブ予定","venue":{"name":"未定"},"live":{"start_time":"--:--"},"benefit":{"type":"並行","start_time":"--:--"},"ticket":{"prices":[]},"source_refs":[{"type":"timetree_event","source_id":"3090101392620373507","url":"https://timetr.ee/p/lui_17707/3090101392620373507"}]}]}`)
+	store := &fakeStore{objects: map[string]fakeObject{"data/groups/dollykiss/schedule.json": {initial, 1}}}
+	source := &fakeSource{events: map[string][]timetree.Event{
+		"lui_17707": {
+			{ID: "3090101392620373507", Title: "ライブ予定", AllDay: true, StartAt: "2026-12-20T00:00:00+09:00"},
+			{ID: "3090101485222217154", Title: "ライブ予定", AllDay: true, StartAt: "2026-12-20T00:00:00+09:00"},
+		},
+	}}
+	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	opts := Options{Source: source, Store: store, Bucket: "test", Targets: []Target{{"dollykiss", "lui_17707"}}, From: from, Until: from.AddDate(0, 2, 0)}
+
+	summary, err := Run(context.Background(), opts)
+	if err != nil || len(summary.Results[0].Conflicts) != 0 || store.writes != 1 {
+		t.Fatalf("expected clean two-slot sync without conflicts, got summary=%+v err=%v writes=%d", summary, err, store.writes)
+	}
+	var doc struct {
+		Sessions []struct {
+			ID   string `json:"id"`
+			Date string `json:"date"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(store.objects["data/groups/dollykiss/schedule.json"].data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 2 || doc.Sessions[1].ID != "20261220-2" {
+		t.Fatalf("expected 2 distinct sessions 20261220-1 and 20261220-2, got %+v", doc.Sessions)
+	}
+
+	// Second run must remain completely idempotent.
+	summary2, err := Run(context.Background(), opts)
+	if err != nil || len(summary2.Results[0].Conflicts) != 0 || store.writes != 1 || summary2.Results[0].Changed != 0 {
+		t.Fatalf("expected idempotent repeat without writes, got %+v err=%v writes=%d", summary2, err, store.writes)
+	}
+
+	// Guard: if the previously bound TimeTree event disappeared (deleted/replaced), incoming new ID must stay ambiguous.
+	source.events["lui_17707"] = []timetree.Event{
+		{ID: "3090101392620373507", Title: "ライブ予定", AllDay: true, StartAt: "2026-12-20T00:00:00+09:00"},
+		{ID: "9999999999999999999", Title: "ライブ予定", AllDay: true, StartAt: "2026-12-20T00:00:00+09:00"},
+	}
+	summary3, err := Run(context.Background(), opts)
+	if err != nil || len(summary3.Results[0].Conflicts) != 1 || store.writes != 1 {
+		t.Fatalf("expected replaced/orphaned TimeTree event to remain ambiguous conflict, got %+v err=%v writes=%d", summary3, err, store.writes)
+	}
+}

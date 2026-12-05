@@ -27,6 +27,13 @@
 | **19** | [`19-lightweight-release-branch-and-ui-staging.md`](19-lightweight-release-branch-and-ui-staging.md) | 軽量 `release` ブランチ運用と UI 専用 Staging（`stg-ribonclock.iorin.net`）導入 | **完了（Staging・`release` 分離・`promote.sh` 構築済み）** | `.github/workflows/`, `k8s/`, `scripts/` |
 | **20** | [`20-minimal-group-addition-and-gcs-registry.md`](20-minimal-group-addition-and-gcs-registry.md) | 最小グループ追加（3入力・TimeTree ID/URL パース）・GCS 優先 `groups.json` 統一と段階的自動化 | **MVP完了（Phase 2 GitHub Actions 自動化は後続）** | `internal/source/timetree/`, `internal/groups/`, `cmd/timetree-sync/`, `cmd/taite/`, `internal/scrape/`, `internal/filter/` |
 | **21** | [`21-dual-path-parser-and-ai-discretion.md`](21-dual-path-parser-and-ai-discretion.md) | 雑なフロー（仮抽出）＋正確なフロー（厳格・AI裁量拡大）の二系統パースと正確優先採用 | **可能（5件エスカレーション時の構造的恒久対応候補）** | `internal/resolve/`, `internal/scrape/`, `internal/parser/` |
+| **22** | [`22-privacy-auth-label-and-crawler-policy.md`](22-privacy-auth-label-and-crawler-policy.md) | 匿名アクセス集計の急増検知維持とクローラー対処方針（`auth` ラベル追加見送り確定） | **確定（急増検知維持・必要時 Cloudflare 制御）** | `deploy/nginx.conf`, `scripts/prom-report.mjs` |
+| **23** | [`23-argocd-image-updater-ghcr-auth-and-rollout-sync.md`](23-argocd-image-updater-ghcr-auth-and-rollout-sync.md) | ArgoCD Image Updater の GHCR `denied: denied` 認証エラー復旧と最新リリース反映 | **完了（`k8s-cluster#44` で匿名プル復旧・`v1.32.0` 稼働済み）** | `k8s-cluster` (`argocd-image-updater`) |
+| **24** | [`24-scheduled-sync-reconcile-and-gcs-registry-drift.md`](24-scheduled-sync-reconcile-and-gcs-registry-drift.md) | GCS `groups.json` の `ribonclock.timetree_id` 欠落解消、TimeTree 4 件衝突対応、`reconcile` 定期実行の K8s 集約 | **完了（GCS同期・別TimeTree枠分離・reconcile CronJob化済み）** | `groups/registry.go`, `schedule/add.go`, `timetreesync/`, `k8s/manifests/reconcile-cronjob.yaml` |
+| **25** | [`25-web-bundle-lazy-admin-and-ui-ux-backlog.md`](25-web-bundle-lazy-admin-and-ui-ux-backlog.md) | `AdminView` の遅延読込化、`ArchView` チャンク削減、既存セッション編集・削除 UI、TODO-01 整理 | **可能（UI/UX・バンドル改善）** | `apps/web/src/App.tsx`, `AdminView.tsx`, `CalendarView.tsx` |
+| **26** | [`26-backend-modularization-ci-cache-and-repo-hygiene.md`](26-backend-modularization-ci-cache-and-repo-hygiene.md) | `server.go`/`AdminView.tsx` 分割、CI `go.sum` 警告解消、旧 Worktree・完了 TODO の衛生整理 | **可能（保守性・リポジトリ整理）** | `internal/monitor/`, `.github/workflows/ci.yml`, `.worktrees/`, `todo/` |
+| **27** | [`27-admission-bonus-patch-post-and-title-guard.md`](27-admission-bonus-patch-post-and-title-guard.md) | 特典・当日券追記パッチ投稿（`2129048121539989663`）での特典名誤タイトル防止・複数行特典抽出・パッチ専用UI強化 | **可能（パーサー＋Admin 追記改善）** | `internal/resolve/`, `AdminView.tsx` |
+| **28** | [`28-add-group-level7-and-timetree-format-support.md`](28-add-group-level7-and-timetree-format-support.md) | 新規グループ `LEVEL7` (`level7`) 追加＋絵文字後置時刻 (`ライブ🎤`)・会場名タイトル・`buzz-ticket.com` 対応 | **可能（TimeTree パーサー補強＋`add-group`）** | `internal/timetreesync/`, `internal/resolve/`, `data/groups.json`, `apps/web/`, `k8s/` |
 
 ## 共通の開発ルール・前提
 
@@ -38,5 +45,8 @@
 2. **表記・ドキュメント規約**:
    - コミットメッセージ、PR 本文、ドキュメント、コードコメントに絵文字を使用しないでください。
    - Markdown の太字（`**`）が全角鉤括弧と密着してレンダリング崩れを起こさないよう、鉤括弧の内側を囲む（例: `「**重要**」`）か半角スペースを空けてください。
-3. **タスク完了時の後処理**:
+3. **エッジケース対応とフォールバック方針（「**無理なものは無理**」の原則 + 徹底的なテスト）**:
+   - ポストの記法・形式は無限大であり、自由記述や曖昧な表現に対して正規表現を無理に当てはめて誤爆（例: 特典名や挨拶文をタイトル・会場・時刻に誤抽出すること）させるくらいなら、「**機械的な確定パースが困難な入力は無理に確定せず、Pending / `needsAI = true` / 手動レビュー・上書きへ安全にフォールバックする**」設計を徹底します。
+   - 逆に、構造化ルールやヒューリスティックで対応すると決めたエッジケースについては、単一ケースの確認だけで終わらせず、**肯定ケース（正例）・非回帰ガード（負例・誤爆防止）・境界値・結合/ゴールデンテストまで徹底的にテストを作り込む**ことを必須とします。
+4. **タスク完了時の後処理**:
    - 該当タスクを完了・マージした際は、同じ PR または後続コミットで該当 `todo/*.md` のステータス更新（または削除）と必要に応じた [`discussion.md`](../discussion.md) 更新を行ってください。
