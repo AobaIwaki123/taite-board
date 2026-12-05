@@ -27,7 +27,11 @@
 | **19** | [`19-lightweight-release-branch-and-ui-staging.md`](19-lightweight-release-branch-and-ui-staging.md) | 軽量 `release` ブランチ運用と UI 専用 Staging（`stg-ribonclock.iorin.net`）導入 | **完了（Staging・`release` 分離・`promote.sh` 構築済み）** | `.github/workflows/`, `k8s/`, `scripts/` |
 | **20** | [`20-minimal-group-addition-and-gcs-registry.md`](20-minimal-group-addition-and-gcs-registry.md) | 最小グループ追加（3入力・TimeTree ID/URL パース）・GCS 優先 `groups.json` 統一と段階的自動化 | **MVP完了（Phase 2 GitHub Actions 自動化は後続）** | `internal/source/timetree/`, `internal/groups/`, `cmd/timetree-sync/`, `cmd/taite/`, `internal/scrape/`, `internal/filter/` |
 | **21** | [`21-dual-path-parser-and-ai-discretion.md`](21-dual-path-parser-and-ai-discretion.md) | 雑なフロー（仮抽出）＋正確なフロー（厳格・AI裁量拡大）の二系統パースと正確優先採用 | **可能（5件エスカレーション時の構造的恒久対応候補）** | `internal/resolve/`, `internal/scrape/`, `internal/parser/` |
-| **22** | [`22-privacy-auth-label-and-crawler-policy.md`](22-privacy-auth-label-and-crawler-policy.md) | 匿名アクセス集計へのログイン状態区分（`auth`/`anon`）追加、ポリシー第5項整合、クローラー方針整理 | **可能（独立タスク・緊急変更不要）** | `deploy/nginx.conf`, `internal/monitor/`, `scripts/prom-report.mjs`, `privacy-policy.html` |
+| **22** | [`22-privacy-auth-label-and-crawler-policy.md`](22-privacy-auth-label-and-crawler-policy.md) | 匿名アクセス集計の急増検知維持とクローラー対処方針（`auth` ラベル追加見送り確定） | **確定（急増検知維持・必要時 Cloudflare 制御）** | `deploy/nginx.conf`, `scripts/prom-report.mjs` |
+| **23** | [`23-argocd-image-updater-ghcr-auth-and-rollout-sync.md`](23-argocd-image-updater-ghcr-auth-and-rollout-sync.md) | ArgoCD Image Updater の GHCR `denied: denied` 認証エラー復旧と最新リリース反映 | **最優先（本番・Staging イメージ追従停止中）** | `k8s/argocd/`, クラスタ GHCR Secret |
+| **24** | [`24-scheduled-sync-reconcile-and-gcs-registry-drift.md`](24-scheduled-sync-reconcile-and-gcs-registry-drift.md) | GCS `groups.json` の `ribonclock.timetree_id` 欠落解消、TimeTree 4 件衝突対応、`reconcile` 定期実行の K8s 集約 | **高（自動同期・重複整理の改善）** | `gs://taite-board-data/data/groups.json`, `k8s/manifests/`, `internal/timetreesync/` |
+| **25** | [`25-web-bundle-lazy-admin-and-ui-ux-backlog.md`](25-web-bundle-lazy-admin-and-ui-ux-backlog.md) | `AdminView` の遅延読込化、`ArchView` チャンク削減、既存セッション編集・削除 UI、TODO-01 整理 | **可能（UI/UX・バンドル改善）** | `apps/web/src/App.tsx`, `AdminView.tsx`, `CalendarView.tsx` |
+| **26** | [`26-backend-modularization-ci-cache-and-repo-hygiene.md`](26-backend-modularization-ci-cache-and-repo-hygiene.md) | `server.go`/`AdminView.tsx` 分割、CI `go.sum` 警告解消、旧 Worktree・完了 TODO の衛生整理 | **可能（保守性・リポジトリ整理）** | `internal/monitor/`, `.github/workflows/ci.yml`, `.worktrees/`, `todo/` |
 
 ## 共通の開発ルール・前提
 
