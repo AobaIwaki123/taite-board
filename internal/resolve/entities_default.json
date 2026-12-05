@@ -124,6 +124,12 @@
         "display_name": "イープラス",
         "domain": "eplus.jp",
         "aliases": ["イープラス", "e+", "eplus"]
+      },
+      {
+        "canonical_id": "platform:buzz-ticket",
+        "display_name": "BuzzTicket",
+        "domain": "buzz-ticket.com",
+        "aliases": ["BuzzTicket", "buzz-ticket"]
       }
     ]
   }

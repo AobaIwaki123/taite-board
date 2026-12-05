@@ -1,7 +1,12 @@
 # TODO-25: Web バンドル削減（AdminView 遅延読込・ArchView 分割）と UI/UX 改善バックログ
 
-- **ステータス**: 未着手（2026-12-05 セルフレビューで検知）
+- **ステータス**: **完了（遅延読込・`vendor-three` 分割・既存予定編集/画像削除/削除UI実装・TODO-01整理済み）**
 - **優先度**: 中（初期ロード性能と管理画面・カレンダー UX 向上）
+- **実装内容（2026-12-05）**:
+  1. [apps/web/src/App.tsx](../apps/web/src/App.tsx) にて `AdminAuthGate`・`AdminView` を動的 `import()` 化し、公開側 `index.js` を `166.75 kB` -> `119.48 kB` (`gzip 32.08 kB`) へ軽量化。
+  2. [apps/web/vite.config.ts](../apps/web/vite.config.ts) にて `rolldownOptions.output.codeSplitting` で `three` を `vendor-three` チャンクへ分離し、`ArchView`（`28.31 kB`）の 500KB 超過ビルド警告を解消。
+  3. [internal/schedule/delete.go](../internal/schedule/delete.go), [internal/monitor/server_sessions.go](../internal/monitor/server_sessions.go), [AdminSessionsTab.tsx](../apps/web/src/components/AdminSessionsTab.tsx) により、公開中予定一覧からの「編集（フォーム読込）」「添付画像の個別削除」「誤登録セッション削除」を追加。
+  4. [CalendarView.tsx](../apps/web/src/components/CalendarView.tsx) が既に選択枠廃止＋当日アンダーライン強調実装済みであることを確認し、[todo/README.md](README.md) の [TODO-01](01-calendar-view-selection-and-today.md) を完了へ反映。
 - **発見事実（2026-12-05 実環境・ビルド検査）**:
   1. **一般閲覧者向けメインバンドルへの `AdminView` 同梱**:
      - [apps/web/src/App.tsx](../apps/web/src/App.tsx) で `DevGraphView` / `ArchView` は動的 `import()`（`LazyGraphView` 等）で分離されている一方、`AdminView`（1,650 行 / 約 68 KB ソース）と `AdminAuthGate` は静的 `import` されており、全訪問者の初期 `index.js`（現在 `164.57 kB`）に管理者画面一式が含まれている。
@@ -24,5 +29,5 @@
 
 ## 検証条件
 
-- [ ] `npm --prefix apps/web run build` でメイン `index.js` から `AdminView` が分離され、通常画面・`/admin`・`/arch`・`/graph` の各ルートで正常描画されること。
-- [ ] `./scripts/verify.sh` 全 7 ステップが通過すること。
+- [x] `npm --prefix apps/web run build` でメイン `index.js` から `AdminView` が分離され、通常画面・`/admin`・`/arch`・`/graph` の各ルートで正常描画されること。
+- [x] `./scripts/verify.sh` 全 7 ステップが通過すること。

@@ -53,6 +53,12 @@ func TestResolve_GoldenCases(t *testing.T) {
 				if want.Title != "" && got.Title != want.Title {
 					t.Errorf("[%d] Title = %q, want %q", i, got.Title, want.Title)
 				}
+				if want.Verify.AssertEmptyTitle && got.Title != "" {
+					t.Errorf("[%d] Title = %q, expected empty (assert_empty_title)", i, got.Title)
+				}
+				if want.Verify.AssertIsPatch && !got.IsPatch {
+					t.Errorf("[%d] IsPatch = false, want true (assert_is_patch)", i)
+				}
 				if want.Date != "" && got.Date != want.Date {
 					t.Errorf("[%d] Date = %q, want %q", i, got.Date, want.Date)
 				}
@@ -109,6 +115,11 @@ func TestResolve_GoldenCases(t *testing.T) {
 				for _, substr := range want.SpecialNotesSub {
 					if !strings.Contains(got.SpecialNotes, substr) {
 						t.Errorf("[%d] SpecialNotes = %q missing expected substring %q", i, got.SpecialNotes, substr)
+					}
+				}
+				for _, substr := range want.SpecialNotesNot {
+					if strings.Contains(got.SpecialNotes, substr) {
+						t.Errorf("[%d] SpecialNotes = %q must not contain %q", i, got.SpecialNotes, substr)
 					}
 				}
 			}

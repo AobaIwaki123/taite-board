@@ -22,8 +22,57 @@ import { LightboxModal } from './components/LightboxModal';
 import { PortalView } from './components/PortalView';
 import { LiveCrossTrackView } from './components/LiveCrossTrackView';
 import { SyncAccountModal } from './components/SyncAccountModal';
-import { AdminView } from './components/AdminView';
-import { AdminAuthGate } from './components/AdminAuthGate';
+
+function LazyAdminAuthGate({ title, children }: { title: string; children: preact.ComponentChildren }) {
+  const [GateComponent, setGateComponent] = useState<ComponentType<{
+    title: string;
+    children: preact.ComponentChildren;
+  }> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    import('./components/AdminAuthGate').then((mod) => {
+      if (active) setGateComponent(() => mod.AdminAuthGate);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!GateComponent) {
+    return (
+      <div class="h-[100dvh] flex items-center justify-center bg-stone-950 text-stone-300 text-meta">
+        認証確認中...
+      </div>
+    );
+  }
+
+  return <GateComponent title={title}>{children}</GateComponent>;
+}
+
+function LazyAdminView() {
+  const [ViewComponent, setViewComponent] = useState<ComponentType | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    import('./components/AdminView').then((mod) => {
+      if (active) setViewComponent(() => mod.AdminView);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!ViewComponent) {
+    return (
+      <div class="h-[100dvh] flex items-center justify-center bg-stone-950 text-stone-300 text-meta">
+        管理画面 読み込み中...
+      </div>
+    );
+  }
+
+  return <ViewComponent />;
+}
 
 function isAdminMode(): boolean {
   if (typeof window === 'undefined') return false;
@@ -117,25 +166,25 @@ function isLiveTrackMode(): { isLive: boolean; eventId?: string } {
 export function App() {
   if (isGraphMode()) {
     return (
-      <AdminAuthGate title="System Graph Explorer">
+      <LazyAdminAuthGate title="System Graph Explorer">
         <LazyGraphView />
-      </AdminAuthGate>
+      </LazyAdminAuthGate>
     );
   }
 
   if (isArchMode()) {
     return (
-      <AdminAuthGate title="Architecture & Pipeline Reviewer">
+      <LazyAdminAuthGate title="Architecture & Pipeline Reviewer">
         <LazyArchView />
-      </AdminAuthGate>
+      </LazyAdminAuthGate>
     );
   }
 
   if (isAdminMode()) {
     return (
-      <AdminAuthGate title="Ribbon Clock 管理画面">
-        <AdminView />
-      </AdminAuthGate>
+      <LazyAdminAuthGate title="Ribbon Clock 管理画面">
+        <LazyAdminView />
+      </LazyAdminAuthGate>
     );
   }
 

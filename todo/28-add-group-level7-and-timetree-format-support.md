@@ -1,6 +1,6 @@
 # TODO-28: 新規グループ LEVEL7 (`level7`) 追加と TimeTree 独自表記・ticket 対応
 
-- **ステータス**: 未着手（2026-12-05 グループ追加依頼より起票）
+- **ステータス**: **完了（TimeTree 独自表記パーサー・注意事項抑止・`buzz-ticket.com` 対応・`level7` テナント追加済み）**
 - **優先度**: 中（実データの書式差分を事前吸収してからグループ登録を実施）
 - **対象 TimeTree URL**: `https://timetreeapp.com/public_calendars/level7`
 

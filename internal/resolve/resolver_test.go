@@ -3,6 +3,7 @@ package resolve
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNormalizeText(t *testing.T) {
@@ -280,4 +281,128 @@ https://tiget.net/events/999999
 	if dollyPrices[2].Tier != "女性A席" || dollyPrices[2].Price != "¥2,000" || dollyPrices[3].Tier != "当日" || dollyPrices[3].Price != "各+¥500" {
 		t.Errorf("unexpected dollykiss parsed prices: %+v", dollyPrices)
 	}
+}
+
+func TestResolve_AdmissionBonusAndTitleGuards_Exhaustive(t *testing.T) {
+	r, err := NewResolver("")
+	if err != nil {
+		t.Fatalf("failed to init resolver: %v", err)
+	}
+	ref := WithReferenceTime(time.Date(2026, 12, 5, 12, 0, 0, 0, time.FixedZone("JST", 9*3600)))
+
+	t.Run("2129048121539989663 patch does not treat gift item as title", func(t *testing.T) {
+		tweet := `🎁 12/13の入場特典が決定！
+
+当日、リボンクロックお目当てでご入場いただいた方に、
+『ソロワイドチェキ（推しメンからのサイン入り）』をプレゼント！🎀
+
+前売りチケットは予定枚数終了となっておりますので、ぜひ当日券にてリボンクロックをお目当てにご入場ください🫶🏻✨
+
+皆さまのご来場をお待ちしております♡`
+		cands, _, needsAI := r.ResolveMulti(tweet, nil, ref)
+		if len(cands) != 1 {
+			t.Fatalf("expected 1 candidate, got %d", len(cands))
+		}
+		cand := cands[0]
+		if cand.Date != "2026-12-13" || !cand.IsPatch || cand.Title != "" || needsAI {
+			t.Fatalf("unexpected candidate: date=%q isPatch=%v title=%q needsAI=%v", cand.Date, cand.IsPatch, cand.Title, needsAI)
+		}
+		if cand.AdmissionBonus != "ソロワイドチェキ（推しメンからのサイン入り）" {
+			t.Fatalf("AdmissionBonus = %q", cand.AdmissionBonus)
+		}
+		if !strings.Contains(cand.SpecialNotes, "予定枚数終了") || strings.Contains(cand.SpecialNotes, "お待ちしております") {
+			t.Fatalf("SpecialNotes = %q", cand.SpecialNotes)
+		}
+	})
+
+	t.Run("multi-line choice bonus separated by blank line", func(t *testing.T) {
+		tweet := `🎁 12/20のお目当て特典が決定！
+
+① 2S写メ券
+② 10秒動画券
+③ チェキトーク延長券`
+		cands, _, _ := r.ResolveMulti(tweet, nil, ref)
+		cand := cands[0]
+		if !cand.IsPatch || cand.Title != "" {
+			t.Fatalf("expected patch with empty title, got isPatch=%v title=%q", cand.IsPatch, cand.Title)
+		}
+		for _, want := range []string{"12/20のお目当て特典が決定！", "① 2S写メ券", "③ チェキトーク延長券"} {
+			if !strings.Contains(cand.AdmissionBonus, want) {
+				t.Fatalf("AdmissionBonus missing %q: %q", want, cand.AdmissionBonus)
+			}
+		}
+	})
+
+	t.Run("ambiguous bonus-only prose with no concrete item name bails out safely (unparseable prose not promoted to title)", func(t *testing.T) {
+		tweet := `🎁 12/14の入場特典が決定！
+
+内容は当日会場でのお楽しみとなります！
+皆さまのご来場をお待ちしております♡`
+		cands, _, _ := r.ResolveMulti(tweet, nil, ref)
+		cand := cands[0]
+		if cand.Title != "" {
+			t.Fatalf("expected empty title on ambiguous bonus prose, got %q", cand.Title)
+		}
+		if !cand.IsPatch {
+			t.Fatalf("expected IsPatch=true when bonus header exists without live time")
+		}
+	})
+
+	t.Run("greeting-only post without metadata produces empty title, bonus, and notes", func(t *testing.T) {
+		tweet := `本日も寒い中ご来場いただきありがとうございました！
+また次回のイベントでもお待ちしております♡`
+		cands, _, _ := r.ResolveMulti(tweet, nil, ref)
+		cand := cands[0]
+		if cand.Title != "" || cand.AdmissionBonus != "" || cand.SpecialNotes != "" || cand.LiveStartRaw != "" {
+			t.Fatalf("expected blank fields for greeting prose, got %+v", cand)
+		}
+	})
+
+	t.Run("ticket sold-out follow-up without gift emoji is still IsPatch", func(t *testing.T) {
+		tweet := `12/13(日) の公演について
+
+前売りチケットは完売・予定枚数終了となりました。
+当日券販売ありますのでぜひお越しください！`
+		cands, _, _ := r.ResolveMulti(tweet, nil, ref)
+		cand := cands[0]
+		if cand.Date != "2026-12-13" || !cand.IsPatch || cand.Title != "" {
+			t.Fatalf("expected patch with date=2026-12-13 and empty title, got %+v", cand)
+		}
+		if !strings.Contains(cand.SpecialNotes, "完売") || !strings.Contains(cand.SpecialNotes, "当日券販売") {
+			t.Fatalf("expected walk-up ticket status preserved, got %q", cand.SpecialNotes)
+		}
+	})
+
+	t.Run("real event title wins even when tweet also contains photo song and quoted gift item", func(t *testing.T) {
+		tweet := `🎀『MARQUEE祭 mini Vol.362』🎀
+
+🗓️日付：12/13(日)
+🎪会場：Spotify O-nest
+🎤出演：12:05〜12:25
+📸特典会：12:30〜13:30（並行B）
+
+5曲目『歌は甘い砂糖菓子』撮影OK！
+🎁入場特典決定！
+『ソロワイドチェキ』をプレゼント！`
+		cands, _, _ := r.ResolveMulti(tweet, nil, ref)
+		cand := cands[0]
+		if cand.IsPatch || cand.Title != "MARQUEE祭 mini Vol.362" {
+			t.Fatalf("expected real title and IsPatch=false, got title=%q isPatch=%v", cand.Title, cand.IsPatch)
+		}
+		if cand.PhotoSong != "歌は甘い砂糖菓子" || cand.AdmissionBonus != "ソロワイドチェキ" {
+			t.Fatalf("unexpected photo/bonus: photo=%q bonus=%q", cand.PhotoSong, cand.AdmissionBonus)
+		}
+	})
+
+	t.Run("event title genuinely named with festive word is preserved when gift verb is not outside quotes", func(t *testing.T) {
+		tweet := `🎀『クリスマスプレゼントフェス 2026』🎀
+🗓️日付：12/24(木)
+🎪会場：渋谷CLUB QUATTRO
+🎤出演：19:00〜19:30`
+		cands, _, _ := r.ResolveMulti(tweet, nil, ref)
+		cand := cands[0]
+		if cand.Title != "クリスマスプレゼントフェス 2026" {
+			t.Fatalf("expected festival title preserved, got %q", cand.Title)
+		}
+	})
 }

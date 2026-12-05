@@ -1,32 +1,60 @@
 {
   "default_group": "ribonclock",
   "groups": {
-    "ribonclock": {
-      "id": "ribonclock",
-      "name": "リボンクロック",
-      "short_name": "リボクロ",
-      "x_account": "Ribbon_Clock",
-      "aliases": ["リボンクロック", "リボクロ", "Ribbon_Clock", "ribonclock"],
-      "timetree_id": "ribbon_clock",
-      "data_path": "data/groups/ribonclock/schedule.json",
-      "heroImage": "https://pbs.twimg.com/media/HVi3dC9bsAAinY6?format=jpg&name=large",
-      "theme": {
-        "primary": "rose",
-        "accent": "sky"
-      }
-    },
     "dollykiss": {
       "id": "dollykiss",
       "name": "Dolly Kiss",
       "short_name": "ドリキス",
       "x_account": "dollykiss_staff",
-      "aliases": ["Dolly Kiss", "DollyKiss", "ドリキス"],
+      "aliases": [
+        "Dolly Kiss",
+        "DollyKiss",
+        "ドリキス"
+      ],
       "timetree_id": "lui_17707",
       "data_path": "data/groups/dollykiss/schedule.json",
       "heroImage": "https://pbs.twimg.com/media/HVumF5haAAAHcXU.jpg?name=large",
       "theme": {
         "primary": "pink",
         "accent": "purple"
+      }
+    },
+    "level7": {
+      "id": "level7",
+      "name": "LEVEL7",
+      "short_name": "LEVEL7",
+      "x_account": "LEVEL7_koshiki",
+      "aliases": [
+        "LEVEL7",
+        "level7",
+        "LEVEL7_koshiki",
+        "レベルセブン"
+      ],
+      "timetree_id": "level7",
+      "data_path": "data/groups/level7/schedule.json",
+      "heroImage": "https://attachments.timetreeapp.com/public_calendar/6e78/2026-04-30/0-1777544341474.jpg",
+      "theme": {
+        "primary": "cyan",
+        "accent": "violet"
+      }
+    },
+    "ribonclock": {
+      "id": "ribonclock",
+      "name": "リボンクロック",
+      "short_name": "リボクロ",
+      "x_account": "Ribbon_Clock",
+      "aliases": [
+        "リボンクロック",
+        "リボクロ",
+        "Ribbon_Clock",
+        "ribonclock"
+      ],
+      "timetree_id": "ribbon_clock",
+      "data_path": "data/groups/ribonclock/schedule.json",
+      "heroImage": "https://pbs.twimg.com/media/HVi3dC9bsAAinY6?format=jpg\u0026name=large",
+      "theme": {
+        "primary": "rose",
+        "accent": "sky"
       }
     }
   }

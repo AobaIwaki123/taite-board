@@ -139,3 +139,37 @@ func TestUpsertActiveTimeTreeDistinctSlotVsGuards(t *testing.T) {
 		t.Fatalf("expected ErrAmbiguousSession when ev1 inactive, got %v", err)
 	}
 }
+
+func TestBuzzTicketPlatformAndLiveSchedulePlaceholderReplacement(t *testing.T) {
+	if got := detectTicketPlatform("https://buzz-ticket.com/e/vderpzvrzq"); got != "BuzzTicket" {
+		t.Fatalf("detectTicketPlatform = %q, want BuzzTicket", got)
+	}
+	if !isPlaceholderTitle("ライブ予定【日暮里】") {
+		t.Fatal("expected ライブ予定【日暮里】 to be treated as placeholder title")
+	}
+	raw := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{"id":"20261211-1","date":"2026-12-11","title":"ライブ予定【日暮里】","venue":{"canonical_id":"venue:未定","name":"未定"},"live":{"start_time":"--:--"},"benefit":{"type":"並行","start_time":"--:--"}}]}`)
+	out, id, err := ApplyAddSession(raw, AddSessionOptions{
+		Date:            "2026-12-11",
+		TargetSessionID: "20261211-1",
+		Title:           "アイドル道場",
+		VenueName:       "渋谷VIDENT",
+		TicketURL:       "https://buzz-ticket.com/e/vderpzvrzq",
+	})
+	if err != nil || id != "20261211-1" {
+		t.Fatalf("unexpected error/id: %s %v", id, err)
+	}
+	var doc struct {
+		Sessions []struct {
+			Title  string `json:"title"`
+			Ticket struct {
+				Platform string `json:"platform"`
+			} `json:"ticket"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Sessions[0].Title != "アイドル道場" || doc.Sessions[0].Ticket.Platform != "BuzzTicket" {
+		t.Fatalf("unexpected updated session: %+v", doc.Sessions[0])
+	}
+}
