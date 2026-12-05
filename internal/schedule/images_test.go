@@ -146,3 +146,96 @@ func TestApplyAddSession_TimeTreeAndXLinkMergesCleanly(t *testing.T) {
 		t.Fatalf("expected both timetree_event and x_post refs, got %+v", got.SourceRefs)
 	}
 }
+
+func TestApplyAddSession_OverwriteReplacesCorruptedSessionFieldsAndImages(t *testing.T) {
+	corrupted := []byte(`{
+  "schema_version": 1,
+  "timezone": "Asia/Tokyo",
+  "sessions": [
+    {
+      "id": "20261205-1",
+      "title": "POLAROID - FREE -",
+      "date": "2026-12-05",
+      "day_of_week": "土",
+      "venue": {"canonical_id": "venue:harajuku-ruido", "name": "原宿RUIDO", "map_query": "原宿RUIDO", "map_url": "https://maps.google.com/?q=原宿RUIDO"},
+      "live": {"start_time": "14:35", "end_time": "15:05", "stage": null},
+      "benefit": {"type": "並行", "start_time": "15:10", "end_time": "16:10", "booth": "並行C"},
+      "ticket": {"platform": "TicketDive", "url": "https://ticketdive.com/event/hanamaru_162", "prices": []},
+      "image_url": "https://pbs.twimg.com/media/HYiGO0BasAAK6wn.jpg?name=large",
+      "images": [{"type": "flyer", "label": "告知画像", "url": "https://pbs.twimg.com/media/HYiGO0BasAAK6wn.jpg?name=large"}],
+      "source_tweet_url": "https://x.com/ribbon_clock/status/2128098420611248131",
+      "source_refs": [{"type": "x_post", "source_id": "2128098420611248131", "url": "https://x.com/ribbon_clock/status/2128098420611248131"}]
+    }
+  ]
+}`)
+
+	updated, sid, err := ApplyAddSession(corrupted, AddSessionOptions{
+		TargetSessionID:  "20261205-1",
+		Overwrite:        true,
+		Date:             "2026-12-05",
+		Title:            "はなまるっ Vol.162～全組30分SP～",
+		VenueName:        "浅草VAMPKIN",
+		VenueCanonicalID: "venue:浅草vampkin",
+		LiveStartTime:    "14:35",
+		LiveEndTime:      "15:05",
+		BenefitStartTime: "15:10",
+		BenefitEndTime:   "16:10",
+		Booth:            "並行C",
+		TicketURL:        "https://ticketdive.com/event/hanamaru_162",
+		ImageURLs: []string{
+			"https://pbs.twimg.com/media/HYt6aY5aEAAloBC.jpg?name=large",
+			"https://pbs.twimg.com/media/HYt6aY3bgAABXPU.jpg?name=large",
+		},
+		SourceTweetURL:  "https://x.com/Ribbon_Clock/status/2128987719636238345",
+		PhotoSong:       "歌は甘い砂糖菓子",
+		PhotoSongNumber: 1,
+		PhotoDevice:     "photo_ok",
+	})
+	if err != nil {
+		t.Fatalf("ApplyAddSession Overwrite: %v", err)
+	}
+	if sid != "20261205-1" {
+		t.Fatalf("expected existing session id 20261205-1, got %s", sid)
+	}
+
+	var doc struct {
+		Sessions []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+			Venue struct {
+				Name        string `json:"name"`
+				CanonicalID string `json:"canonical_id"`
+			} `json:"venue"`
+			ImageURL       string `json:"image_url"`
+			SourceTweetURL string `json:"source_tweet_url"`
+			Images         []struct {
+				URL string `json:"url"`
+			} `json:"images"`
+			SourceRefs []struct {
+				SourceID string `json:"source_id"`
+			} `json:"source_refs"`
+			Photo *struct {
+				SongNumber int `json:"song_number"`
+			} `json:"photo"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(updated, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 1 {
+		t.Fatalf("expected 1 overwritten session, got %d", len(doc.Sessions))
+	}
+	got := doc.Sessions[0]
+	if got.Title != "はなまるっ Vol.162～全組30分SP～" || got.Venue.Name != "浅草VAMPKIN" {
+		t.Fatalf("expected title/venue replaced, got title=%q venue=%q", got.Title, got.Venue.Name)
+	}
+	if got.ImageURL != "https://pbs.twimg.com/media/HYt6aY5aEAAloBC.jpg?name=large" || len(got.Images) != 2 {
+		t.Fatalf("expected wrong image replaced cleanly by 2 new images, got %q %+v", got.ImageURL, got.Images)
+	}
+	if got.SourceTweetURL != "https://x.com/Ribbon_Clock/status/2128987719636238345" || len(got.SourceRefs) != 1 || got.SourceRefs[0].SourceID != "2128987719636238345" {
+		t.Fatalf("expected stale source refs replaced cleanly, got %q %+v", got.SourceTweetURL, got.SourceRefs)
+	}
+	if got.Photo == nil || got.Photo.SongNumber != 1 {
+		t.Fatalf("expected photo song_number=1, got %+v", got.Photo)
+	}
+}

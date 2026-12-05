@@ -19,6 +19,7 @@ type TicketPrice struct {
 
 type AddSessionOptions struct {
 	TargetSessionID         string
+	Overwrite               bool
 	PreserveExisting        bool
 	RequireMatchForFallback bool
 	Date                    string
@@ -189,6 +190,12 @@ func ApplyAddSession(raw []byte, opts AddSessionOptions) ([]byte, string, error)
 		if err := json.Unmarshal(sRaw, &sMap); err != nil {
 			continue
 		}
+		if opts.Overwrite && opts.TargetSessionID != "" {
+			if stringField(sMap, "id") == opts.TargetSessionID {
+				matches = append(matches, sessionMatch{i, sMap})
+			}
+			continue
+		}
 		if sDate, _ := sMap["date"].(string); sDate != opts.Date {
 			continue
 		}
@@ -198,6 +205,8 @@ func ApplyAddSession(raw []byte, opts AddSessionOptions) ([]byte, string, error)
 			if stringField(sMap, "id") == opts.TargetSessionID {
 				matches = append(matches, sessionMatch{i, sMap})
 			}
+		} else if opts.Overwrite {
+			continue
 		} else if shouldMergeSessions(sMap, candidate) {
 			if opts.RequireMatchForFallback {
 				titleMatches := matchTitle != "" && keysOverlap(normalizeMatchKey(stringField(sMap, "title")), normalizeMatchKey(matchTitle))
@@ -210,33 +219,56 @@ func ApplyAddSession(raw []byte, opts AddSessionOptions) ([]byte, string, error)
 			matches = append(matches, sessionMatch{i, sMap})
 		}
 	}
-	if opts.TargetSessionID != "" && len(matches) == 0 {
-		return nil, "", fmt.Errorf("target session not found on date")
-	}
-	if len(matches) == 0 && len(sameDate) == 1 && sessionsCompatible(sameDate[0].data, candidate) {
-		if opts.RequireMatchForFallback {
-			return nil, "", fmt.Errorf("%w on %s", ErrAmbiguousSession, opts.Date)
-		}
-		matches = sameDate
-	}
-	if len(matches) > 1 {
-		return nil, "", fmt.Errorf("%w on %s", ErrAmbiguousSession, opts.Date)
-	}
-	if len(matches) == 0 && len(sameDate) > 1 {
-		compatible := 0
-		for _, s := range sameDate {
-			if sessionsCompatible(s.data, candidate) {
-				compatible++
+	if opts.Overwrite {
+		if opts.TargetSessionID != "" {
+			if len(matches) == 0 {
+				return nil, "", fmt.Errorf("target session not found")
 			}
+		} else {
+			if len(sameDate) > 1 {
+				return nil, "", fmt.Errorf("%w on %s", ErrAmbiguousSession, opts.Date)
+			}
+			if len(sameDate) == 0 {
+				return nil, "", fmt.Errorf("no existing session on %s to overwrite", opts.Date)
+			}
+			matches = sameDate
 		}
-		if compatible > 0 {
+	} else {
+		if opts.TargetSessionID != "" && len(matches) == 0 {
+			return nil, "", fmt.Errorf("target session not found on date")
+		}
+		if len(matches) == 0 && len(sameDate) == 1 && sessionsCompatible(sameDate[0].data, candidate) {
+			if opts.RequireMatchForFallback {
+				return nil, "", fmt.Errorf("%w on %s", ErrAmbiguousSession, opts.Date)
+			}
+			matches = sameDate
+		}
+		if len(matches) > 1 {
 			return nil, "", fmt.Errorf("%w on %s", ErrAmbiguousSession, opts.Date)
+		}
+		if len(matches) == 0 && len(sameDate) > 1 {
+			compatible := 0
+			for _, s := range sameDate {
+				if sessionsCompatible(s.data, candidate) {
+					compatible++
+				}
+			}
+			if compatible > 0 {
+				return nil, "", fmt.Errorf("%w on %s", ErrAmbiguousSession, opts.Date)
+			}
 		}
 	}
 	if len(matches) == 1 {
 		i, sMap := matches[0].index, matches[0].data
 		existingID := stringField(sMap, "id")
-		mergeSessionFields(sMap, opts, venue, ticketPlatform, officialTweetURL, sourceRefs)
+		if opts.Overwrite {
+			if opts.Title == "" || opts.VenueName == "" {
+				return nil, "", fmt.Errorf("title and venue name are required to overwrite a session")
+			}
+			sMap = buildSessionMap(existingID, dayOfWeek, opts, venue, ticket, officialTweetURL, sourceRefs)
+		} else {
+			mergeSessionFields(sMap, opts, venue, ticketPlatform, officialTweetURL, sourceRefs)
+		}
 		mergedBytes, mErr := json.Marshal(sMap)
 		if mErr != nil {
 			return nil, "", fmt.Errorf("marshaling merged session %s: %w", existingID, mErr)
@@ -256,66 +288,7 @@ func ApplyAddSession(raw []byte, opts AddSessionOptions) ([]byte, string, error)
 		return nil, "", fmt.Errorf("title and venue name are required for a new session")
 	}
 
-	// Build Live object
-	live := map[string]interface{}{
-		"start_time": opts.LiveStartTime,
-		"end_time":   opts.LiveEndTime,
-		"stage":      nil,
-	}
-
-	// Build Benefit object (required by schema/schedule.schema.json)
-	benType := opts.BenefitType
-	if benType == "" {
-		benType = "並行"
-	}
-	benStart := opts.BenefitStartTime
-	if benStart == "" {
-		benStart = "--:--"
-	}
-	benefit := map[string]interface{}{
-		"type":       benType,
-		"start_time": benStart,
-		"end_time":   opts.BenefitEndTime,
-		"booth":      opts.Booth,
-	}
-
-	optionImgs := collectOptionImageURLs(opts)
-	primaryImageURL := ""
-	images := []interface{}{}
-	for i, imgURL := range optionImgs {
-		if i == 0 {
-			primaryImageURL = imgURL
-		}
-		images = append(images, map[string]interface{}{
-			"type":  "flyer",
-			"label": "告知画像",
-			"url":   imgURL,
-		})
-	}
-
-	var photoObj interface{}
-	if opts.PhotoSong != "" || opts.PhotoSongNumber > 0 || opts.PhotoRule != "" || opts.PhotoAvailable != nil {
-		photoObj = buildPhotoMapFromAdd(opts)
-	}
-
-	newSession := map[string]interface{}{
-		"id":               newID,
-		"title":            opts.Title,
-		"date":             opts.Date,
-		"day_of_week":      dayOfWeek,
-		"session_name":     opts.SessionName,
-		"venue":            venue,
-		"live":             live,
-		"benefit":          benefit,
-		"photo":            photoObj,
-		"special_notes":    opts.SpecialNotes,
-		"admission_bonus":  opts.AdmissionBonus,
-		"ticket":           ticket,
-		"image_url":        primaryImageURL,
-		"source_tweet_url": officialTweetURL,
-		"images":           images,
-		"source_refs":      sourceRefs,
-	}
+	newSession := buildSessionMap(newID, dayOfWeek, opts, venue, ticket, officialTweetURL, sourceRefs)
 
 	sessBytes, err := json.Marshal(newSession)
 	if err != nil {
@@ -335,6 +308,63 @@ func ApplyAddSession(raw []byte, opts AddSessionOptions) ([]byte, string, error)
 	}
 
 	return sortedRaw, newID, nil
+}
+
+func buildSessionMap(id, dayOfWeek string, opts AddSessionOptions, venue, ticket map[string]interface{}, officialTweetURL string, sourceRefs []map[string]interface{}) map[string]interface{} {
+	live := map[string]interface{}{
+		"start_time": opts.LiveStartTime,
+		"end_time":   opts.LiveEndTime,
+		"stage":      nil,
+	}
+	benType := opts.BenefitType
+	if benType == "" {
+		benType = "並行"
+	}
+	benStart := opts.BenefitStartTime
+	if benStart == "" {
+		benStart = "--:--"
+	}
+	benefit := map[string]interface{}{
+		"type":       benType,
+		"start_time": benStart,
+		"end_time":   opts.BenefitEndTime,
+		"booth":      opts.Booth,
+	}
+	optionImgs := collectOptionImageURLs(opts)
+	primaryImageURL := ""
+	images := []interface{}{}
+	for i, imgURL := range optionImgs {
+		if i == 0 {
+			primaryImageURL = imgURL
+		}
+		images = append(images, map[string]interface{}{
+			"type":  "flyer",
+			"label": "告知画像",
+			"url":   imgURL,
+		})
+	}
+	var photoObj interface{}
+	if opts.PhotoSong != "" || opts.PhotoSongNumber > 0 || opts.PhotoRule != "" || opts.PhotoAvailable != nil {
+		photoObj = buildPhotoMapFromAdd(opts)
+	}
+	return map[string]interface{}{
+		"id":               id,
+		"title":            opts.Title,
+		"date":             opts.Date,
+		"day_of_week":      dayOfWeek,
+		"session_name":     opts.SessionName,
+		"venue":            venue,
+		"live":             live,
+		"benefit":          benefit,
+		"photo":            photoObj,
+		"special_notes":    opts.SpecialNotes,
+		"admission_bonus":  opts.AdmissionBonus,
+		"ticket":           ticket,
+		"image_url":        primaryImageURL,
+		"source_tweet_url": officialTweetURL,
+		"images":           images,
+		"source_refs":      sourceRefs,
+	}
 }
 
 func detectTicketPlatform(rawURL string) string {

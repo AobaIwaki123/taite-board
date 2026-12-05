@@ -336,6 +336,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 	// 6. Intake Promote API (Commit candidate to GCS or local schedule.json)
 	type promoteRequest struct {
 		TargetSessionID string `json:"target_session_id"`
+		Overwrite       bool   `json:"overwrite"`
 		SessionName     string `json:"session_name"`
 		Group           string `json:"group"`
 		SourceID        string `json:"source_id"`
@@ -402,6 +403,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 		err := updateGroupSchedule(ctx, cfg, locker, group, func(currentBytes []byte) ([]byte, error) {
 			updatedBytes, sid, addErr := schedule.ApplyAddSession(currentBytes, schedule.AddSessionOptions{
 				TargetSessionID:  strings.TrimSpace(req.TargetSessionID),
+				Overwrite:        req.Overwrite,
 				SessionName:      strings.TrimSpace(req.SessionName),
 				Date:             strings.TrimSpace(req.Date),
 				Title:            title,
@@ -441,11 +443,15 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 				return nil, fmt.Errorf("invalid existing schedule")
 			}
 			sessionID = sid
-			action = "created"
-			for _, session := range previous.Sessions {
-				if session.ID == sid {
-					action = "merged"
-					break
+			if req.Overwrite {
+				action = "overwritten"
+			} else {
+				action = "created"
+				for _, session := range previous.Sessions {
+					if session.ID == sid {
+						action = "merged"
+						break
+					}
 				}
 			}
 			return updatedBytes, nil

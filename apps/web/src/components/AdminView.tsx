@@ -82,6 +82,7 @@ interface QueueForm {
   photoDevice: string;
   notes: string;
   targetSessionId: string;
+  overwrite: boolean;
 }
 
 interface QueueEntry {
@@ -92,7 +93,7 @@ interface QueueEntry {
   error: string;
   commitError: string;
   committedSessionId?: string;
-  committedAction?: 'created' | 'merged';
+  committedAction?: 'created' | 'merged' | 'overwritten';
   detailsOpen: boolean;
   item: IntakeItem | null;
   form: QueueForm;
@@ -208,6 +209,7 @@ function deriveFormFromItem(item: IntakeItem): QueueForm {
     photoDevice: c.photo_device || '',
     notes: c.special_notes || '',
     targetSessionId: '',
+    overwrite: false,
   };
 }
 
@@ -247,6 +249,7 @@ function emptyForm(): QueueForm {
     photoDevice: '',
     notes: '',
     targetSessionId: '',
+    overwrite: false,
   };
 }
 
@@ -385,7 +388,7 @@ export function AdminView() {
     setQueue((prev) => prev.map((entry) => (entry.qid === qid ? updater(entry) : entry)));
   };
 
-  const updateField = (qid: number, field: keyof QueueForm, value: string) => {
+  const updateField = <K extends keyof QueueForm>(qid: number, field: K, value: QueueForm[K]) => {
     updateEntry(qid, (entry) => ({
       ...entry,
       form: { ...entry.form, [field]: value },
@@ -637,6 +640,7 @@ export function AdminView() {
         body: JSON.stringify({
           group: groupId,
           target_session_id: f.targetSessionId,
+          overwrite: f.overwrite,
           source_id: entry.item?.source_id || '',
           source_url: entry.item?.url || '',
           author: entry.item?.author || '',
@@ -668,13 +672,33 @@ export function AdminView() {
         }));
         return false;
       }
+      if (res.status === 422) {
+        const sameDateMatches = sessions.filter((s) => s.date === f.date.trim());
+        const baseErr = data?.error || `反映に失敗しました (HTTP ${res.status})`;
+        const overwriteHint =
+          sameDateMatches.length > 0 && !f.overwrite
+            ? ' 同日の既存予定を置き換える場合は詳細項目内の「統合先の明示指定」から対象を選び、「既存予定を上書き登録する」にチェックを入れてください。'
+            : '';
+        updateEntry(entry.qid, (prev) => ({
+          ...prev,
+          detailsOpen: true,
+          commitError: `${baseErr}${overwriteHint}`,
+        }));
+        return false;
+      }
       if (!res.ok) throw new Error(data?.error || `反映に失敗しました (HTTP ${res.status})`);
 
+      const nextAction: QueueEntry['committedAction'] =
+        data?.action === 'overwritten'
+          ? 'overwritten'
+          : data?.action === 'merged'
+            ? 'merged'
+            : 'created';
       updateEntry(entry.qid, (prev) => ({
         ...prev,
         status: 'committed',
         committedSessionId: data?.session_id || '',
-        committedAction: data?.action === 'merged' ? 'merged' : 'created',
+        committedAction: nextAction,
       }));
       if (refreshAfter) {
         void loadSessions(groupId);
@@ -1055,7 +1079,13 @@ export function AdminView() {
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
                           <Icon icon={Check} class="w-3.5 h-3.5 shrink-0" />
-                          <span>{entry.committedAction === 'merged' ? '統合完了' : '新規反映完了'}</span>
+                          <span>
+                            {entry.committedAction === 'overwritten'
+                              ? '上書き完了'
+                              : entry.committedAction === 'merged'
+                                ? '統合完了'
+                                : '新規反映完了'}
+                          </span>
                           {entry.committedSessionId && (
                             <span class="text-stone-400">{entry.committedSessionId}</span>
                           )}
@@ -1427,7 +1457,7 @@ export function AdminView() {
                                 class={ROW_INPUT_CLASS}
                               />
                             </GroupedField>
-                            <GroupedField label="統合先の明示指定（通常は自動判定）">
+                            <GroupedField label="統合・上書き先の明示指定（通常は自動判定）">
                               <select
                                 value={f.targetSessionId}
                                 onChange={(e) =>
@@ -1450,6 +1480,33 @@ export function AdminView() {
                                   ))}
                               </select>
                             </GroupedField>
+                            <div class="px-3.5 py-2.5">
+                              <label class="flex items-start gap-2 text-xs text-amber-200 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={f.overwrite}
+                                  onChange={(e) => {
+                                    const checked = (e.target as HTMLInputElement).checked;
+                                    const sameDate = sessions.filter((s) => s.date === f.date.trim());
+                                    updateEntry(entry.qid, (prev) => ({
+                                      ...prev,
+                                      form: {
+                                        ...prev.form,
+                                        overwrite: checked,
+                                        targetSessionId:
+                                          checked && !prev.form.targetSessionId && sameDate.length === 1
+                                            ? sameDate[0].id
+                                            : prev.form.targetSessionId,
+                                      },
+                                    }));
+                                  }}
+                                  class="mt-0.5 accent-amber-500"
+                                />
+                                <span>
+                                  既存予定を上書き登録する（タイトル・会場・時間・画像・出典をこの内容で置換）
+                                </span>
+                              </label>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -1465,9 +1522,13 @@ export function AdminView() {
                       type="button"
                       disabled={entry.aiRunning}
                       onClick={() => void commitEntry(entry)}
-                      class="w-full py-2.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-200 font-bold text-sm disabled:opacity-50 transition-colors"
+                      class={`w-full py-2.5 px-4 rounded-xl font-bold text-sm disabled:opacity-50 transition-colors border ${
+                        f.overwrite
+                          ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/45 text-amber-200'
+                          : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/45 text-emerald-200'
+                      }`}
                     >
-                      本番反映する
+                      {f.overwrite ? '既存予定を上書き反映する' : '本番反映する'}
                     </button>
                   </div>
                 );
