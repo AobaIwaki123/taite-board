@@ -1,7 +1,11 @@
 # TODO-26: バックエンド肥大化ファイル分割・CI キャッシュ警告解消・Worktree/TODO 衛生整理
 
-- **ステータス**: 未着手（2026-12-05 セルフレビューで検知）
+- **ステータス**: **完了（server.go・AdminView 分割・CI キャッシュ警告解消・Worktree/TODO 整理済み）**
 - **優先度**: 低〜中（コード可読性・メンテナンス性・リポジトリ衛生）
+- **実装内容（2026-12-05）**:
+  1. [internal/monitor/server.go](../internal/monitor/server.go)（1,599 行）を [server.go](../internal/monitor/server.go) / [server_intake.go](../internal/monitor/server_intake.go) / [server_sessions.go](../internal/monitor/server_sessions.go) / [server_ops.go](../internal/monitor/server_ops.go) / [server_helpers.go](../internal/monitor/server_helpers.go) へ分割し、`AdminView.tsx` の公開中予定管理も [AdminSessionsTab.tsx](../apps/web/src/components/AdminSessionsTab.tsx) へ分離。
+  2. [.github/workflows/ci.yml](../.github/workflows/ci.yml) の `setup-go` で `cache: false` を設定し、`go.sum` 不在による CI 警告を解消。
+  3. マージ済みの旧 Worktree 5 本（`taite-board-design` 他 `.worktrees/` 4 本）を `git worktree remove` で整理し、[todo/README.md](README.md) の `TODO-01`〜`03` ステータスを完了へ更新。
 - **発見事実（2026-12-05 棚卸し）**:
   1. **主要ファイルの肥大化**:
      - [internal/monitor/server.go](../internal/monitor/server.go): `1,599` 行（Intake・Promote・Patch・Scrape・Reconcile・Sessions・Stats・Dashboard HTML が単一関数 `NewHandlerWithConfig` 内に集約）
@@ -26,5 +30,5 @@
 
 ## 検証条件
 
-- [ ] ファイル分割後も既存の `go test -race -count=1 ./...` および `./scripts/verify.sh` が全件変更なしで通過すること。
-- [ ] GitHub Actions `CI` ログから `go.sum not found` 警告が解消していること。
+- [x] ファイル分割後も既存の `go test -race -count=1 ./...` および `./scripts/verify.sh` が全件変更なしで通過すること。
+- [x] GitHub Actions `CI` ログから `go.sum not found` 警告が解消していること（PR マージ時に確認）。

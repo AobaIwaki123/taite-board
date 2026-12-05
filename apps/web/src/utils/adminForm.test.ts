@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   deriveFormFromItem,
+  formFromExistingSession,
   isUnsafeFallbackTitleLine,
   shouldUsePatchEndpoint,
 } from './adminForm.ts';
@@ -88,4 +89,33 @@ test('isUnsafeFallbackTitleLine rejects prose, hashtags, gifts, and URLs', () =>
     assert.equal(isUnsafeFallbackTitleLine(bad), true, `expected unsafe for ${bad}`);
   }
   assert.equal(isUnsafeFallbackTitleLine('『はなまるっ Vol.162』'), false);
+});
+
+test('formFromExistingSession loads existing session fields for overwrite maintenance', () => {
+  const form = formFromExistingSession({
+    id: '20261205-1',
+    date: '2026-12-05',
+    title: 'はなまるっ Vol.162',
+    venue: '浅草VAMPKIN',
+    live_start: '14:35',
+    live_end: '--:--',
+    benefit_start: '15:10',
+    benefit_end: '16:10',
+    booth: '並行C',
+    ticket_url: 'https://ticketdive.com/event/hanamaru_162',
+    ticket_prices: [{ tier: '前方', price: '¥4,000', amount: 4000 }],
+    admission_bonus: 'チェキ券',
+    photo_song: '歌は甘い砂糖菓子',
+    photo_song_number: 1,
+    photo_device: 'photo_ok',
+    special_notes: '当日券あり',
+  });
+  assert.equal(form.targetSessionId, '20261205-1');
+  assert.equal(form.overwrite, true);
+  assert.equal(form.isPatch, false);
+  assert.equal(form.liveEnd, '');
+  assert.equal(form.booth, '並行C');
+  assert.equal(form.ticketPrices, '前方 ¥4,000');
+  assert.equal(form.photoSong, '歌は甘い砂糖菓子');
+  assert.equal(form.photoSongNumber, '1');
 });

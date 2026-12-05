@@ -34,6 +34,27 @@ export interface IntakeItem {
   candidates?: IntakeCandidate[];
 }
 
+export interface AdminSessionSummary {
+  id: string;
+  date: string;
+  title: string;
+  venue: string;
+  live_start?: string;
+  live_end?: string;
+  benefit_start?: string;
+  benefit_end?: string;
+  booth?: string;
+  ticket_url?: string;
+  ticket_prices?: IntakeTicketPrice[];
+  admission_bonus?: string;
+  photo_rule?: string;
+  photo_song?: string;
+  photo_song_number?: number;
+  photo_device?: string;
+  special_notes?: string;
+  images?: string[];
+}
+
 export interface QueueForm {
   title: string;
   date: string;
@@ -193,4 +214,32 @@ export function shouldUsePatchEndpoint(
     return false;
   }
   return Boolean(f.targetSessionId.trim()) || existingSameDateCount > 0;
+}
+
+function cleanTimeValue(v?: string): string {
+  const trimmed = (v || '').trim();
+  return trimmed === '--:--' ? '' : trimmed;
+}
+
+export function formFromExistingSession(s: AdminSessionSummary): QueueForm {
+  return {
+    title: s.title || '',
+    date: s.date || '',
+    venue: s.venue || '',
+    liveStart: cleanTimeValue(s.live_start),
+    liveEnd: cleanTimeValue(s.live_end),
+    benefitStart: cleanTimeValue(s.benefit_start),
+    benefitEnd: cleanTimeValue(s.benefit_end),
+    booth: s.booth || '',
+    bonus: s.admission_bonus || '',
+    ticketUrl: s.ticket_url || '',
+    ticketPrices: formatTicketPricesInput(s.ticket_prices),
+    photoSong: s.photo_song || '',
+    photoSongNumber: s.photo_song_number ? String(s.photo_song_number) : '',
+    photoDevice: s.photo_device || '',
+    notes: s.special_notes || '',
+    targetSessionId: s.id,
+    overwrite: true,
+    isPatch: false,
+  };
 }
