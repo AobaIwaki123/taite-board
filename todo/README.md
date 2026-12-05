@@ -33,7 +33,7 @@
 | **25** | [`25-web-bundle-lazy-admin-and-ui-ux-backlog.md`](25-web-bundle-lazy-admin-and-ui-ux-backlog.md) | `AdminView` の遅延読込化、`ArchView` チャンク削減、既存セッション編集・削除 UI、TODO-01 整理 | **可能（UI/UX・バンドル改善）** | `apps/web/src/App.tsx`, `AdminView.tsx`, `CalendarView.tsx` |
 | **26** | [`26-backend-modularization-ci-cache-and-repo-hygiene.md`](26-backend-modularization-ci-cache-and-repo-hygiene.md) | `server.go`/`AdminView.tsx` 分割、CI `go.sum` 警告解消、旧 Worktree・完了 TODO の衛生整理 | **可能（保守性・リポジトリ整理）** | `internal/monitor/`, `.github/workflows/ci.yml`, `.worktrees/`, `todo/` |
 | **27** | [`27-admission-bonus-patch-post-and-title-guard.md`](27-admission-bonus-patch-post-and-title-guard.md) | 特典・当日券追記パッチ投稿（`2129048121539989663`）での特典名誤タイトル防止・複数行特典抽出・パッチ専用UI強化 | **完了（タイトル誤認ガード・複数行特典・`/intake/patch`連携済み）** | `internal/resolve/`, `adminForm.ts`, `AdminView.tsx` |
-| **28** | [`28-add-group-level7-and-timetree-format-support.md`](28-add-group-level7-and-timetree-format-support.md) | 新規グループ `LEVEL7` (`level7`) 追加＋絵文字後置時刻 (`ライブ🎤`)・会場名タイトル・`buzz-ticket.com` 対応 | **可能（TimeTree パーサー補強＋`add-group`）** | `internal/timetreesync/`, `internal/resolve/`, `data/groups.json`, `apps/web/`, `k8s/` |
+| **28** | [`28-add-group-level7-and-timetree-format-support.md`](28-add-group-level7-and-timetree-format-support.md) | 新規グループ `LEVEL7` (`level7`) 追加＋絵文字後置時刻 (`ライブ🎤`)・会場名タイトル・`buzz-ticket.com` 対応 | **完了（パーサー対応＋`level7` テナント登録・テスト追加済み）** | `internal/timetreesync/`, `internal/resolve/`, `data/groups.json`, `apps/web/`, `k8s/` |
 
 ## 共通の開発ルール・前提
 

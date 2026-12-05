@@ -57,6 +57,20 @@ export const REGISTERED_GROUPS: Record<string, GroupConfig> = {
       accent: 'purple',
     },
   },
+  level7: {
+    id: 'level7',
+    name: 'LEVEL7',
+    shortName: 'LEVEL7',
+    logoText: 'L7',
+    heroImage: 'https://attachments.timetreeapp.com/public_calendar/6e78/2026-04-30/0-1777544341474.jpg',
+    dataUrl: 'data/groups/level7/schedule.json',
+    fallbackDataUrl: 'data/groups/level7/schedule.json',
+    storagePrefix: 'level7_',
+    theme: {
+      primary: 'cyan',
+      accent: 'violet',
+    },
+  },
 };
 
 /**

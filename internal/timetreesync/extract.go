@@ -12,7 +12,9 @@ import (
 )
 
 var timeRange = regexp.MustCompile(`(\d{1,2}):(\d{2})\s*[-~〜～ー―]\s*(\d{1,2}):(\d{2})`)
-var ticketLink = regexp.MustCompile(`(?i)(?:https?://)?(?:www\.)?(?:tiget\.net|t-dv\.com|ticketdive\.com|livepocket\.jp|eplus\.jp|ticketvillage\.jp|pia\.jp|l-tike\.com)/[^\s）)]+`)
+var ticketLink = regexp.MustCompile(`(?i)(?:https?://)?(?:www\.)?(?:tiget\.net|t-dv\.com|ticketdive\.com|livepocket\.jp|eplus\.jp|ticketvillage\.jp|pia\.jp|l-tike\.com|buzz-ticket\.com)/[^\s）)]+`)
+var dateOnlyLineRegex = regexp.MustCompile(`^(?:20\d\d[./年-])?\d{1,2}[./月]\d{1,2}(?:日)?(?:\s*[（(][月火水木金土日祝][）)])?(?:\s*[,、]\s*\d{1,2}(?:日)?(?:\s*[（(][月火水木金土日祝][）)])?)*$`)
+var quotedTitleRegex = regexp.MustCompile(`[『「｢]([^』」｣\n\r]+)[』」｣]`)
 
 // Extract only uses explicitly labelled performance information. Calendar
 // startAt determines the date, never the performance start time.
@@ -26,7 +28,7 @@ func Extract(calendarID string, event timetree.Event) (schedule.AddSessionOption
 		return opts, fmt.Errorf("event ID is empty")
 	}
 	opts.Date = start.In(time.FixedZone("JST", 9*60*60)).Format("2006-01-02")
-	opts.Title = strings.Trim(strings.TrimSpace(event.Title), "『』「」｢｣ ")
+	strippedEventTitle := cleanText(strings.Trim(strings.TrimSpace(event.Title), "『』「」｢｣ "))
 	firstLine := strings.SplitN(event.Description, "\n", 2)[0]
 	labelText := resolve.NormalizeText(event.Title + " " + firstLine)
 	firstPart, secondPart := strings.Contains(labelText, "1部"), strings.Contains(labelText, "2部")
@@ -38,54 +40,114 @@ func Extract(calendarID string, event timetree.Event) (schedule.AddSessionOption
 	} else if secondPart {
 		opts.SessionName = "2部"
 	}
-	if first := firstLine; strings.Contains(first, "『") && strings.Contains(first, "』") {
-		_, after, _ := strings.Cut(first, "『")
-		title, _, _ := strings.Cut(after, "』")
-		if strings.TrimSpace(title) != "" {
-			opts.Title = strings.TrimSpace(title)
-		}
-	}
-	if opts.Title == "" {
-		opts.Title = "ライブ出演 (" + opts.Date + ")"
-	}
+
 	opts.VenueName = strings.TrimSpace(event.Location)
 	if opts.VenueName == "" {
 		opts.VenueName = "未定"
 	}
-	for _, raw := range strings.Split(event.Description, "\n") {
-		line := strings.TrimSpace(raw)
+
+	lines := strings.Split(event.Description, "\n")
+	var extractedTitle string
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
 		norm := resolve.NormalizeText(line)
-		switch {
-		case strings.HasPrefix(line, "📍"):
-			if opts.VenueName == "未定" {
-				opts.VenueName = strings.TrimSpace(strings.TrimLeft(strings.TrimPrefix(line, "📍"), " :："))
-			}
-		case strings.HasPrefix(line, "🎪") || strings.HasPrefix(norm, "会場:") || strings.HasPrefix(norm, "場所:"):
-			if opts.VenueName == "未定" {
-				_, value, ok := strings.Cut(norm, ":")
-				if ok {
-					opts.VenueName = strings.TrimSpace(value)
+		unbulleted := strings.TrimSpace(strings.TrimLeft(norm, "◆■◽▫️・● "))
+		strippedLine := cleanText(unbulleted)
+
+		if extractedTitle == "" {
+			if unbulleted == "【イベント】" || unbulleted == "【タイトル】" || unbulleted == "タイトル" {
+				if next := nextNonEmptyTrimmedLine(lines, i+1); next != "" {
+					extractedTitle = cleanTitleFragment(next)
 				}
+			} else if strings.HasPrefix(unbulleted, "タイトル") {
+				if val := strings.TrimSpace(strings.TrimLeft(strings.TrimPrefix(unbulleted, "タイトル"), " :：")); val != "" {
+					extractedTitle = cleanTitleFragment(val)
+				}
+			} else if q := quotedTitleRegex.FindStringSubmatch(line); len(q) == 2 && isSafeDescriptionTitleLine(line, q[0]) {
+				extractedTitle = strings.TrimSpace(q[1])
 			}
 		}
-		if strings.HasPrefix(line, "🎤") || strings.HasPrefix(norm, "出演") || strings.HasPrefix(norm, "出番") || strings.HasPrefix(strings.ToUpper(norm), "LIVE") {
-			if a, b := explicitRange(norm); a != "" {
+
+		switch {
+		case opts.VenueName == "未定" && strings.HasPrefix(line, "📍"):
+			opts.VenueName = strings.TrimSpace(strings.TrimLeft(strings.TrimPrefix(line, "📍"), " :："))
+		case opts.VenueName == "未定" && (strings.HasPrefix(line, "🎪") || strings.HasPrefix(unbulleted, "会場:") || strings.HasPrefix(unbulleted, "場所:")):
+			if _, value, ok := strings.Cut(unbulleted, ":"); ok && strings.TrimSpace(value) != "" {
+				opts.VenueName = strings.TrimSpace(value)
+			}
+		case opts.VenueName == "未定" && (unbulleted == "【場所】" || unbulleted == "【会場】"):
+			if next := nextNonEmptyTrimmedLine(lines, i+1); next != "" {
+				opts.VenueName = cleanText(next)
+			}
+		case opts.VenueName == "未定" && (strings.HasPrefix(unbulleted, "会場 ") || strings.HasPrefix(unbulleted, "場所 ") || strings.HasPrefix(unbulleted, "会場　") || strings.HasPrefix(unbulleted, "場所　")):
+			fields := strings.Fields(unbulleted)
+			if len(fields) >= 2 {
+				opts.VenueName = strings.TrimSpace(strings.Join(fields[1:], " "))
+			}
+		}
+
+		liveCandidate := strings.HasPrefix(line, "🎤") ||
+			strings.HasPrefix(unbulleted, "出演") ||
+			strings.HasPrefix(unbulleted, "出番") ||
+			strings.HasPrefix(strings.ToUpper(unbulleted), "LIVE") ||
+			strings.HasPrefix(unbulleted, "ライブ")
+		if opts.LiveStartTime == "" && liveCandidate {
+			if a, b := explicitRange(strippedLine); a != "" {
 				opts.LiveStartTime, opts.LiveEndTime = a, b
 			}
 		}
-		if strings.HasPrefix(line, "📸") || strings.HasPrefix(norm, "特典会") || strings.HasPrefix(norm, "物販") {
-			if a, b := explicitRange(norm); a != "" {
+
+		benefitCandidate := strings.HasPrefix(line, "📸") ||
+			strings.HasPrefix(unbulleted, "特典会") ||
+			strings.HasPrefix(unbulleted, "物販")
+		if opts.BenefitStartTime == "" && benefitCandidate {
+			if a, b := explicitRange(strippedLine); a != "" {
 				opts.BenefitStartTime, opts.BenefitEndTime = a, b
-				loc := timeRange.FindStringIndex(norm)
-				if loc != nil {
-					opts.Booth = strings.Trim(strings.TrimSpace(norm[loc[1]:]), "（）() ")
+				if loc := timeRange.FindStringIndex(strippedLine); loc != nil {
+					opts.Booth = strings.Trim(strings.TrimSpace(strippedLine[loc[1]:]), "（）() ")
 				}
 			}
 		}
-		if strings.HasPrefix(line, "🎁") {
-			opts.AdmissionBonus = strings.TrimSpace(strings.TrimPrefix(line, "🎁"))
+
+		if opts.AdmissionBonus == "" {
+			if bonus, skip := extractTimeTreeBonus(lines, i, line); bonus != "" {
+				opts.AdmissionBonus = bonus
+				i += skip
+			}
+		}
+
+		if opts.PhotoRule == "" {
+			if strings.Contains(strippedLine, "全曲写真・動画撮影可能") || strings.Contains(strippedLine, "全曲動画・静止画撮影可能") {
+				if !strings.Contains(strippedLine, "前方エリアのみ") {
+					t := true
+					opts.PhotoAvailable = &t
+					opts.PhotoRule = strings.TrimPrefix(strippedLine, "※")
+				}
+			} else if strings.Contains(strippedLine, "指定曲のみ写真・動画撮影可能") {
+				t := true
+				opts.PhotoAvailable = &t
+				opts.PhotoRule = strings.TrimPrefix(strippedLine, "※")
+			}
 		}
 	}
+
+	if extractedTitle == "" && (opts.VenueName == "未定" || strings.EqualFold(strippedEventTitle, cleanText(opts.VenueName)) || strings.Contains(strippedEventTitle, "ライブ")) {
+		if descTitle := extractDescriptionEventTitle(lines, opts.VenueName, strippedEventTitle); descTitle != "" {
+			extractedTitle = descTitle
+		}
+	}
+	if extractedTitle != "" {
+		opts.Title = extractedTitle
+		if opts.VenueName == "未定" && strippedEventTitle != "" && !strings.HasPrefix(strippedEventTitle, "ライブ予定") && !strings.HasPrefix(strippedEventTitle, "ライブ@") && !strings.HasPrefix(strippedEventTitle, "ライブ @") && !strings.Contains(strippedEventTitle, "サーキット") {
+			opts.VenueName = strippedEventTitle
+		}
+	} else {
+		opts.Title = strippedEventTitle
+	}
+
 	if m := ticketLink.FindString(event.Description); m != "" {
 		if !strings.Contains(m, "://") {
 			m = "https://" + m
@@ -126,6 +188,126 @@ func Extract(calendarID string, event timetree.Event) (schedule.AddSessionOption
 
 func cleanText(s string) string {
 	return resolve.StripDecorativeEmojis(s)
+}
+
+func cleanTitleFragment(s string) string {
+	trimmed := strings.TrimSpace(s)
+	if q := quotedTitleRegex.FindStringSubmatch(trimmed); len(q) == 2 {
+		return cleanText(q[1])
+	}
+	return cleanText(strings.Trim(trimmed, "『』「」｢｣ "))
+}
+
+func nextNonEmptyTrimmedLine(lines []string, start int) string {
+	for i := start; i < len(lines); i++ {
+		if t := strings.TrimSpace(lines[i]); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+func isSafeDescriptionTitleLine(line, quotedFull string) bool {
+	if strings.Contains(line, "撮影") || strings.Contains(line, "撮可") || strings.Contains(line, "特典") {
+		return false
+	}
+	outside := strings.Replace(line, quotedFull, "", 1)
+	for _, kw := range []string{"プレゼント", "配布", "お渡し", "電子チケット"} {
+		if strings.Contains(outside, kw) {
+			return false
+		}
+	}
+	return true
+}
+
+func extractDescriptionEventTitle(lines []string, venueName, eventTitle string) string {
+	seenDate := false
+	for _, raw := range lines {
+		t := strings.TrimSpace(raw)
+		if t == "" {
+			continue
+		}
+		norm := resolve.NormalizeText(t)
+		unbulleted := strings.TrimSpace(strings.TrimLeft(norm, "◆■◽▫️・● "))
+		stripped := cleanText(unbulleted)
+		if stripped == "" {
+			continue
+		}
+		if dateOnlyLineRegex.MatchString(stripped) {
+			seenDate = true
+			continue
+		}
+		if !seenDate {
+			continue
+		}
+		if venueName != "" && venueName != "未定" && strings.EqualFold(stripped, cleanText(venueName)) {
+			return ""
+		}
+		if eventTitle != "" && strings.EqualFold(stripped, cleanText(eventTitle)) {
+			return ""
+		}
+		for _, skip := range []string{"http", "#", "※", "会場:", "場所:", "開場:", "開演:", "OPEN", "START", "料金:", "チケット", "出演", "ライブ", "特典会", "指名入場特典", "入場特典", "【"} {
+			if strings.HasPrefix(stripped, skip) || strings.HasPrefix(unbulleted, skip) {
+				return ""
+			}
+		}
+		return cleanTitleFragment(unbulleted)
+	}
+	return ""
+}
+
+func extractTimeTreeBonus(lines []string, idx int, line string) (string, int) {
+	var body string
+	found := false
+	switch {
+	case strings.HasPrefix(line, "🎁"):
+		body = strings.TrimSpace(strings.TrimPrefix(line, "🎁"))
+		found = true
+	case strings.Contains(line, "🎁"):
+		for _, prefix := range []string{"指名入場特典", "入場特典", "お目当て特典", "動員特典", "来場特典", "特典"} {
+			if strings.HasPrefix(line, prefix) {
+				_, after, _ := strings.Cut(line, "🎁")
+				body = strings.TrimSpace(after)
+				found = true
+				break
+			}
+		}
+	}
+	if !found {
+		return "", 0
+	}
+	consumed := 0
+	var parts []string
+	if body != "" {
+		parts = append(parts, body)
+	}
+	for j := idx + 1; j < len(lines) && j <= idx+2; j++ {
+		next := strings.TrimSpace(lines[j])
+		if next == "" {
+			break
+		}
+		if strings.HasPrefix(next, "※") || strings.HasPrefix(next, "http") || strings.HasPrefix(next, "■") || strings.HasPrefix(next, "●") {
+			break
+		}
+		if len(parts) == 0 {
+			parts = append(parts, next)
+			consumed++
+			continue
+		}
+		if strings.HasPrefix(next, "さらに") {
+			cont := strings.TrimSpace(strings.TrimLeft(strings.TrimPrefix(next, "さらに"), "!！ "))
+			if strings.HasPrefix(cont, "さらに") {
+				cont = strings.TrimSpace(strings.TrimLeft(strings.TrimPrefix(cont, "さらに"), "!！ "))
+			}
+			if cont != "" {
+				parts = append(parts, cont)
+			}
+			consumed++
+			continue
+		}
+		break
+	}
+	return cleanText(strings.Join(parts, " + ")), consumed
 }
 
 func explicitRange(line string) (string, string) {

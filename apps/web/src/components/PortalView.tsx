@@ -49,6 +49,14 @@ const TICKET_THEMES: Record<string, GroupTicketTheme> = {
     badge: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
     indicator: 'bg-pink-500',
   },
+  level7: {
+    primary: 'text-cyan-400',
+    glow: 'from-cyan-500/15 via-violet-500/5 to-transparent',
+    border: 'border-cyan-500/30 hover:border-cyan-500/60',
+    stubBg: 'bg-cyan-950/40',
+    badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
+    indicator: 'bg-cyan-500',
+  },
 };
 
 const DEFAULT_TICKET_THEME: GroupTicketTheme = {
@@ -63,6 +71,7 @@ const DEFAULT_TICKET_THEME: GroupTicketTheme = {
 const OFFICIAL_X_LINKS: Record<string, string> = {
   ribonclock: 'https://x.com/Ribbon_Clock',
   dollykiss: 'https://x.com/DollyKiss_staff',
+  level7: 'https://x.com/LEVEL7_koshiki',
 };
 
 export function PortalView() {
