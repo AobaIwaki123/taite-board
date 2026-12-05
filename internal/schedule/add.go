@@ -392,6 +392,8 @@ func detectTicketPlatform(rawURL string) string {
 		return "チケットぴあ"
 	case strings.Contains(u, "l-tike.com"):
 		return "ローチケ"
+	case strings.Contains(u, "buzz-ticket.com"):
+		return "BuzzTicket"
 	default:
 		return ""
 	}

@@ -14,7 +14,7 @@ type SpecialNotesOptions struct {
 
 var (
 	noteMultiTimeRegex    = regexp.MustCompile(`(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})`)
-	noteURLRegex          = regexp.MustCompile(`(?i)https?://\S+|(?:tiget\.net|t-dv\.com|ticketdive\.com|livepocket\.jp|eplus\.jp|ticketvillage\.jp|pia\.jp|l-tike\.com)/\S+`)
+	noteURLRegex          = regexp.MustCompile(`(?i)https?://\S+|(?:tiget\.net|t-dv\.com|ticketdive\.com|livepocket\.jp|eplus\.jp|ticketvillage\.jp|pia\.jp|l-tike\.com|buzz-ticket\.com)/\S+`)
 	noteMentionRegex      = regexp.MustCompile(`\s*@[A-Za-z0-9_]{2,}\b`)
 	noteHashtagLineRegex  = regexp.MustCompile(`^(?:#\S+\s*)+$`)
 	noteTicketStartRegex  = regexp.MustCompile(`^(?:料金|チケット|先行予約|一般発売|販売開始|発売開始)\s*[:：]`)
@@ -63,15 +63,37 @@ func ExtractSpecialNotes(text string, opts SpecialNotesOptions) string {
 		notes = append(notes, n)
 	}
 
+	inOrganizerSection := false
+	inRosterSection := false
 	for _, rawLine := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(rawLine)
 		if line == "" {
+			inRosterSection = false
 			continue
 		}
 		norm := strings.TrimSpace(NormalizeText(line))
 		stripped := StripDecorativeEmojis(norm)
 		if stripped == "" {
 			continue
+		}
+
+		if isRosterSectionHeader(norm, stripped) {
+			inRosterSection = true
+			continue
+		}
+		if inRosterSection {
+			continue
+		}
+		if isOrganizerBoilerplateHeader(norm, stripped) {
+			inOrganizerSection = true
+			continue
+		}
+		if inOrganizerSection {
+			if startsStructuredEventBlock(line, norm) {
+				inOrganizerSection = false
+			} else {
+				continue
+			}
 		}
 
 		// Skip URLs, pure hashtags, ticket purchase call-to-actions, and numbered bonus choices.
@@ -211,6 +233,67 @@ func isGreetingOrFillerLine(cleanLine string) bool {
 		"ありがとうございました",
 	} {
 		if strings.Contains(cleanLine, greet) && !hasAlertOrDiscountKeyword("", cleanLine) {
+			return true
+		}
+	}
+	return isGenericBoilerplateDisclaimer(cleanLine)
+}
+
+func isRosterSectionHeader(norm, stripped string) bool {
+	for _, h := range []string{"出演者（50音順）", "出演者(50音順)", "＜出演＞", "<出演>", "【出演】", "【出演者】"} {
+		if strings.HasPrefix(norm, h) || strings.HasPrefix(stripped, h) {
+			return true
+		}
+	}
+	return false
+}
+
+func isOrganizerBoilerplateHeader(norm, stripped string) bool {
+	for _, h := range []string{
+		"【注意事項",
+		"● 禁止事項",
+		"●禁止事項",
+		"● 入場順",
+		"●入場順",
+		"● ライブ、チケットに関する注意事項",
+		"●ライブ、チケットに関する注意事項",
+		"【ライブ、チケットに関する注意事項",
+		"====",
+	} {
+		if strings.HasPrefix(norm, h) || strings.HasPrefix(stripped, h) {
+			return true
+		}
+	}
+	return false
+}
+
+func startsStructuredEventBlock(line, norm string) bool {
+	for _, p := range []string{"🎤", "📸", "🎁", "📍", "🎪", "ライブ", "出演", "特典会", "指名入場特典", "入場特典", "■タイトル", "【イベント】"} {
+		if strings.HasPrefix(line, p) || strings.HasPrefix(norm, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func isGenericBoilerplateDisclaimer(cleanLine string) bool {
+	for _, phrase := range []string{
+		"返金等は出来兼ねます",
+		"返金などは一切応じ",
+		"返金は一切致しません",
+		"返金の対応はいたしかね",
+		"責任を負いません",
+		"固くお断り致",
+		"入場をお断りいた",
+		"入場をお断りします",
+		"ご退場をお願いする",
+		"番号順にお呼び",
+		"整理番号順となります",
+		"お荷物、貴重品の管理",
+		"入場規制をかける場合",
+		"お間違えのないようにご注意",
+	} {
+		if strings.Contains(cleanLine, phrase) {
 			return true
 		}
 	}

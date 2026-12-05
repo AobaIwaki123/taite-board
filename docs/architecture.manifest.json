@@ -1,187 +1,421 @@
 {
-  "components": [
-    {"id": "web", "label": "Web SPA (Preact)", "layer": "edge", "path": "apps/web", "dependsOn": ["nginx", "schedule_gcs", "syncapi"]},
-    {"id": "nginx", "label": "Nginx Proxy", "layer": "edge", "path": "deploy/nginx.conf", "dependsOn": ["schedule_gcs", "syncapi"]},
-    {"id": "syncapi", "label": "Sync & RBAC API", "layer": "app", "path": "internal/syncapi", "dependsOn": ["auth_state", "monitor"]},
-    {"id": "monitor", "label": "Monitor & Admin Server", "layer": "app", "path": "internal/monitor", "dependsOn": ["schedule_gcs", "monitor_state", "scrape", "taite-parser", "taite-reconcile"]},
-    {"id": "scrape", "label": "X Scrape Foundation", "layer": "pipeline", "path": "internal/scrape", "dependsOn": ["monitor_state"]},
-    {"id": "taite-promote", "label": "Promote CLI", "layer": "pipeline", "path": "internal/promote", "dependsOn": ["schedule_gcs"]},
-    {"id": "crawler", "label": "Playwright Crawler", "layer": "pipeline", "path": "crawler", "dependsOn": []},
-    {"id": "timetree-sync", "label": "TimeTree Auto Sync", "layer": "pipeline", "path": "cmd/timetree-sync", "dependsOn": ["lumitree-client", "schedule_gcs"]},
-    {"id": "lumitree-client", "label": "Lumitree Client", "layer": "pipeline", "path": "internal/source/timetree", "dependsOn": []},
-    {"id": "taite-parser", "label": "AI Timetable Parser", "layer": "pipeline", "path": "cmd/parser", "dependsOn": []},
-    {"id": "taite-reconcile", "label": "Reconcile Batch Job", "layer": "pipeline", "path": "cmd/reconcile", "dependsOn": ["schedule_gcs"]},
-    {"id": "schedule_gcs", "label": "Schedule JSON (GCS)", "layer": "storage", "path": "data/groups.json", "dependsOn": []},
-    {"id": "monitor_state", "label": "Monitor & Pending State", "layer": "storage", "path": "internal/monitor/collector.go", "dependsOn": []},
-    {"id": "auth_state", "label": "Auth & User Sync State", "layer": "storage", "path": "internal/syncapi/handler.go", "dependsOn": []}
-  ],
   "boundaries": [
-    {"layer": "namespace", "level": "shared", "details": "単一 namespace ribonclock", "path": "k8s/manifests/namespace.yaml"},
-    {"layer": "ingress", "level": "host_routed", "details": "単一 Ingress の全ホストが同じ Service に到達する", "path": "k8s/manifests/ingress.yaml"},
-    {"layer": "service_pod", "level": "shared", "details": "単一 Rollout の web と monitor を共有する", "path": "k8s/manifests/base/rollout.yaml"},
-    {"layer": "nginx", "level": "shared", "details": "全ホストが共通設定を使い、ホスト別のデータアクセス制限は行わない", "path": "deploy/nginx.conf"},
-    {"layer": "schedule_gcs", "level": "path_isolated", "details": "taite-board-data/data/groups/<id>/schedule.json に分離するが認可境界ではない", "path": "data/groups.json"},
-    {"layer": "auth_rbac", "level": "shared", "details": "ロールはグローバル、同期データは UID 単位でテナント境界ではない", "path": "internal/syncapi/handler.go"},
-    {"layer": "monitor_state", "level": "shared", "details": "インテーク・履歴・パイプライン状態を共有する", "path": "internal/monitor/collector.go"},
-    {"layer": "client_storage", "level": "prefix_isolated", "details": "localStorage の接頭辞をグループごとに切り替える", "path": "apps/web/src/config/group.ts"}
+    {
+      "details": "単一 namespace ribonclock",
+      "layer": "namespace",
+      "level": "shared",
+      "path": "k8s/manifests/namespace.yaml"
+    },
+    {
+      "details": "単一 Ingress の全ホストが同じ Service に到達する",
+      "layer": "ingress",
+      "level": "host_routed",
+      "path": "k8s/manifests/ingress.yaml"
+    },
+    {
+      "details": "単一 Rollout の web と monitor を共有する",
+      "layer": "service_pod",
+      "level": "shared",
+      "path": "k8s/manifests/base/rollout.yaml"
+    },
+    {
+      "details": "全ホストが共通設定を使い、ホスト別のデータアクセス制限は行わない",
+      "layer": "nginx",
+      "level": "shared",
+      "path": "deploy/nginx.conf"
+    },
+    {
+      "details": "taite-board-data/data/groups/\u003cid\u003e/schedule.json に分離するが認可境界ではない",
+      "layer": "schedule_gcs",
+      "level": "path_isolated",
+      "path": "data/groups.json"
+    },
+    {
+      "details": "ロールはグローバル、同期データは UID 単位でテナント境界ではない",
+      "layer": "auth_rbac",
+      "level": "shared",
+      "path": "internal/syncapi/handler.go"
+    },
+    {
+      "details": "インテーク・履歴・パイプライン状態を共有する",
+      "layer": "monitor_state",
+      "level": "shared",
+      "path": "internal/monitor/collector.go"
+    },
+    {
+      "details": "localStorage の接頭辞をグループごとに切り替える",
+      "layer": "client_storage",
+      "level": "prefix_isolated",
+      "path": "apps/web/src/config/group.ts"
+    }
   ],
-  "tenants": [
-    {"id": "ribonclock", "hosts": ["ribonclock.iorin.net", "rincent.iorin.net"], "dataUrl": "data/groups/ribonclock/schedule.json", "fallbackDataUrl": "data/groups/ribonclock/schedule.json", "storagePrefix": "ribonclock_"},
-    {"id": "dollykiss", "hosts": ["dollykiss.iorin.net"], "dataUrl": "data/groups/dollykiss/schedule.json", "fallbackDataUrl": "data/groups/dollykiss/schedule.json", "storagePrefix": "dollykiss_"}
+  "components": [
+    {
+      "dependsOn": [
+        "nginx",
+        "schedule_gcs",
+        "syncapi"
+      ],
+      "id": "web",
+      "label": "Web SPA (Preact)",
+      "layer": "edge",
+      "path": "apps/web"
+    },
+    {
+      "dependsOn": [
+        "schedule_gcs",
+        "syncapi"
+      ],
+      "id": "nginx",
+      "label": "Nginx Proxy",
+      "layer": "edge",
+      "path": "deploy/nginx.conf"
+    },
+    {
+      "dependsOn": [
+        "auth_state",
+        "monitor"
+      ],
+      "id": "syncapi",
+      "label": "Sync \u0026 RBAC API",
+      "layer": "app",
+      "path": "internal/syncapi"
+    },
+    {
+      "dependsOn": [
+        "schedule_gcs",
+        "monitor_state",
+        "scrape",
+        "taite-parser",
+        "taite-reconcile"
+      ],
+      "id": "monitor",
+      "label": "Monitor \u0026 Admin Server",
+      "layer": "app",
+      "path": "internal/monitor"
+    },
+    {
+      "dependsOn": [
+        "monitor_state"
+      ],
+      "id": "scrape",
+      "label": "X Scrape Foundation",
+      "layer": "pipeline",
+      "path": "internal/scrape"
+    },
+    {
+      "dependsOn": [
+        "schedule_gcs"
+      ],
+      "id": "taite-promote",
+      "label": "Promote CLI",
+      "layer": "pipeline",
+      "path": "internal/promote"
+    },
+    {
+      "dependsOn": [],
+      "id": "crawler",
+      "label": "Playwright Crawler",
+      "layer": "pipeline",
+      "path": "crawler"
+    },
+    {
+      "dependsOn": [
+        "lumitree-client",
+        "schedule_gcs"
+      ],
+      "id": "timetree-sync",
+      "label": "TimeTree Auto Sync",
+      "layer": "pipeline",
+      "path": "cmd/timetree-sync"
+    },
+    {
+      "dependsOn": [],
+      "id": "lumitree-client",
+      "label": "Lumitree Client",
+      "layer": "pipeline",
+      "path": "internal/source/timetree"
+    },
+    {
+      "dependsOn": [],
+      "id": "taite-parser",
+      "label": "AI Timetable Parser",
+      "layer": "pipeline",
+      "path": "cmd/parser"
+    },
+    {
+      "dependsOn": [
+        "schedule_gcs"
+      ],
+      "id": "taite-reconcile",
+      "label": "Reconcile Batch Job",
+      "layer": "pipeline",
+      "path": "cmd/reconcile"
+    },
+    {
+      "dependsOn": [],
+      "id": "schedule_gcs",
+      "label": "Schedule JSON (GCS)",
+      "layer": "storage",
+      "path": "data/groups.json"
+    },
+    {
+      "dependsOn": [],
+      "id": "monitor_state",
+      "label": "Monitor \u0026 Pending State",
+      "layer": "storage",
+      "path": "internal/monitor/collector.go"
+    },
+    {
+      "dependsOn": [],
+      "id": "auth_state",
+      "label": "Auth \u0026 User Sync State",
+      "layer": "storage",
+      "path": "internal/syncapi/handler.go"
+    }
   ],
   "pipelines": [
     {
-      "id": "x-scrape-intake",
-      "name": "X タイムライン巡回 & 承認パイプライン",
-      "mode": "pull",
       "description": "URLリスト / Fixture JSON / X API ($0.005/post) からタイムラインを取得し、即公開せず PendingQueue で人の確認を経て schedule.json へ反映する。",
+      "id": "x-scrape-intake",
+      "mode": "pull",
+      "name": "X タイムライン巡回 \u0026 承認パイプライン",
       "steps": [
         {
-          "id": "fetch-source",
-          "label": "ソース取得 (URL / Fixture / X API)",
           "component": "scrape",
           "entryPath": "internal/scrape/source.go",
-          "summary": "URLList・Fixture・X API v2 を統一インターフェースで読み出し、$0 テストと本番巡回を同じ基盤で扱う。",
-          "guards": ["Dry-Run ($0) 優先", "URLList / Fixture / XAPI 切替"]
+          "guards": [
+            "Dry-Run ($0) 優先",
+            "URLList / Fixture / XAPI 切替"
+          ],
+          "id": "fetch-source",
+          "label": "ソース取得 (URL / Fixture / X API)",
+          "summary": "URLList・Fixture・X API v2 を統一インターフェースで読み出し、$0 テストと本番巡回を同じ基盤で扱う。"
         },
         {
-          "id": "dedupe-filter",
-          "label": "SinceID / 重複・経過時間フィルタ",
           "component": "scrape",
           "entryPath": "internal/scrape/runner.go",
-          "summary": "state.json の since_id と processed_ids、投稿経過時間・キーワードで既出・無関係ポストを除外する。",
-          "guards": ["SinceID 単調増加", "MaxAge 上限", "ProcessedIDs 排除"],
-          "stores": ["scrape/state/<group>.json"]
+          "guards": [
+            "SinceID 単調増加",
+            "MaxAge 上限",
+            "ProcessedIDs 排除"
+          ],
+          "id": "dedupe-filter",
+          "label": "SinceID / 重複・経過時間フィルタ",
+          "stores": [
+            "scrape/state/\u003cgroup\u003e.json"
+          ],
+          "summary": "state.json の since_id と processed_ids、投稿経過時間・キーワードで既出・無関係ポストを除外する。"
         },
         {
+          "component": "monitor",
+          "entryPath": "internal/monitor/server.go",
+          "guards": [
+            "即公開禁止 (Staging)",
+            "Ambiguous Session 検知"
+          ],
           "id": "stage-pending",
           "label": "PendingQueue ステージング",
-          "component": "monitor",
-          "entryPath": "internal/monitor/server.go",
-          "summary": "抽出候補を即公開せず /api/scrape/pending に保持し、管理画面の巡回候補バナーへ提示する。",
-          "guards": ["即公開禁止 (Staging)", "Ambiguous Session 検知"],
-          "stores": ["monitor PendingQueue"]
+          "stores": [
+            "monitor PendingQueue"
+          ],
+          "summary": "抽出候補を即公開せず /api/scrape/pending に保持し、管理画面の巡回候補バナーへ提示する。"
         },
         {
+          "component": "web",
+          "entryPath": "apps/web/src/components/AdminView.tsx",
+          "guards": [
+            "RBAC 管理者認可",
+            "Promote 後に自動消込"
+          ],
           "id": "admin-promote",
           "label": "/admin 1タップ昇格",
-          "component": "web",
-          "entryPath": "apps/web/src/components/AdminView.tsx",
-          "summary": "管理者が内容を確認して昇格を実行すると schedule.json 更新と PendingQueue 消込が同期完了する。",
-          "guards": ["RBAC 管理者認可", "Promote 後に自動消込"],
-          "stores": ["data/groups/<id>/schedule.json"]
+          "stores": [
+            "data/groups/\u003cid\u003e/schedule.json"
+          ],
+          "summary": "管理者が内容を確認して昇格を実行すると schedule.json 更新と PendingQueue 消込が同期完了する。"
         }
       ]
     },
     {
-      "id": "manual-intake-ai",
-      "name": "管理画面 直接投入 / AI パース",
-      "mode": "manual",
       "description": "Admin UI から投入された告知テキストやタイムテーブル画像を Cloud Run AI Parser で構造化し、決定論的 Upsert で保存する。",
+      "id": "manual-intake-ai",
+      "mode": "manual",
+      "name": "管理画面 直接投入 / AI パース",
       "steps": [
         {
+          "component": "web",
+          "entryPath": "apps/web/src/components/AdminView.tsx",
+          "guards": [
+            "RBAC セッション検証",
+            "テナント Group 明示選択"
+          ],
           "id": "admin-submit",
           "label": "Admin フォーム / パッチ投入",
-          "component": "web",
-          "entryPath": "apps/web/src/components/AdminView.tsx",
-          "summary": "認証済み管理者が告知テキスト・フライヤー画像・既存公演の訂正パッチを送信する。",
-          "guards": ["RBAC セッション検証", "テナント Group 明示選択"]
+          "summary": "認証済み管理者が告知テキスト・フライヤー画像・既存公演の訂正パッチを送信する。"
         },
         {
-          "id": "ai-parse",
-          "label": "Cloud Run Gemini 解析",
           "component": "taite-parser",
           "entryPath": "cmd/parser/main.go",
-          "summary": "画像 OCR とテキスト構造化を行い、イベント名・会場・出演時間候補を返す。",
-          "guards": ["Bearer Token 認証", "30s Timeout 制御"]
+          "guards": [
+            "Bearer Token 認証",
+            "30s Timeout 制御"
+          ],
+          "id": "ai-parse",
+          "label": "Cloud Run Gemini 解析",
+          "summary": "画像 OCR とテキスト構造化を行い、イベント名・会場・出演時間候補を返す。"
         },
         {
-          "id": "deterministic-upsert",
-          "label": "決定的 Upsert & 画像重複排除",
           "component": "monitor",
           "entryPath": "internal/monitor/server.go",
-          "summary": "既存公演と決定的キーで照合してマージし、画像ハッシュ重複排除とリンクスコアリングを適用する。",
-          "guards": ["Deterministic Upsert", "Image ID Dedupe", "Source Link Scoring"],
-          "stores": ["data/groups/<id>/schedule.json"]
+          "guards": [
+            "Deterministic Upsert",
+            "Image ID Dedupe",
+            "Source Link Scoring"
+          ],
+          "id": "deterministic-upsert",
+          "label": "決定的 Upsert \u0026 画像重複排除",
+          "stores": [
+            "data/groups/\u003cid\u003e/schedule.json"
+          ],
+          "summary": "既存公演と決定的キーで照合してマージし、画像ハッシュ重複排除とリンクスコアリングを適用する。"
         }
       ]
     },
     {
-      "id": "crawler-batch",
-      "name": "Playwright クローラー巡回 & CLI 昇格",
-      "mode": "cron",
       "description": "定期 CronJob がヘッドレスブラウザで公式投稿を保存し、CLI フィルタ・対話的昇格コマンドで公開データへ取り込む。",
+      "id": "crawler-batch",
+      "mode": "cron",
+      "name": "Playwright クローラー巡回 \u0026 CLI 昇格",
       "steps": [
         {
-          "id": "playwright-crawl",
-          "label": "ヘッドレスブラウザ定期取得",
           "component": "crawler",
           "entryPath": "crawler/index.mjs",
-          "summary": "checkpoint.json の latest_since_id に到達するまで X 投稿を取得し raw JSON を出力する。",
-          "guards": ["Checkpoint since_id 停止", "MAX_POSTS 上限"],
-          "stores": ["data/groups/<id>/runs/"]
+          "guards": [
+            "Checkpoint since_id 停止",
+            "MAX_POSTS 上限"
+          ],
+          "id": "playwright-crawl",
+          "label": "ヘッドレスブラウザ定期取得",
+          "stores": [
+            "data/groups/\u003cid\u003e/runs/"
+          ],
+          "summary": "checkpoint.json の latest_since_id に到達するまで X 投稿を取得し raw JSON を出力する。"
         },
         {
-          "id": "promote-merge",
-          "label": "フィルタ & CLI 昇格マージ",
           "component": "taite-promote",
           "entryPath": "internal/promote/promote.go",
-          "summary": "指紋重複排除と人間への差分確認を経て schedule.json へ安全にマージする。",
-          "guards": ["指紋重複排除", "対話的昇格確認"],
-          "stores": ["data/groups/<id>/schedule.json"]
+          "guards": [
+            "指紋重複排除",
+            "対話的昇格確認"
+          ],
+          "id": "promote-merge",
+          "label": "フィルタ \u0026 CLI 昇格マージ",
+          "stores": [
+            "data/groups/\u003cid\u003e/schedule.json"
+          ],
+          "summary": "指紋重複排除と人間への差分確認を経て schedule.json へ安全にマージする。"
         }
       ]
     },
     {
-      "id": "reconcile-sync",
-      "name": "Reconcile 名寄せ & 静的配信",
-      "mode": "reconcile",
       "description": "スケジュール全体の順序・整合・名寄せを定期ジョブで補正し、Nginx と GCS パス分離を通じてクライアントへ届ける。",
+      "id": "reconcile-sync",
+      "mode": "reconcile",
+      "name": "Reconcile 名寄せ \u0026 静的配信",
       "steps": [
         {
-          "id": "reconcile-job",
-          "label": "Cloud Run Reconcile 実行",
           "component": "taite-reconcile",
           "entryPath": "cmd/reconcile/main.go",
-          "summary": "全グループまたは指定グループの schedule.json を検証・名寄せし、結果を Discord へ通知する。",
-          "guards": ["Dry-Run プレビュー", "Group 指定実行"],
-          "stores": ["data/groups/<id>/schedule.json"]
+          "guards": [
+            "Dry-Run プレビュー",
+            "Group 指定実行"
+          ],
+          "id": "reconcile-job",
+          "label": "Cloud Run Reconcile 実行",
+          "stores": [
+            "data/groups/\u003cid\u003e/schedule.json"
+          ],
+          "summary": "全グループまたは指定グループの schedule.json を検証・名寄せし、結果を Discord へ通知する。"
         },
         {
-          "id": "nginx-delivery",
-          "label": "グループ別パス配信 & Fallback",
           "component": "nginx",
           "entryPath": "deploy/nginx.conf",
-          "summary": "ホストに対応するスケジュール JSON を GCS から配信し、障害時のみ同一グループの同梱データへ切り替える。",
-          "guards": ["Path Isolated (グループ分離)", "Client Storage Prefix 分離"],
-          "stores": ["apps/web/public/data/groups/<id>/schedule.json"]
+          "guards": [
+            "Path Isolated (グループ分離)",
+            "Client Storage Prefix 分離"
+          ],
+          "id": "nginx-delivery",
+          "label": "グループ別パス配信 \u0026 Fallback",
+          "stores": [
+            "apps/web/public/data/groups/\u003cid\u003e/schedule.json"
+          ],
+          "summary": "ホストに対応するスケジュール JSON を GCS から配信し、障害時のみ同一グループの同梱データへ切り替える。"
         }
       ]
     },
     {
-      "id": "timetree-auto-sync",
-      "name": "TimeTree 定期自動同期 (CronJob)",
-      "mode": "cron",
       "description": "1日2回 (12:00/22:00 JST) K8s CronJob が lumitree API から公開予定を取得し、既存確定情報と出典IDを保ちながら GCS 正本を更新する。",
+      "id": "timetree-auto-sync",
+      "mode": "cron",
+      "name": "TimeTree 定期自動同期 (CronJob)",
       "steps": [
         {
-          "id": "fetch-timetree",
-          "label": "lumitree 公開予定取得",
           "component": "lumitree-client",
           "entryPath": "internal/source/timetree/timetree.go",
-          "summary": "groups.json に登録された timetree_id ごとに公開カレンダー予定とタイムテーブル・複数画像 URL を取得する。",
-          "guards": ["AI 不使用 (公開カレンダーのみ)", "20s Timeout"]
+          "guards": [
+            "AI 不使用 (公開カレンダーのみ)",
+            "20s Timeout"
+          ],
+          "id": "fetch-timetree",
+          "label": "lumitree 公開予定取得",
+          "summary": "groups.json に登録された timetree_id ごとに公開カレンダー予定とタイムテーブル・複数画像 URL を取得する。"
         },
         {
-          "id": "sync-schedule-gcs",
-          "label": "GCS 世代ロック同期 & 通知",
           "component": "timetree-sync",
           "entryPath": "cmd/timetree-sync/main.go",
-          "summary": "出典 ID 照合で確定情報を維持しつつ schedule.json を書き戻し、曖昧予定や日付変更を保留して Discord へ開始・結果を通知する。",
-          "guards": ["GCS 世代ロック (IfGeneration)", "曖昧・日付変更は保留"],
-          "stores": ["data/groups/<id>/schedule.json"]
+          "guards": [
+            "GCS 世代ロック (IfGeneration)",
+            "曖昧・日付変更は保留"
+          ],
+          "id": "sync-schedule-gcs",
+          "label": "GCS 世代ロック同期 \u0026 通知",
+          "stores": [
+            "data/groups/\u003cid\u003e/schedule.json"
+          ],
+          "summary": "出典 ID 照合で確定情報を維持しつつ schedule.json を書き戻し、曖昧予定や日付変更を保留して Discord へ開始・結果を通知する。"
         }
       ]
+    }
+  ],
+  "tenants": [
+    {
+      "dataUrl": "data/groups/ribonclock/schedule.json",
+      "fallbackDataUrl": "data/groups/ribonclock/schedule.json",
+      "hosts": [
+        "ribonclock.iorin.net",
+        "rincent.iorin.net"
+      ],
+      "id": "ribonclock",
+      "storagePrefix": "ribonclock_"
+    },
+    {
+      "dataUrl": "data/groups/dollykiss/schedule.json",
+      "fallbackDataUrl": "data/groups/dollykiss/schedule.json",
+      "hosts": [
+        "dollykiss.iorin.net"
+      ],
+      "id": "dollykiss",
+      "storagePrefix": "dollykiss_"
+    },
+    {
+      "dataUrl": "data/groups/level7/schedule.json",
+      "fallbackDataUrl": "data/groups/level7/schedule.json",
+      "hosts": [
+        "level7.iorin.net"
+      ],
+      "id": "level7",
+      "storagePrefix": "level7_"
     }
   ]
 }

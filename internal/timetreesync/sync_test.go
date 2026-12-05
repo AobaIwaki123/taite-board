@@ -286,3 +286,208 @@ func TestRunAllowsMultipleDistinctActiveTimeTreeEventsOnSameDate(t *testing.T) {
 		t.Fatalf("expected replaced/orphaned TimeTree event to remain ambiguous conflict, got %+v err=%v writes=%d", summary3, err, store.writes)
 	}
 }
+
+func TestExtract_LEVEL7FormatsAndNegativeGuards(t *testing.T) {
+	t.Run("emoji-suffixed live/benefit times, unquoted title after date, multi-line bonus, and boilerplate suppression", func(t *testing.T) {
+		ev := timetree.Event{
+			ID:      "3105082035989810308",
+			Title:   "GOTANDA G3",
+			StartAt: "2026-12-05T09:00:00+09:00",
+			Description: `12/5(土)
+POP IN FESTIVAL 2026
+~ #PIF2026 ~
+
+会場：GOTANDA G3
+開場：9:50
+開演：10:10
+
+料金：前方4000円 通常2500円 当日+1000円
+(入場時1ドリンク必須)
+
+ライブ🎤14:50〜15:10
+特典会📸15:20〜16:20(A)
+
+指名入場特典🎁写メor30秒トーク
+さらに！集合チェキ券もプレゼント💫
+
+※指定曲のみ写真・動画撮影可能📸
+
+https://t-dv.com/PIF_1205
+
+出演者（50音順）
+ai*ai / LEVEL7 / ワガマき
+
+【注意事項とご協力のお願い】
+※スタッフの注意や警告をお聞き頂けない場合、ご退場をお願いすることがございます。その際のチケット代の返金等は出来兼ねます。`,
+		}
+		got, err := Extract("level7", ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "POP IN FESTIVAL 2026" {
+			t.Errorf("Title = %q", got.Title)
+		}
+		if got.VenueName != "GOTANDA G3" {
+			t.Errorf("VenueName = %q", got.VenueName)
+		}
+		if got.LiveStartTime != "14:50" || got.LiveEndTime != "15:10" {
+			t.Errorf("Live = %s-%s", got.LiveStartTime, got.LiveEndTime)
+		}
+		if got.BenefitStartTime != "15:20" || got.BenefitEndTime != "16:20" || got.Booth != "A" {
+			t.Errorf("Benefit = %s-%s booth=%q", got.BenefitStartTime, got.BenefitEndTime, got.Booth)
+		}
+		if got.AdmissionBonus != "写メor30秒トーク + 集合チェキ券もプレゼント" {
+			t.Errorf("AdmissionBonus = %q", got.AdmissionBonus)
+		}
+		if got.PhotoAvailable == nil || !*got.PhotoAvailable || got.PhotoRule != "指定曲のみ写真・動画撮影可能" {
+			t.Errorf("Photo = %v %q", got.PhotoAvailable, got.PhotoRule)
+		}
+		if got.TicketURL != "https://t-dv.com/PIF_1205" {
+			t.Errorf("TicketURL = %q", got.TicketURL)
+		}
+		if strings.Contains(got.SpecialNotes, "ご退場") || strings.Contains(got.SpecialNotes, "ai*ai") {
+			t.Errorf("boilerplate/roster leaked into SpecialNotes: %q", got.SpecialNotes)
+		}
+	})
+
+	t.Run("multi-line 【イベント】 and 【場所】 with buzz-ticket.com", func(t *testing.T) {
+		ev := timetree.Event{
+			ID:      "3094464570423414372",
+			Title:   "💫渋谷VIDENT",
+			StartAt: "2026-12-07T09:00:00+09:00",
+			Description: `／
+
+冬のデート服特典会開催👗
+
+＼
+
+【イベント】
+アイドル道場 Vol. 74
+
+【場所】
+渋谷VIDENT
+
+【販売URL】
+https://buzz-ticket.com/e/vderpzvrzq
+
+ライブ🎤18:05〜18:25
+特典会📸18:30〜19:30(A)
+
+指名入場特典🎁写メor30秒トーク
+さらに！ルーレット1回もプレゼント💫`,
+		}
+		got, err := Extract("level7", ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "アイドル道場 Vol. 74" || got.VenueName != "渋谷VIDENT" {
+			t.Errorf("Title=%q VenueName=%q", got.Title, got.VenueName)
+		}
+		if got.TicketURL != "https://buzz-ticket.com/e/vderpzvrzq" {
+			t.Errorf("TicketURL=%q", got.TicketURL)
+		}
+		if got.LiveStartTime != "18:05" || got.BenefitStartTime != "18:30" || got.Booth != "A" {
+			t.Errorf("times=%s benefit=%s booth=%q", got.LiveStartTime, got.BenefitStartTime, got.Booth)
+		}
+	})
+
+	t.Run("prefixed banner above quoted title and multiline bonus block", func(t *testing.T) {
+		ev := timetree.Event{
+			ID:      "3108844824784964854",
+			Title:   "🔥🔥🔥AOHARIUM TOKYO",
+			StartAt: "2026-12-05T09:00:00+09:00",
+			Description: `／
+
+超！超！動員重要ライブ🔥🔥🔥
+
+＼
+
+『SPARK 2026 -秋葉原冬祭-』
+◆日付：2026/12/5(土)
+◆場所：AOHARIUM TOKYO
+
+ライブ🎤21:50〜22:05
+特典会📸20:20〜21:20(25)
+
+指名入場特典🎁
+チェキ(サイン付)+レベルくじ
+さらに！集合チェキ券もプレゼント💫
+
+※全曲写真・動画撮影可能📸`,
+		}
+		got, err := Extract("level7", ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "SPARK 2026 -秋葉原冬祭-" || got.VenueName != "AOHARIUM TOKYO" {
+			t.Errorf("Title=%q Venue=%q", got.Title, got.VenueName)
+		}
+		if got.Booth != "25" || got.LiveStartTime != "21:50" || got.BenefitStartTime != "20:20" {
+			t.Errorf("times/booth: live=%s ben=%s booth=%q", got.LiveStartTime, got.BenefitStartTime, got.Booth)
+		}
+		if got.AdmissionBonus != "チェキ(サイン付)+レベルくじ + 集合チェキ券もプレゼント" {
+			t.Errorf("AdmissionBonus=%q", got.AdmissionBonus)
+		}
+		if got.PhotoAvailable == nil || !*got.PhotoAvailable || got.PhotoRule != "全曲写真・動画撮影可能" {
+			t.Errorf("Photo=%v %q", got.PhotoAvailable, got.PhotoRule)
+		}
+		if !strings.Contains(got.SpecialNotes, "動員重要ライブ") {
+			t.Errorf("expected alert preserved in SpecialNotes: %q", got.SpecialNotes)
+		}
+	})
+
+	t.Run("multi-slot birthday event keeps first set, venue from title, and retains per-event caveat while excluding unconditional photo override", func(t *testing.T) {
+		ev := timetree.Event{
+			ID:      "3106704765935848476",
+			Title:   "赤羽ReNY alpha",
+			StartAt: "2026-12-06T09:00:00+09:00",
+			Description: `◽️2026.12/6(日)
+◽️LEVEL7 RIZUMU生誕祭2026
+◽️赤羽ReNY alpha
+◽️OPEN10:00／START10:20
+
+※前方エリアのみ全曲写真・動画撮影可能
+
+①LEVEL7①
+🎤10:20～10:30
+📸10:35～11:15
+
+③LEVEL7②
+🎤12:25～13:05
+📸13:10～14:10(終演後)
+
+指名入場特典🎁
+生誕限定RIZUMUオリジナルブロマイド
+さらに！集合チェキ券もプレゼント💫
+※生誕祭では入場特典が使用不可となりますので当日は使用できません。ご了承ください。
+・BOT対策の為、最初の2時間はクレジットカードのみとさせて頂きます。`,
+		}
+		got, err := Extract("level7", ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "LEVEL7 RIZUMU生誕祭2026" || got.VenueName != "赤羽ReNY alpha" {
+			t.Errorf("Title=%q Venue=%q", got.Title, got.VenueName)
+		}
+		if got.LiveStartTime != "10:20" || got.LiveEndTime != "10:30" {
+			t.Errorf("expected first main slot 10:20-10:30 preserved, got %s-%s", got.LiveStartTime, got.LiveEndTime)
+		}
+		if got.PhotoAvailable != nil {
+			t.Errorf("restricted photo rule (前方エリアのみ) should stay in caveats rather than unconditional PhotoAvailable=true")
+		}
+		if !strings.Contains(got.SpecialNotes, "入場特典が使用不可") || !strings.Contains(got.SpecialNotes, "クレジットカードのみ") {
+			t.Errorf("per-event caveats dropped: %q", got.SpecialNotes)
+		}
+	})
+
+	t.Run("placeholder title ライブ予定【日暮里】 does not guess area as venue", func(t *testing.T) {
+		ev := timetree.Event{ID: "3108845067215735833", Title: "ライブ予定【日暮里】", StartAt: "2026-12-11T09:00:00+09:00"}
+		got, err := Extract("level7", ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Title != "ライブ予定【日暮里】" || got.VenueName != "未定" {
+			t.Errorf("expected placeholder title with Venue=未定, got Title=%q Venue=%q", got.Title, got.VenueName)
+		}
+	})
+}

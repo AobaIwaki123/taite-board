@@ -611,7 +611,7 @@ func isDistinctSessionLabel(a, b string) bool {
 
 func isPlaceholderTitle(title string) bool {
 	t := strings.TrimSpace(title)
-	return t == "" || t == "未定" || strings.HasPrefix(t, "ライブ出演 (") || strings.HasPrefix(t, "ライブ@") || strings.HasPrefix(t, "ライブ @")
+	return t == "" || t == "未定" || strings.HasPrefix(t, "ライブ出演 (") || strings.HasPrefix(t, "ライブ@") || strings.HasPrefix(t, "ライブ @") || strings.HasPrefix(t, "ライブ予定")
 }
 
 func parseHHMM(s string) (int, bool) {

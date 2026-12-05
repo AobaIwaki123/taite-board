@@ -56,7 +56,7 @@ export interface QueueForm {
 }
 
 const TICKET_URL_PATTERN =
-  /https?:\/\/(?:[\w-]+\.)?(?:livepocket\.jp|tiget\.net|t-dv\.com|ticketdive\.com|eplus\.jp|ticketvillage\.jp|pia\.jp|l-tike\.com)\/[^\s)\]>」』"']+/i;
+  /https?:\/\/(?:[\w-]+\.)?(?:livepocket\.jp|tiget\.net|t-dv\.com|ticketdive\.com|eplus\.jp|ticketvillage\.jp|pia\.jp|l-tike\.com|buzz-ticket\.com)\/[^\s)\]>」』"']+/i;
 
 const NON_TITLE_LINE_KEYWORDS = [
   '撮影',

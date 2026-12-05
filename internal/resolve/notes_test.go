@@ -119,4 +119,25 @@ https://tiget.net/events/537396`
 			t.Fatalf("got %q, want %q", got, want)
 		}
 	})
+
+	t.Run("suppresses organizer boilerplate sections and performer rosters while preserving event-specific caveats", func(t *testing.T) {
+		text := `12/5(土)
+POP IN FESTIVAL 2026
+※生誕祭では入場特典が使用不可となりますので当日は使用できません。
+
+出演者（50音順）
+ai*ai / LEVEL7 / ワガマき
+
+【注意事項とご協力のお願い】
+※スタッフの注意や警告をお聞き頂けない場合、ご退場をお願いすることがございます。その際のチケット代の返金等は出来兼ねます。
+※お荷物、貴重品の管理はお客様ご自身で管理お願い致します。盗難の際は弊社は一切の責任を負いません。
+● 禁止事項
+・BOTなどのツール使用禁止
+・お客様都合によるチケットの払い戻しは原則致しません。`
+		got := ExtractSpecialNotes(text, SpecialNotesOptions{Title: "POP IN FESTIVAL 2026"})
+		want := "生誕祭では入場特典が使用不可となりますので当日は使用できません。"
+		if got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	})
 }

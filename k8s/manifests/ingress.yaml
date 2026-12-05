@@ -48,4 +48,13 @@ spec:
                 name: ribonclock
                 port:
                   name: http
-
+    - host: level7.iorin.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ribonclock
+                port:
+                  name: http
