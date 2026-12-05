@@ -1395,3 +1395,91 @@ func TestServer_Promote_OverwriteResolvesConflictAndReplacesCorruptedSession(t *
 		t.Fatalf("expected overwritten 20261205-1, got %+v", resp)
 	}
 }
+
+func TestServer_SessionsListDeleteAndRemoveImage(t *testing.T) {
+	store := newMemoryObjectStore()
+	initial := `{
+  "schema_version": 1,
+  "generated_at": "2026-12-03T00:00:00Z",
+  "timezone": "Asia/Tokyo",
+  "target_group": {"name": "リボンクロック"},
+  "current_next_id": "20261205-1",
+  "sessions": [
+    {
+      "id": "20261205-1",
+      "title": "テスト公演1",
+      "date": "2026-12-05",
+      "day_of_week": "土",
+      "venue": {"canonical_id": "venue:harajuku-ruido", "name": "原宿RUIDO"},
+      "live": {"start_time": "14:35", "end_time": "15:05", "stage": null},
+      "benefit": {"type": "並行", "start_time": "15:10", "end_time": "16:10", "booth": "並行C"},
+      "ticket": {"platform": "TicketDive", "url": "https://ticketdive.com/event/1", "prices": []},
+      "image_url": "https://pbs.twimg.com/media/IMG1.jpg?name=large",
+      "images": [
+        {"type": "flyer", "label": "告知画像", "url": "https://pbs.twimg.com/media/IMG1.jpg?name=large"},
+        {"type": "timetable", "label": "タイテ", "url": "https://pbs.twimg.com/media/IMG2.jpg?name=large"}
+      ]
+    },
+    {
+      "id": "20261206-1",
+      "title": "テスト公演2",
+      "date": "2026-12-06",
+      "day_of_week": "日",
+      "venue": {"canonical_id": "venue:shibuya-ring", "name": "渋谷RING"},
+      "live": {"start_time": "18:00", "end_time": "18:25", "stage": null},
+      "benefit": {"type": "並行", "start_time": "--:--"},
+      "ticket": {"prices": []}
+    }
+  ]
+}`
+	_ = store.PutObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json", "", "", []byte(initial))
+
+	handler := NewHandlerWithConfig(NewCollector("test-v1"), &mockFetcher{}, &mockResolver{}, HandlerConfig{
+		Store:      store,
+		DataBucket: "taite-board-data",
+	})
+
+	// 1. GET /api/sessions returns full editable fields including images and booth.
+	getRec := httptest.NewRecorder()
+	handler.ServeHTTP(getRec, httptest.NewRequest(http.MethodGet, "/api/sessions?group=ribonclock", nil))
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("GET /api/sessions got %d: %s", getRec.Code, getRec.Body.String())
+	}
+	var listResp struct {
+		Sessions []struct {
+			ID     string   `json:"id"`
+			Booth  string   `json:"booth"`
+			Images []string `json:"images"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(getRec.Body.Bytes(), &listResp); err != nil {
+		t.Fatal(err)
+	}
+	if len(listResp.Sessions) != 2 || len(listResp.Sessions[0].Images) != 2 || listResp.Sessions[0].Booth != "並行C" {
+		t.Fatalf("unexpected session list summary: %+v", listResp.Sessions)
+	}
+
+	// 2. POST /api/sessions/remove-image removes 1 specific image cleanly.
+	remRec := httptest.NewRecorder()
+	handler.ServeHTTP(remRec, httptest.NewRequest(http.MethodPost, "/api/sessions/remove-image", strings.NewReader(`{"group":"ribonclock","session_id":"20261205-1","image_url":"https://pbs.twimg.com/media/IMG1.jpg?name=large"}`)))
+	if remRec.Code != http.StatusOK {
+		t.Fatalf("POST remove-image got %d: %s", remRec.Code, remRec.Body.String())
+	}
+	remNotFound := httptest.NewRecorder()
+	handler.ServeHTTP(remNotFound, httptest.NewRequest(http.MethodPost, "/api/sessions/remove-image", strings.NewReader(`{"group":"ribonclock","session_id":"20261205-1","image_url":"https://pbs.twimg.com/media/MISSING.jpg"}`)))
+	if remNotFound.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for missing image, got %d", remNotFound.Code)
+	}
+
+	// 3. DELETE /api/sessions removes target session and 404s when missing.
+	delRec := httptest.NewRecorder()
+	handler.ServeHTTP(delRec, httptest.NewRequest(http.MethodDelete, "/api/sessions?group=ribonclock&id=20261205-1", nil))
+	if delRec.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/sessions got %d: %s", delRec.Code, delRec.Body.String())
+	}
+	del404 := httptest.NewRecorder()
+	handler.ServeHTTP(del404, httptest.NewRequest(http.MethodDelete, "/api/sessions?group=ribonclock&id=20261205-1", nil))
+	if del404.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 after delete, got %d", del404.Code)
+	}
+}

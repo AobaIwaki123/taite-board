@@ -14,13 +14,16 @@ import {
   cleanTitleText,
   deriveFormFromItem,
   emptyQueueForm as emptyForm,
+  formFromExistingSession,
   shouldUsePatchEndpoint,
 } from '../utils/adminForm';
 import type {
+  AdminSessionSummary,
   IntakeCandidate,
   IntakeItem,
   QueueForm,
 } from '../utils/adminForm';
+import { AdminSessionsTab } from './AdminSessionsTab';
 import { Icon } from './Icon';
 import { SyncAccountModal } from './SyncAccountModal';
 import {
@@ -43,6 +46,16 @@ import {
 
 type AdminTab = 'intake' | 'sessions';
 
+interface ScrapedPendingItem {
+  id: string;
+  group: string;
+  status: string;
+  needs_ai: boolean;
+  error?: string;
+  post?: IntakeItem;
+  candidate?: IntakeCandidate;
+}
+
 interface QueueEntry {
   qid: number;
   url: string;
@@ -60,29 +73,6 @@ interface QueueEntry {
   subEventTotal?: number;
 }
 
-interface AdminSessionSummary {
-  id: string;
-  date: string;
-  title: string;
-  venue: string;
-  live_start?: string;
-  live_end?: string;
-  benefit_start?: string;
-  benefit_end?: string;
-  admission_bonus?: string;
-  photo_rule?: string;
-}
-
-interface ScrapedPendingItem {
-  id: string;
-  group: string;
-  status: string;
-  needs_ai: boolean;
-  error?: string;
-  post?: IntakeItem;
-  candidate?: IntakeCandidate;
-}
-
 const ROW_INPUT_CLASS =
   'w-full bg-transparent text-body text-white placeholder-stone-600 focus:outline-none';
 
@@ -92,14 +82,6 @@ const FIELD_GROUP_CLASS =
 const MANAGED_GROUPS: GroupConfig[] = Object.values(REGISTERED_GROUPS).filter(
   (g) => g.id !== 'sample',
 );
-
-function formatTimeRange(start?: string, end?: string): string {
-  const s = (start || '').trim();
-  const e = (end || '').trim();
-  if (!s || s === '--:--') return '--:--';
-  if (!e || e === '--:--') return s;
-  return `${s}-${e}`;
-}
 
 async function readJsonSafe<T = Record<string, any>>(res: Response): Promise<T | null> {
   const text = await res.text();
@@ -225,8 +207,16 @@ export function AdminView() {
               live_end: s.live?.end_time,
               benefit_start: s.benefit?.start_time,
               benefit_end: s.benefit?.end_time,
+              booth: s.benefit?.booth,
+              ticket_url: s.ticket?.url,
+              ticket_prices: s.ticket?.prices,
               admission_bonus: s.admission_bonus,
               photo_rule: s.photo?.rule,
+              photo_song: s.photo?.allowed_songs?.[0],
+              photo_song_number: s.photo?.song_number,
+              photo_device: s.photo?.device,
+              special_notes: s.special_notes,
+              images: Array.isArray(s.images) ? s.images.map((im: any) => im.url).filter(Boolean) : [],
             })),
           );
           setAuthMessage(null);
@@ -628,23 +618,83 @@ export function AdminView() {
     }
   };
 
-  const handleReconcile = async () => {
+  const handleReconcile = async (dryRun = false) => {
     setReconciling(true);
     setReconcileMsg(null);
     try {
       const res = await authorizedAdminFetch('/reconcile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ group: groupId, dry_run: false }),
+        body: JSON.stringify({ group: groupId, dry_run: dryRun }),
       });
       const data = await readJsonSafe<any>(res);
       if (!res.ok) throw new Error(data?.error || `名寄せ実行に失敗しました (HTTP ${res.status})`);
-      setReconcileMsg(data?.message || '名寄せを実行しました');
-      void loadSessions(groupId);
+      setReconcileMsg(data?.message || (dryRun ? '重複試算を実行しました' : '名寄せを実行しました'));
+      if (!dryRun) {
+        void loadSessions(groupId);
+      }
     } catch (err) {
       setReconcileMsg(err instanceof Error ? err.message : '名寄せに失敗しました');
     } finally {
       setReconciling(false);
+    }
+  };
+
+  const handleEditSession = (session: AdminSessionSummary) => {
+    const qid = seq;
+    setSeq((n) => n + 1);
+    const images = session.images || [];
+    const form = formFromExistingSession(session);
+    setQueue((prev) => [
+      {
+        qid,
+        url: '',
+        status: 'ready',
+        aiRunning: false,
+        error: '',
+        commitError: '',
+        detailsOpen: true,
+        item: { source: 'manual', source_id: session.id, url: '', images },
+        form,
+        selectedImageIndices: images.map((_, i) => i),
+      },
+      ...prev,
+    ]);
+    setActiveTab('intake');
+  };
+
+  const handleDeleteSession = async (session: AdminSessionSummary) => {
+    try {
+      const res = await authorizedAdminFetch(
+        `/sessions?group=${encodeURIComponent(groupId)}&id=${encodeURIComponent(session.id)}`,
+        { method: 'DELETE' },
+      );
+      const data = await readJsonSafe<any>(res);
+      if (!res.ok) throw new Error(data?.error || `削除に失敗しました (HTTP ${res.status})`);
+      setReconcileMsg(`「${session.title}」(${session.id}) を削除しました`);
+      await loadSessions(groupId);
+    } catch (err) {
+      setReconcileMsg(err instanceof Error ? err.message : 'セッション削除エラー');
+    }
+  };
+
+  const handleRemoveSessionImage = async (sessionId: string, imageUrl: string) => {
+    try {
+      const res = await authorizedAdminFetch('/sessions/remove-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          group: groupId,
+          session_id: sessionId,
+          image_url: imageUrl,
+        }),
+      });
+      const data = await readJsonSafe<any>(res);
+      if (!res.ok) throw new Error(data?.error || `画像削除に失敗しました (HTTP ${res.status})`);
+      setReconcileMsg(`画像 1 枚を削除しました（残り ${data?.remaining_images ?? 0} 枚）`);
+      await loadSessions(groupId);
+    } catch (err) {
+      setReconcileMsg(err instanceof Error ? err.message : '画像削除エラー');
     }
   };
 
@@ -1444,60 +1494,17 @@ export function AdminView() {
               })}
             </>
           ) : (
-            /* 公開中予定タブ */
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-stone-400">
-                  公開中 {sessions.length}件
-                </span>
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={reconciling}
-                    onClick={() => void handleReconcile()}
-                    class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-300 disabled:opacity-50"
-                  >
-                    {reconciling ? '実行中...' : '名寄せ実行'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void loadSessions(groupId)}
-                    class="p-1.5 rounded-xl bg-white/5 border border-white/10 text-stone-300"
-                    aria-label="再読み込み"
-                  >
-                    <Icon
-                      icon={RefreshCw}
-                      class={`w-3.5 h-3.5 ${sessionsLoading ? 'animate-spin' : ''}`}
-                    />
-                  </button>
-                </div>
-              </div>
-
-              {reconcileMsg && (
-                <p class="text-xs text-stone-200 bg-stone-900 border border-white/10 rounded-xl p-2.5">
-                  {reconcileMsg}
-                </p>
-              )}
-
-              {sessions
-                .slice()
-                .reverse()
-                .map((s) => (
-                  <div key={s.id} class="soft-card rounded-2xl p-3 space-y-1">
-                    <div class="flex items-center justify-between gap-2 text-xs text-sky-400 font-bold">
-                      <span>{s.date}</span>
-                      <span>{formatTimeRange(s.live_start, s.live_end)}</span>
-                    </div>
-                    <p class="text-sm font-bold text-white leading-snug">{s.title}</p>
-                    <p class="text-xs text-stone-400">{s.venue}</p>
-                    {(s.admission_bonus || s.photo_rule) && (
-                      <p class="text-xs text-stone-300 pt-0.5">
-                        {[s.admission_bonus, s.photo_rule].filter(Boolean).join(' / ')}
-                      </p>
-                    )}
-                  </div>
-                ))}
-            </div>
+            <AdminSessionsTab
+              sessions={sessions}
+              sessionsLoading={sessionsLoading}
+              reconciling={reconciling}
+              reconcileMsg={reconcileMsg}
+              onRunReconcile={(dryRun) => void handleReconcile(dryRun)}
+              onReload={() => void loadSessions(groupId)}
+              onEditSession={handleEditSession}
+              onDeleteSession={handleDeleteSession}
+              onRemoveImage={handleRemoveSessionImage}
+            />
           )}
         </main>
 
