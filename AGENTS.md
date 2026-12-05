@@ -213,6 +213,17 @@ AI対話時における「コマンドを打つたびに処理が停止するオ
 | `taite-timetree-sync` | TimeTree 公開カレンダーの予定を `lumitree` API 経由で確定枠非破壊で同期する規約 | [.agents/skills/taite-timetree-sync/SKILL.md](.agents/skills/taite-timetree-sync/SKILL.md) |
 | `taite-board-json-ingest` | X URL やフライヤー画像から証跡付き候補 JSON を生成する手順 | [.agents/skills/taite-board-json-ingest/SKILL.md](.agents/skills/taite-board-json-ingest/SKILL.md) |
 
+---
+
+## 14. パーサー境界・エッジケース検証規約 (Parser Fallback & Exhaustive Edge-Case Testing)
+
+1. **「**無理なものは無理**」のフォールバック原則**:
+   - ポストやタイムテーブル告知の形式は無限大であり、非定型・曖昧な自由記述に対して過剰な正規表現や推測ヒューリスティックを無理に適用すると、既存フォーマットの誤爆（例: 入場特典文や挨拶文をタイトル・会場・時刻として誤抽出）を引き起こす。
+   - 構造化ルールで安全かつ高い確実性をもって切り分けられない入力は、確定値として通さず `needsAI = true` / Pending 保留 / 手動確認・上書き（Overwrite）へフォールバックさせること。
+2. **エッジケース対応時の徹底的なテスト作成**:
+   - 新たなエッジケースやバグに対応してパーサー・統合ロジックを修正する場合は、発見した 1 ケースだけの再現テストで完了とせず、**正例（バリエーション複数）・負例・誤爆防止ガード・境界値・ゴールデンフィクスチャ（`internal/resolve/testdata/cases/`）**を網羅的に作り込むこと。
+
+
 
 
 
