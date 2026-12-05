@@ -80,7 +80,30 @@ var (
 	photoGeneralRegex   = regexp.MustCompile(`(?i)(?:全曲)?(?:動画|静止画|写真)(?:の)?(?:撮影可能|撮影OK|撮可)`)
 	photoStillOnlyRegex = regexp.MustCompile(`(?i)(?:静止画のみ|動画禁止|動画撮影不可|動画NG)`)
 	photoDeniedRegex    = regexp.MustCompile(`(?i)(?:全面撮影禁止|撮影禁止|撮影NG|撮影不可|撮可なし)`)
+	nextLiveMarkerRegex = regexp.MustCompile(`次(?:回|の)(?:の)?ライブはこちら`)
 )
+
+// scopeToNextLiveSection strips post-live thank-you preambles (e.g. "本日は…ありがとうございました / 次回のライブはこちら！")
+// when the trailing block independently contains full upcoming-event signals (date + venue/time/title).
+func scopeToNextLiveSection(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if i == 0 || !nextLiveMarkerRegex.MatchString(line) {
+			continue
+		}
+		tail := strings.TrimSpace(strings.Join(lines[i+1:], "\n"))
+		if tail == "" {
+			continue
+		}
+		normTail := NormalizeText(tail)
+		hasDate := fullYearDateRegex.MatchString(normTail) || monthDayDateRegex.MatchString(normTail)
+		hasEventDetail := strings.Contains(normTail, "会場") || strings.Contains(normTail, "出演") || strings.Contains(tail, "『") || strings.Contains(tail, "🎪") || strings.Contains(tail, "📍")
+		if hasDate && hasEventDetail {
+			return tail
+		}
+	}
+	return text
+}
 
 // NormalizeText standardizes full-width digits, punctuation, and whitespace into standard ASCII.
 func NormalizeText(s string) string {
@@ -108,6 +131,7 @@ func (r *Resolver) Resolve(text string, images []string) (candidate.EventCandida
 }
 
 func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime time.Time) (candidate.EventCandidate, []candidate.Evidence, bool) {
+	text = scopeToNextLiveSection(text)
 	norm := NormalizeText(text)
 	var cand candidate.EventCandidate
 	var evidences []candidate.Evidence

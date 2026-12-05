@@ -4,7 +4,7 @@
 
 ## エスカレーションルール（5件スタック時）
 
-- **トリガー条件**: 構造的見直し未実施のインシデントが **5 件** 蓄積した時点（`現在の未エスカレーション件数: 2 / 5`）で、個別の正規表現・ヒューリスティック追加をいったん止め、パイプライン全体の構造的恒久対応（例: AI パーサー強制検証ゲート、取込時サニティルールによる自動 Pending 退避、通知アラート強化等）の設計レビューと TODO 起票を実施する。
+- **トリガー条件**: 構造的見直し未実施のインシデントが **5 件** 蓄積した時点（`現在の未エスカレーション件数: 3 / 5`）で、個別の正規表現・ヒューリスティック追加をいったん止め、パイプライン全体の構造的恒久対応（例: AI パーサー強制検証ゲート、取込時サニティルールによる自動 Pending 退避、通知アラート強化等）の設計レビューと TODO 起票を実施する。
 - **運用手順**: 毎回 [.agents/skills/taite-edgecase-triage/SKILL.md](../.agents/skills/taite-edgecase-triage/SKILL.md) に従って「生データ・画像確認 → GCS CAS ショット修正 → 恒久修正＋回帰テスト → 本ログ追記 → カウンタ確認」を一貫実行する。
 
 ## インシデント記録一覧
@@ -13,6 +13,7 @@
 |---|---|---|---|---|---|---|---|
 | 1 | 2026-11-30 | `ribonclock` / `20261206-1` (`神楽あゆ生誕祭`) | 前物販 `16:30〜17:30` が `live` に誤吸出しされ、`🎤開演：18:30〜`・`📸特典会：20:00〜`・前物販注記が欠落 | プレ物販行への `genericTimeRegex` フォールバック誤吸出し / 片側開放時刻・`🎤開演` 未対応 | GCS CAS で `live: 18:30〜`・`benefit: 終演後 20:00〜`・`special_notes` 補完（gen `1796025695068810` 基準で更新・`taite validate` 通過） | `internal/resolve/resolver.go`・`notes.go` 修正 + `TestResolve_Regression_1206PreMerchAndOpenStart` | 完了（PR 反映） |
 | 2 | 2026-12-02 | `ribonclock` / `20261202-1` (`POLAROID - FREE -`) | TimeTree と X を併用登録した際、同一のタイムテーブル画像が TimeTree 版 (`attachments.timetreeapp.com`) と X 版 (`pbs.twimg.com`) で二重掲載 | `dHash` が斜めストライプ/細線テーブルの再圧縮で `ham=17` となり視覚重複判定漏れ（`MAE16=2.35`, `corr=0.987`）+ `dedupeImages` の `image_url`/メタデータ非追従・TimeTree `ライブ@` プレースホルダ判定漏れ | GCS CAS で重複 TimeTree 画像を除去し X 版フライヤー＋タイムテーブル 2 枚へ整理（gen `1796199276084508` 基準で更新・`taite validate` 通過） | `visual_dedupe.go` へ高相関 `Grid16` フォトメトリック一致判定・`image_url` 同期追加、`reconcile.go` / `timetreesync/sync.go` 修正＋回帰テスト一式 | 完了（PR 反映） |
+| 3 | 2026-12-05 | `ribonclock` / `20261205-1` (`はなまるっ Vol.162～全組30分SP～`) | お礼+次回予告ポスト (`2128098420611248131`) で `20261205-1` が `POLAROID - FREE -`/`原宿RUIDO`/12/2集合写真で汚染され、当日投稿 (`2128987719636238345`) の登録が時刻重複 `422` で失敗し上書き不可 | 終演後お礼ポストの `次回のライブはこちら！` 以前から題名・会場を誤抽出＋`/api/intake/promote` と管理画面に既存枠の上書き置換モードがなく別会場・同一時刻登録が `validate` 重複エラー (`422`) | GCS CAS で `20261205-1` を `はなまるっ Vol.162` @ `浅草VAMPKIN`・撮可 `1曲目『歌は甘い砂糖菓子』`・画像 2 枚へ補正（gen `1796378545489476` 基準・`taite validate` 通過） | `resolver.go` `scopeToNextLiveSection` 追加＋`add.go`・`server.go`・`AdminView.tsx` へ `Overwrite`（上書き登録機能）実装＋回帰テスト・ゴールデンケース追加 | 完了（PR 反映） |
 
 ---
 
@@ -63,3 +64,24 @@
   - [internal/schedule/reconcile.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/schedule/reconcile.go): `imageKey` の `4096x4096` 対応、`dedupeImagesWithReplacements` によるメタデータ・`image_url` 引継ぎ、`isPlaceholderTitle` への `ライブ@` 追加。
   - [internal/timetreesync/sync.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/timetreesync/sync.go): 対象セッション限定の `VisualDedupeSessionByIDBytes` へ変更。
   - テスト一式追加: `TestIsVisuallyDuplicate_DiagonalStripeTimetableResize`, `TestIsVisuallyDuplicate_PhotometricAgreementHighHamming1202`, `TestVisualDedupeSession_SyncsPrimaryURLOnVariantAndStaleTimeTree`, `TestApplyAddSession_TimeTreeAndXLinkMergesCleanly`, `TestServer_Promote_TimeTreeAndXLinksDeduplicateAcrossOrders`, ゴールデンフィクスチャ `20261202-1.json` / `20261202-1-followup-x2.json`。
+
+---
+
+### #3: 2026-12-05 はなまるっ Vol.162～全組30分SP～ (`20261205-1`)
+
+- **発生時刻 / 発見経緯**: 2026-12-05 ユーザー報告（「`2128987719636238345` 登録処理でエラーがでて気がついたが、上書き登録機能が必要そう」）
+- **一次ソース**:
+  - 前回お礼＋次回予告ポスト（汚染源）: `https://x.com/ribbon_clock/status/2128098420611248131`
+  - 当日告知ポスト: `https://x.com/Ribbon_Clock/status/2128987719636238345`（フライヤー `HYt6aY5aEAAloBC.jpg` + タイムテーブル `HYt6aY3bgAABXPU.jpg`）
+  - TimeTree: `https://timetr.ee/p/ribbon_clock/3110953278780366755`
+- **本番データ上の症状**:
+  - `20261205-1` が前回公演の `POLAROID - FREE -` / `原宿RUIDO` / 12/2 写真のまま時刻だけ `14:35-15:05` で登録されており、正しい 12/5 告知（`はなまるっ Vol.162` @ `浅草VAMPKIN`）を登録しようとすると HTTP `422`（`live.start_time (14:35) overlaps with previous session 20261205-1 benefit.end_time (16:10)`）で弾かれていた。
+- **原因**:
+  1. `internal/resolve/resolver.go` が終演後お礼文＋`次回のライブはこちら！` を含む投稿で、区切り前の前回公演タイトル・会場名を優先取得していた。
+  2. `internal/schedule/add.go`・`internal/monitor/server.go`・`apps/web/src/components/AdminView.tsx` に「既存セッションのタイトル・会場・画像・出典を丸ごと置き換える上書き登録（Overwrite）」手段がなく、別会場扱いの再登録は `validate` の時間重複チェック（`422`）に、対象明示マージは既存確定値保護に阻まれていた。
+- **ショット修正内容**:
+  - Live GCS `gs://taite-board-data/data/groups/ribonclock/schedule.json` を `--if-generation-match=1796378545489476` 付きで CAS 更新し、`20261205-1` を `はなまるっ Vol.162～全組30分SP～` @ `浅草VAMPKIN`・撮可 `1曲目『歌は甘い砂糖菓子』`・特典/チケット/X+TimeTree リンク・画像 2 枚へ補正。
+- **恒久対応内容**:
+  - [internal/resolve/resolver.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/resolve/resolver.go): `scopeToNextLiveSection` を追加し、`次回のライブはこちら` 以降のブロックが日付・公演詳細を備える場合は後段のみを解析対象に限定。
+  - [internal/schedule/add.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/schedule/add.go)・[internal/monitor/server.go](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/monitor/server.go)・[apps/web/src/components/AdminView.tsx](file:///Users/aobaiwaki/ai-workspace/space/taite-board/apps/web/src/components/AdminView.tsx): `Overwrite` フラグ・`buildSessionMap` 共通ヘルパ・`/api/intake/promote` `action="overwritten"`・管理画面の `422` 詳細自動展開＋上書き登録チェックボックスを実装。
+  - テスト・ゴールデンケース追加: `TestApplyAddSession_OverwriteReplacesCorruptedSessionFieldsAndImages`, `TestServer_Promote_OverwriteResolvesConflictAndReplacesCorruptedSession`, [20261205-1.json](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/resolve/testdata/cases/20261205-1.json), [20261205-recap-2128098420611248131.json](file:///Users/aobaiwaki/ai-workspace/space/taite-board/internal/resolve/testdata/cases/20261205-recap-2128098420611248131.json)。

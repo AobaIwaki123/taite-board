@@ -1,0 +1,22 @@
+{
+  "id": "20261205-recap-2128098420611248131",
+  "description": "Post-live thank-you recap with '次回のライブはこちら' pivot (2128098420611248131) must extract 12/5 はなまるっ Vol.162 @ 浅草VAMPKIN, not 12/2 recap title/venue",
+  "group": "ribonclock",
+  "source_url": "https://x.com/ribbon_clock/status/2128098420611248131",
+  "fetched_at": "2026-12-02T21:06:16+09:00",
+  "text": "🎀『POLAROID - FREE -』🎀\n\n本日は📍原宿RUIDOさんにお越しいただき、ありがとうございました！🕰️✨\n\nライブの感想等は、【#リボンクロック　#リボクロ】をつけて投稿してください🪄✨\n\n次回のライブはこちら！\n『はなまるっ Vol.162～全組30分SP～』\n\n🗓️日付：12/5(土)\n🎪会場：浅草VAMPKIN\n🎤出演：14:35〜15:05\n📸特典会：15:10〜16:10（並行C）\n\nみなさまのご来場、お待ちしております૮ .  ̫ . ა\n\n❤︎下記リンクにてチケット販売開始中！❤︎\nhttps://ticketdive.com/event/hanamaru_162",
+  "expected": [
+    {
+      "title": "はなまるっ Vol.162～全組30分SP～",
+      "date": "2026-12-05",
+      "venue_raw": "浅草VAMPKIN",
+      "live_start_raw": "14:35",
+      "live_end_raw": "15:05",
+      "benefit_start_raw": "15:10",
+      "benefit_end_raw": "16:10",
+      "benefit_booth_raw": "並行C",
+      "ticket_url": "https://ticketdive.com/event/hanamaru_162",
+      "verify": {}
+    }
+  ]
+}
