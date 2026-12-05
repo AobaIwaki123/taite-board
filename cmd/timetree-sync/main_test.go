@@ -39,3 +39,29 @@ func TestTargetsFromRegistryAndDynamicDisplayName(t *testing.T) {
 		t.Fatalf("expected dynamic display name in summary, got %q", msg)
 	}
 }
+
+func TestFormatSummaryIncludesAndTruncatesConflictDetails(t *testing.T) {
+	s := timetreesync.Summary{Results: []timetreesync.GroupResult{
+		{
+			Group:   "dollykiss",
+			Fetched: 10,
+			Conflicts: []string{
+				"ev1: conflict 1",
+				"ev2: conflict 2",
+				"ev3: conflict 3",
+				"ev4: conflict 4",
+				"ev5: conflict 5",
+				"ev6: conflict 6",
+			},
+		},
+	}}
+	got := formatSummary(s, nil)
+	for _, want := range []string{"保留6件", "保留: ev1: conflict 1", "保留: ev5: conflict 5", "ほか 1 件"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("expected %q in %q", want, got)
+		}
+	}
+	if strings.Contains(got, "ev6: conflict 6") {
+		t.Fatalf("expected 6th conflict truncated, got %q", got)
+	}
+}
