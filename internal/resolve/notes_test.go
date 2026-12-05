@@ -101,4 +101,22 @@ https://tiget.net/events/537396`
 			t.Fatalf("expected empty special_notes, got %q", got)
 		}
 	})
+
+	t.Run("retains walk-up ticket status while stripping polite greetings and avoiding duplicate door price lines", func(t *testing.T) {
+		text := `🎁 12/13の入場特典が決定！
+
+当日、リボンクロックお目当てでご入場いただいた方に、
+『ソロワイドチェキ（推しメンからのサイン入り）』をプレゼント！🎀
+
+前売りチケットは予定枚数終了となっておりますので、ぜひ当日券にてリボンクロックをお目当てにご入場ください🫶🏻✨
+♡当日券：各チケット+¥500
+※各チケット+1D
+
+皆さまのご来場をお待ちしております♡`
+		got := ExtractSpecialNotes(text, SpecialNotesOptions{})
+		want := "前売りチケットは予定枚数終了となっておりますので、ぜひ当日券にてリボンクロックをお目当てにご入場ください"
+		if got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	})
 }
