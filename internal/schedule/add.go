@@ -418,16 +418,22 @@ func keysOverlap(a, b string) bool {
 }
 
 func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, newVenue map[string]interface{}, ticketPlatform, officialTweetURL string, newRefs []map[string]interface{}) {
-	// Track whether the existing record came solely from TicketDive before adding new refs
-	// so higher-priority sources (X, TimeTree, manual) can upgrade TicketDive defaults.
+	// Track whether the existing record came solely from TicketDive or TimeTree/lower
+	// before adding new refs so higher-priority sources (X, TimeTree, manual) take precedence.
 	existingOnlyTicketDive := isTicketDiveOnlySession(sMap)
+	existingOnlyTimeTreeOrLower := isTimeTreeOrLowerOnlySession(sMap)
 	upgradeFromLowPriority := !opts.LowPrioritySource && existingOnlyTicketDive
 	preserveFields := opts.PreserveExisting && !upgradeFromLowPriority
+
+	incomingRef, incomingIsX := buildSourceRefFromURL(opts.SourceTweetURL)
+	incomingRefType, _ := incomingRef["type"].(string)
+	incomingIsTimeTree := incomingRefType == "timetree_event"
+	overrideTimeTreeTitle := existingOnlyTimeTreeOrLower && !opts.LowPrioritySource && !incomingIsTimeTree && (incomingIsX || !opts.PreserveExisting)
 
 	// Compare each source's own information before combining session fields.
 	incoming := sessionFromAddOptions(opts)
 	selectSource(sMap, incoming, newRefs)
-	if (isPlaceholderTitle(stringField(sMap, "title")) || upgradeFromLowPriority) && opts.Title != "" && !isPlaceholderTitle(opts.Title) {
+	if (isPlaceholderTitle(stringField(sMap, "title")) || upgradeFromLowPriority || overrideTimeTreeTitle) && opts.Title != "" && !isPlaceholderTitle(opts.Title) {
 		sMap["title"] = opts.Title
 	}
 	if stringField(sMap, "session_name") == "" && opts.SessionName != "" {
