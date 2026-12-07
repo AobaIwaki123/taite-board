@@ -138,3 +138,43 @@ func isTicketDiveOnlySession(sMap map[string]interface{}) bool {
 	}
 	return hasTicketDive
 }
+
+// hasXPostSource reports whether sMap is backed by at least one X post.
+func hasXPostSource(sMap map[string]interface{}) bool {
+	if stringField(sMap, "source_tweet_url") != "" {
+		return true
+	}
+	refs, _ := sMap["source_refs"].([]interface{})
+	for _, raw := range refs {
+		ref, ok := raw.(map[string]interface{})
+		if ok && stringField(ref, "type") == "x_post" {
+			return true
+		}
+	}
+	return false
+}
+
+// isTimeTreeOrLowerOnlySession reports whether sMap comes solely from TimeTree
+// and/or TicketDive without any X post, web, or legacy manual source.
+func isTimeTreeOrLowerOnlySession(sMap map[string]interface{}) bool {
+	if hasXPostSource(sMap) {
+		return false
+	}
+	hasLowOrTT := stringField(sMap, "source_timetree_id") != ""
+	refs, _ := sMap["source_refs"].([]interface{})
+	for _, raw := range refs {
+		ref, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		switch stringField(ref, "type") {
+		case "":
+			continue
+		case "timetree_event", "ticketdive_event":
+			hasLowOrTT = true
+		default:
+			return false
+		}
+	}
+	return hasLowOrTT
+}
