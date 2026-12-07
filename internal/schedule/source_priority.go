@@ -154,6 +154,21 @@ func hasXPostSource(sMap map[string]interface{}) bool {
 	return false
 }
 
+// hasTimeTreeSource reports whether sMap has a timetree_event source reference.
+func hasTimeTreeSource(sMap map[string]interface{}) bool {
+	if stringField(sMap, "source_timetree_id") != "" {
+		return true
+	}
+	refs, _ := sMap["source_refs"].([]interface{})
+	for _, raw := range refs {
+		ref, ok := raw.(map[string]interface{})
+		if ok && stringField(ref, "type") == "timetree_event" {
+			return true
+		}
+	}
+	return false
+}
+
 // isTimeTreeOrLowerOnlySession reports whether sMap comes solely from TimeTree
 // and/or TicketDive without any X post, web, or legacy manual source.
 func isTimeTreeOrLowerOnlySession(sMap map[string]interface{}) bool {

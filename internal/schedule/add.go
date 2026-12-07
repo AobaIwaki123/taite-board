@@ -428,12 +428,14 @@ func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, new
 	incomingRef, incomingIsX := buildSourceRefFromURL(opts.SourceTweetURL)
 	incomingRefType, _ := incomingRef["type"].(string)
 	incomingIsTimeTree := incomingRefType == "timetree_event"
-	overrideTimeTreeTitle := existingOnlyTimeTreeOrLower && !opts.LowPrioritySource && !incomingIsTimeTree && (incomingIsX || !opts.PreserveExisting)
+	curTitle := stringField(sMap, "title")
+	stripTimeTreeAreaSuffix := hasTimeTreeSource(sMap) && !opts.LowPrioritySource && !incomingIsTimeTree && (incomingIsX || !opts.PreserveExisting) && opts.Title != "" && (strings.HasPrefix(curTitle, opts.Title+"@") || strings.HasPrefix(curTitle, opts.Title+"＠"))
+	overrideTimeTreeTitle := (existingOnlyTimeTreeOrLower && !opts.LowPrioritySource && !incomingIsTimeTree && (incomingIsX || !opts.PreserveExisting)) || stripTimeTreeAreaSuffix
 
 	// Compare each source's own information before combining session fields.
 	incoming := sessionFromAddOptions(opts)
 	selectSource(sMap, incoming, newRefs)
-	if (isPlaceholderTitle(stringField(sMap, "title")) || upgradeFromLowPriority || overrideTimeTreeTitle) && opts.Title != "" && !isPlaceholderTitle(opts.Title) {
+	if (isPlaceholderTitle(curTitle) || upgradeFromLowPriority || overrideTimeTreeTitle) && opts.Title != "" && !isPlaceholderTitle(opts.Title) {
 		sMap["title"] = opts.Title
 	}
 	if stringField(sMap, "session_name") == "" && opts.SessionName != "" {
