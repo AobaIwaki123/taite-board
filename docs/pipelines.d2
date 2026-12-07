@@ -122,3 +122,23 @@ timetree_auto_sync: "TimeTree 定期自動同期 (CronJob) [CRON]" {
   }
   fetch_timetree -> sync_schedule_gcs
 }
+
+ticketdive_auto_sync: "TicketDive 定期補完同期 (CronJob) [CRON]" {
+  direction: right
+  style.fill: "#1c1917"
+  style.stroke: "#38bdf8"
+  style.border-radius: 12
+  fetch_ticketdive: "1. lumidive 公開予定取得\n[lumidive-client] internal/source/ticketdive/ticketdive.go\nGuard: 詳細取得失敗時は一覧データへフォールバック\nGuard: 20s Timeout" {
+    style.border-radius: 8
+    style.fill: "#292524"
+    style.stroke: "#38bdf8"
+    style.font-color: "#fafaf9"
+  }
+  sync_ticketdive_gcs: "2. 最低優先度 GCS 同期 & 通知\n[ticketdive-sync] cmd/ticketdive-sync/main.go\nGuard: 最低優先度 (既存・X・TimeTree 保護)\nGuard: 出演時刻はグループ明記時のみ確定\nStore: data/groups/<id>/schedule.json" {
+    style.border-radius: 8
+    style.fill: "#292524"
+    style.stroke: "#38bdf8"
+    style.font-color: "#fafaf9"
+  }
+  fetch_ticketdive -> sync_ticketdive_gcs
+}

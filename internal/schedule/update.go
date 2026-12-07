@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	statusIDRegex        = regexp.MustCompile(`status/(\d+)`)
-	timetreeEventIDRegex = regexp.MustCompile(`(?:timetreeapp\.com/public_calendars/[^/]+/events|timetr\.ee/p/[^/]+)/([^/?#]+)`)
+	statusIDRegex         = regexp.MustCompile(`status/(\d+)`)
+	timetreeEventIDRegex  = regexp.MustCompile(`(?:timetreeapp\.com/public_calendars/[^/]+/events|timetr\.ee/p/[^/]+)/([^/?#]+)`)
+	ticketdiveEventRegex  = regexp.MustCompile(`(?:ticketdive\.com/event(?:/fc)?|t-dv\.com)/([^/?#]+)`)
 )
 
 func buildSourceRefFromURL(rawURL string) (ref map[string]interface{}, isXPost bool) {
@@ -30,6 +31,13 @@ func buildSourceRefFromURL(rawURL string) (ref map[string]interface{}, isXPost b
 	if matches := timetreeEventIDRegex.FindStringSubmatch(u); len(matches) > 1 {
 		return map[string]interface{}{
 			"type":      "timetree_event",
+			"source_id": matches[1],
+			"url":       u,
+		}, false
+	}
+	if matches := ticketdiveEventRegex.FindStringSubmatch(u); len(matches) > 1 {
+		return map[string]interface{}{
+			"type":      "ticketdive_event",
 			"source_id": matches[1],
 			"url":       u,
 		}, false

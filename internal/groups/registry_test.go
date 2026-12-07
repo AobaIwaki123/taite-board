@@ -132,7 +132,7 @@ func TestLoadPrefersGCSAndFallsBackToLocal(t *testing.T) {
 	overrideLocal := Registry{
 		DefaultGroup: "ribonclock",
 		Groups: map[string]Entry{
-			"ribonclock": {ID: "ribonclock", Name: "リボンクロック", ShortName: "リボクロ", TimeTreeID: "ribbon_clock", HeroImage: "https://example.test/hero.jpg"},
+			"ribonclock": {ID: "ribonclock", Name: "リボンクロック", ShortName: "リボクロ", TimeTreeID: "ribbon_clock", TicketDiveID: "J3RPVcLyTmMvWcXgs7dd", HeroImage: "https://example.test/hero.jpg"},
 			"alpha":      DefaultEntry("alpha", "Local Should Not Override", "local_tt"),
 			"beta":       DefaultEntry("beta", "Beta Local", "beta_tt"),
 		},
@@ -144,7 +144,7 @@ func TestLoadPrefersGCSAndFallsBackToLocal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("merged load failed: %v", err)
 	}
-	if reg3.Groups["ribonclock"].TimeTreeID != "ribbon_clock" || reg3.Groups["ribonclock"].HeroImage != "https://example.test/hero.jpg" {
+	if reg3.Groups["ribonclock"].TimeTreeID != "ribbon_clock" || reg3.Groups["ribonclock"].TicketDiveID != "J3RPVcLyTmMvWcXgs7dd" || reg3.Groups["ribonclock"].HeroImage != "https://example.test/hero.jpg" {
 		t.Fatalf("expected blank GCS fields backfilled from local, got %+v", reg3.Groups["ribonclock"])
 	}
 	if reg3.Groups["alpha"].TimeTreeID != "alpha_tt" || reg3.Groups["alpha"].Name != "Alpha Idol" {

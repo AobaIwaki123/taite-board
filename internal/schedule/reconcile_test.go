@@ -154,3 +154,62 @@ func TestApplyReconcileSchedule_MergesDuplicatesAndNormalizesEntities(t *testing
 		t.Errorf("expected idempotent second run (Changed=false), got changes: %+v", report2.Changes)
 	}
 }
+
+func TestReconcile_HigherPriorityOverridesTicketDiveOnlySession(t *testing.T) {
+	raw := []byte(`{
+		"schema_version": 1,
+		"generated_at": "2026-12-07T00:00:00Z",
+		"timezone": "Asia/Tokyo",
+		"target_group": {"name": "リボンクロック", "short_name": "リボクロ"},
+		"sessions": [
+			{
+				"id": "20261209-1",
+				"date": "2026-12-09",
+				"title": "NEO IDOLEGION FREELIVE Vol.153",
+				"venue": {"canonical_id": "venue:shinjuku-dhnoa", "name": "新宿DHNoA"},
+				"live": {"start_time": "--:--", "end_time": ""},
+				"benefit": {"type": "並行", "start_time": "--:--", "end_time": "", "booth": ""},
+				"ticket": {"platform": "TicketDive", "url": "https://ticketdive.com/event/idolegion153", "prices": []},
+				"source_refs": [{"type": "ticketdive_event", "source_id": "idolegion153", "url": "https://ticketdive.com/event/idolegion153"}]
+			},
+			{
+				"id": "20261209-2",
+				"date": "2026-12-09",
+				"title": "NEO IDOLEGION FREELIVE Vol.153 公式確定版",
+				"venue": {"canonical_id": "venue:shinjuku-dhnoa", "name": "新宿DHNoA"},
+				"live": {"start_time": "19:15", "end_time": "19:35"},
+				"benefit": {"type": "並行", "start_time": "19:45", "end_time": "20:45", "booth": "終演後"},
+				"ticket": {"platform": "", "url": null, "prices": []},
+				"source_refs": [{"type": "timetree_event", "source_id": "tt-153", "url": "https://timetr.ee/p/ribbon_clock/tt-153"}]
+			}
+		]
+	}`)
+	res, err := resolve.NewResolver("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, report, err := ApplyReconcileSchedule(raw, res)
+	if err != nil {
+		t.Fatalf("ApplyReconcileSchedule failed: %v", err)
+	}
+	if report.MergedCount != 1 {
+		t.Fatalf("expected 1 merged session, got %+v", report)
+	}
+	var doc struct {
+		Sessions []struct {
+			Title string `json:"title"`
+			Live  struct {
+				StartTime string `json:"start_time"`
+			} `json:"live"`
+			Ticket struct {
+				URL string `json:"url"`
+			} `json:"ticket"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 1 || doc.Sessions[0].Title != "NEO IDOLEGION FREELIVE Vol.153 公式確定版" || doc.Sessions[0].Live.StartTime != "19:15" || doc.Sessions[0].Ticket.URL != "https://ticketdive.com/event/idolegion153" {
+		t.Fatalf("unexpected merged result: %+v", doc.Sessions)
+	}
+}

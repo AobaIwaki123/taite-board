@@ -113,3 +113,28 @@ func selectSource(dst, src map[string]interface{}, refs []map[string]interface{}
 		recordSourceScore(dst, srcScore)
 	}
 }
+
+// isTicketDiveOnlySession reports whether sMap was populated exclusively by
+// ticketdive_event with no higher-priority X, TimeTree, web, or legacy manual source.
+func isTicketDiveOnlySession(sMap map[string]interface{}) bool {
+	if stringField(sMap, "source_tweet_url") != "" || stringField(sMap, "source_timetree_id") != "" {
+		return false
+	}
+	refs, _ := sMap["source_refs"].([]interface{})
+	hasTicketDive := false
+	for _, raw := range refs {
+		ref, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		switch stringField(ref, "type") {
+		case "":
+			continue
+		case "ticketdive_event":
+			hasTicketDive = true
+		default:
+			return false
+		}
+	}
+	return hasTicketDive
+}
