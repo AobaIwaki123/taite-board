@@ -210,3 +210,63 @@ func TestReSyncScheduleBytes_BackfillsMissingTicketPricesEvenWithTwoImages(t *te
 		t.Fatalf("unexpected backfilled prices: %+v", doc.Sessions[0].Ticket.Prices)
 	}
 }
+
+func TestReSyncScheduleBytes_UpgradesRoughTimeTreeTitleFromX(t *testing.T) {
+	initial := []byte(`{
+  "schema_version": 1,
+  "timezone": "Asia/Tokyo",
+  "target_group": {"name": "リボンクロック"},
+  "sessions": [
+    {
+      "id": "20261206-1",
+      "title": "神楽あゆ生誕祭@秋葉原",
+      "date": "2026-12-06",
+      "day_of_week": "日",
+      "venue": {"canonical_id": "venue:anthem-akiba", "name": "ANTHEM AKIBA"},
+      "live": {"start_time": "18:30", "end_time": ""},
+      "benefit": {"type": "終演後", "start_time": "20:00", "end_time": ""},
+      "ticket": {"platform": "TicketDive", "url": "https://ticketdive.com/event/VyebhDsTYgTZU6uQYfxc", "prices": []},
+      "images": [{"type": "flyer", "url": "https://pbs.twimg.com/media/a.jpg"}],
+      "source_tweet_url": "https://x.com/ribbon_clock/status/2127364620268826874",
+      "source_refs": [
+        {"type": "timetree_event", "source_id": "3072473384341888478"},
+        {"type": "x_post", "source_id": "2127364620268826874", "url": "https://x.com/ribbon_clock/status/2127364620268826874"}
+      ]
+    }
+  ]
+}`)
+	fetcher := &fakeFetcher{posts: map[string]*raw.Post{
+		"https://x.com/ribbon_clock/status/2127364620268826874": {
+			SourceID: "2127364620268826874",
+			URL:      "https://x.com/ribbon_clock/status/2127364620268826874",
+			Text:     "🎂『神楽あゆ生誕祭』❤️\n\n🗓️日付：12/6（日）\n🎪会場：ANTHEM AKIBA\n🎤開演：18:30〜",
+		},
+	}}
+	res, err := resolve.NewResolver("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	outBytes, rep, err := ReSyncScheduleBytes(context.Background(), "ribonclock", initial, Options{
+		Fetcher:         fetcher,
+		Resolver:        res,
+		MinImagesToSkip: 2,
+		IncludePast:     true,
+	})
+	if err != nil {
+		t.Fatalf("ReSyncScheduleBytes failed: %v", err)
+	}
+	if !rep.Changed || rep.Updated != 1 {
+		t.Fatalf("expected title upgrade update, got %+v", rep)
+	}
+	var doc struct {
+		Sessions []struct {
+			Title string `json:"title"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(outBytes, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Sessions[0].Title != "神楽あゆ生誕祭" {
+		t.Fatalf("expected rough TimeTree title upgraded to 神楽あゆ生誕祭, got %q", doc.Sessions[0].Title)
+	}
+}
