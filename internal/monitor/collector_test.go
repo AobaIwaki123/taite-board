@@ -14,7 +14,8 @@ import (
 func TestCollector_ProcessLine(t *testing.T) {
 	c := NewCollector("1.0.0")
 
-	today := time.Now().Format("2006-01-02")
+	jst := time.FixedZone("Asia/Tokyo", 9*60*60)
+	today := time.Now().In(jst).Format("2006-01-02")
 
 	// Sample JSON log lines (mix of domain-tagged and legacy domain-less lines)
 	lines := []string{
