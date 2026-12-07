@@ -21,6 +21,7 @@ type AddSessionOptions struct {
 	TargetSessionID         string
 	Overwrite               bool
 	PreserveExisting        bool
+	LowPrioritySource       bool
 	RequireMatchForFallback bool
 	IncomingTimeTreeEventID string
 	ActiveTimeTreeEventIDs  map[string]bool
@@ -417,19 +418,25 @@ func keysOverlap(a, b string) bool {
 }
 
 func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, newVenue map[string]interface{}, ticketPlatform, officialTweetURL string, newRefs []map[string]interface{}) {
+	// Track whether the existing record came solely from TicketDive before adding new refs
+	// so higher-priority sources (X, TimeTree, manual) can upgrade TicketDive defaults.
+	existingOnlyTicketDive := isTicketDiveOnlySession(sMap)
+	upgradeFromLowPriority := !opts.LowPrioritySource && existingOnlyTicketDive
+	preserveFields := opts.PreserveExisting && !upgradeFromLowPriority
+
 	// Compare each source's own information before combining session fields.
 	incoming := sessionFromAddOptions(opts)
 	selectSource(sMap, incoming, newRefs)
-	if isPlaceholderTitle(stringField(sMap, "title")) && !isPlaceholderTitle(opts.Title) {
+	if (isPlaceholderTitle(stringField(sMap, "title")) || upgradeFromLowPriority) && opts.Title != "" && !isPlaceholderTitle(opts.Title) {
 		sMap["title"] = opts.Title
 	}
 	if stringField(sMap, "session_name") == "" && opts.SessionName != "" {
 		sMap["session_name"] = opts.SessionName
 	}
-	// Venue: prefer resolved canonical venue or replace placeholder
+	// Venue: prefer resolved canonical venue or replace placeholder/lower-priority venue
 	if vMap, ok := sMap["venue"].(map[string]interface{}); ok {
 		exName, _ := vMap["name"].(string)
-		if exName == "" || exName == "未定" || exName == "告知待ち" || (!opts.PreserveExisting && strings.HasPrefix(opts.VenueCanonicalID, "venue:")) {
+		if exName == "" || exName == "未定" || exName == "告知待ち" || upgradeFromLowPriority || (!preserveFields && strings.HasPrefix(opts.VenueCanonicalID, "venue:")) {
 			if opts.VenueName != "" && opts.VenueName != "未定" {
 				sMap["venue"] = newVenue
 			}
@@ -438,17 +445,17 @@ func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, new
 		sMap["venue"] = newVenue
 	}
 
-	// Live times: update when existing is placeholder or new time is concrete
+	// Live times: update when existing is placeholder, lower-priority, or overwrite-style input brings concrete time
 	liveMap, _ := sMap["live"].(map[string]interface{})
 	if liveMap == nil {
 		liveMap = map[string]interface{}{"stage": nil}
 	}
-	if opts.LiveStartTime != "" && opts.LiveStartTime != "--:--" && (!opts.PreserveExisting || stringField(liveMap, "start_time") == "" || stringField(liveMap, "start_time") == "--:--") {
+	if opts.LiveStartTime != "" && opts.LiveStartTime != "--:--" && (!preserveFields || stringField(liveMap, "start_time") == "" || stringField(liveMap, "start_time") == "--:--") {
 		liveMap["start_time"] = opts.LiveStartTime
-		if opts.LiveEndTime != "" && (!opts.PreserveExisting || stringField(liveMap, "end_time") == "" || stringField(liveMap, "end_time") == "--:--") {
+		if opts.LiveEndTime != "" && (!preserveFields || stringField(liveMap, "end_time") == "" || stringField(liveMap, "end_time") == "--:--") {
 			liveMap["end_time"] = opts.LiveEndTime
 		}
-	} else if opts.PreserveExisting && opts.LiveEndTime != "" && opts.LiveEndTime != "--:--" && (stringField(liveMap, "end_time") == "" || stringField(liveMap, "end_time") == "--:--") && stringField(liveMap, "start_time") == opts.LiveStartTime {
+	} else if preserveFields && opts.LiveEndTime != "" && opts.LiveEndTime != "--:--" && (stringField(liveMap, "end_time") == "" || stringField(liveMap, "end_time") == "--:--") && stringField(liveMap, "start_time") == opts.LiveStartTime {
 		liveMap["end_time"] = opts.LiveEndTime
 	}
 	sMap["live"] = liveMap
@@ -458,26 +465,27 @@ func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, new
 	if benMap == nil {
 		benMap = map[string]interface{}{}
 	}
-	if opts.BenefitStartTime != "" && opts.BenefitStartTime != "--:--" && (!opts.PreserveExisting || stringField(benMap, "start_time") == "" || stringField(benMap, "start_time") == "--:--") {
+	benStartWasPlaceholder := stringField(benMap, "start_time") == "" || stringField(benMap, "start_time") == "--:--"
+	if opts.BenefitStartTime != "" && opts.BenefitStartTime != "--:--" && (!preserveFields || benStartWasPlaceholder) {
 		benMap["start_time"] = opts.BenefitStartTime
-		if opts.BenefitEndTime != "" && (!opts.PreserveExisting || stringField(benMap, "end_time") == "" || stringField(benMap, "end_time") == "--:--") {
+		if opts.BenefitEndTime != "" && (!preserveFields || stringField(benMap, "end_time") == "" || stringField(benMap, "end_time") == "--:--") {
 			benMap["end_time"] = opts.BenefitEndTime
 		}
-	} else if opts.PreserveExisting && opts.BenefitEndTime != "" && opts.BenefitEndTime != "--:--" && (stringField(benMap, "end_time") == "" || stringField(benMap, "end_time") == "--:--") && stringField(benMap, "start_time") == opts.BenefitStartTime {
+	} else if preserveFields && opts.BenefitEndTime != "" && opts.BenefitEndTime != "--:--" && (stringField(benMap, "end_time") == "" || stringField(benMap, "end_time") == "--:--") && stringField(benMap, "start_time") == opts.BenefitStartTime {
 		benMap["end_time"] = opts.BenefitEndTime
 	}
 	if opts.BenefitStartTime != "" && opts.BenefitStartTime != "--:--" && stringField(benMap, "start_time") == opts.BenefitStartTime {
-		if exType, _ := benMap["type"].(string); exType == "" || exType == "未定" {
+		if exType, _ := benMap["type"].(string); exType == "" || exType == "未定" || upgradeFromLowPriority || (benStartWasPlaceholder && opts.BenefitType != "") {
 			if opts.BenefitType != "" {
 				benMap["type"] = opts.BenefitType
-			} else {
+			} else if exType == "" || exType == "未定" {
 				benMap["type"] = "並行"
 			}
 		}
 	}
 	if opts.Booth != "" {
 		exBooth, _ := benMap["booth"].(string)
-		if exBooth == "" || exBooth == "告知待ち" || exBooth == "通常" {
+		if exBooth == "" || exBooth == "告知待ち" || exBooth == "通常" || upgradeFromLowPriority {
 			benMap["booth"] = opts.Booth
 		}
 	}
@@ -520,11 +528,23 @@ func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, new
 		}
 	}
 
-	// Special notes: preserve existing or merge without duplicating segments
+	// Special notes: low-priority sources do not overwrite or clutter curated sessions
+	// that already have higher-priority concrete title/live times or existing notes.
 	if opts.SpecialNotes != "" {
 		exNotes, _ := sMap["special_notes"].(string)
-		if merged := MergeSpecialNotes(exNotes, opts.SpecialNotes); merged != "" {
-			sMap["special_notes"] = merged
+		_, hasConcreteLive := parseHHMM(nestedStringField(sMap, "live", "start_time"))
+		hasCuratedOverview := !isPlaceholderTitle(stringField(sMap, "title")) && hasConcreteLive
+		switch {
+		case opts.LowPrioritySource && !existingOnlyTicketDive && (exNotes != "" || hasCuratedOverview):
+			// Keep curated X / TimeTree sessions free of low-priority backfill noise.
+		case upgradeFromLowPriority:
+			if merged := MergeSpecialNotes(opts.SpecialNotes, exNotes); merged != "" {
+				sMap["special_notes"] = merged
+			}
+		default:
+			if merged := MergeSpecialNotes(exNotes, opts.SpecialNotes); merged != "" {
+				sMap["special_notes"] = merged
+			}
 		}
 	}
 
@@ -551,19 +571,24 @@ func mergeSessionFields(sMap map[string]interface{}, opts AddSessionOptions, new
 		}
 	}
 
-	// Image: populate if empty and append distinct URLs
+	// Image: low-priority sources do not append thumbnails on top of curated images unless missing.
 	if optionImgs := collectOptionImageURLs(opts); len(optionImgs) > 0 {
-		if exImg, _ := sMap["image_url"].(string); exImg == "" {
-			sMap["image_url"] = optionImgs[0]
-		}
+		exImg, _ := sMap["image_url"].(string)
 		imgs, _ := sMap["images"].([]interface{})
-		for _, imgURL := range optionImgs {
-			imgs = append(imgs, map[string]interface{}{
-				"type": "flyer", "label": "告知画像", "url": imgURL,
-			})
+		if opts.LowPrioritySource && !existingOnlyTicketDive && (exImg != "" || len(imgs) > 0) {
+			// Skip appending lower-priority TicketDive thumbnails over existing curated flyers.
+		} else {
+			if exImg == "" {
+				sMap["image_url"] = optionImgs[0]
+			}
+			for _, imgURL := range optionImgs {
+				imgs = append(imgs, map[string]interface{}{
+					"type": "flyer", "label": "告知画像", "url": imgURL,
+				})
+			}
+			sMap["images"] = imgs
+			dedupeImages(sMap)
 		}
-		sMap["images"] = imgs
-		dedupeImages(sMap)
 	}
 
 	// Source refs merge

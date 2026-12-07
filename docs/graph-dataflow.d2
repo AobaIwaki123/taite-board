@@ -69,6 +69,16 @@ actors: "Data Readers & Writers (L1 - L3)" {
     style.stroke: "#38bdf8"
     style.font-color: "#f8fafc"
   }
+  ticketdive_sync: "TicketDive Auto Sync (CronJob, 128Mi)" {
+    shape: rectangle
+    style.border-radius: 10
+    style.stroke-width: 2
+    style.font-size: 20
+    style.bold: true
+    style.fill: "#1e293b"
+    style.stroke: "#38bdf8"
+    style.font-color: "#f8fafc"
+  }
   taite_reconcile: "Reconcile Batch (Cloud Run Job)" {
     shape: rectangle
     style.border-radius: 10
@@ -254,6 +264,12 @@ actors.sync_api -> stores.gcs_state_auth: "RW: PUT (No Lock)\nauth/roles.json (+
   style.font-color: "#fecdd3"
 }
 actors.timetree_sync -> stores.gcs_data_groups: "RW: IfGen (Locked) [MULTI]\ndata/groups/<group>/schedule.json" {
+  style.stroke: "#34d399"
+  style.stroke-width: 3
+  style.font-size: 16
+  style.font-color: "#a7f3d0"
+}
+actors.ticketdive_sync -> stores.gcs_data_groups: "RW: IfGen (Locked) [MULTI]\ndata/groups/<group>/schedule.json" {
   style.stroke: "#34d399"
   style.stroke-width: 3
   style.font-size: 16

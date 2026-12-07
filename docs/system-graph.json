@@ -94,6 +94,15 @@
       "notes": "12:00 / 22:00 JST に起動し、公開カレンダー取得結果から GCS schedule.json を世代ロック付きで更新する"
     },
     {
+      "id": "ticketdive_sync",
+      "layer": "worker",
+      "kind": "cronjob",
+      "label": "TicketDive Auto Sync (CronJob, 128Mi)",
+      "status": "active",
+      "entry": "cmd/ticketdive-sync/main.go",
+      "notes": "12:10 / 22:10 JST に起動し、lumidive API 取得結果を最低優先度で GCS schedule.json へ補完する"
+    },
+    {
       "id": "taite_parser",
       "layer": "worker",
       "kind": "cloud_run",
@@ -209,6 +218,15 @@
       "status": "active",
       "entry": "internal/source/timetree/timetree.go",
       "notes": "https://lumitree.aooba.net 公開カレンダー API"
+    },
+    {
+      "id": "lumidive_api",
+      "layer": "external",
+      "kind": "external_api",
+      "label": "Lumidive (TicketDive Proxy)",
+      "status": "active",
+      "entry": "internal/source/ticketdive/ticketdive.go",
+      "notes": "https://lumidive.aooba.net アーティスト・イベント API"
     },
     {
       "id": "vertex_ai",
@@ -477,6 +495,22 @@
       "notes": "GetObjectVersion + PutObjectIfGeneration（最大 3 回リトライ）で競合上書きを防ぐ"
     },
     {
+      "id": "data_ticketdive_rw_schedule_groups",
+      "from": "ticketdive_sync",
+      "to": "gcs_data_groups",
+      "kind": "data",
+      "op": "rw",
+      "transport": "gcs_json_api",
+      "concurrency": "generation_lock",
+      "multi_target": true,
+      "status": "active",
+      "targets": [
+        "data/groups/<group>/schedule.json"
+      ],
+      "entry": "internal/ticketdivesync/sync.go#Run",
+      "notes": "最低優先度（既存・X・TimeTree 優先保護）で TicketDive 限定公演や未定プレースホルダを世代ロック付きで補完する"
+    },
+    {
       "id": "data_reconcile_rw_schedule_groups",
       "from": "taite_reconcile",
       "to": "gcs_data_groups",
@@ -605,6 +639,26 @@
       "status": "active",
       "entry": "cmd/timetree-sync/main.go#notify",
       "notes": "TimeTree 同期の開始・変更サマリー・失敗を通知"
+    },
+    {
+      "id": "inv_ticketdive_to_lumidive",
+      "from": "ticketdive_sync",
+      "to": "lumidive_api",
+      "kind": "invoke",
+      "transport": "external_https",
+      "status": "active",
+      "entry": "internal/source/ticketdive/ticketdive.go",
+      "notes": "ticketdive_id 指定グループのアーティスト予定・イベント詳細を取得"
+    },
+    {
+      "id": "inv_ticketdive_to_discord",
+      "from": "ticketdive_sync",
+      "to": "discord_webhook",
+      "kind": "invoke",
+      "transport": "external_https",
+      "status": "active",
+      "entry": "cmd/ticketdive-sync/main.go#notify",
+      "notes": "TicketDive 補完同期の変更・保留・失敗を通知"
     },
     {
       "id": "inv_reconcile_to_discord",

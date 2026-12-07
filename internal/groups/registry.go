@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/AobaIwaki123/taite-board/internal/gcs"
+	"github.com/AobaIwaki123/taite-board/internal/source/ticketdive"
 	"github.com/AobaIwaki123/taite-board/internal/source/timetree"
 )
 
@@ -43,16 +44,17 @@ type Theme struct {
 
 // Entry represents a single group entry in data/groups.json.
 type Entry struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	ShortName  string   `json:"short_name"`
-	XAccount   string   `json:"x_account"`
-	XUserID    string   `json:"x_user_id,omitempty"`
-	Aliases    []string `json:"aliases"`
-	TimeTreeID string   `json:"timetree_id"`
-	DataPath   string   `json:"data_path"`
-	HeroImage  string   `json:"heroImage,omitempty"`
-	Theme      Theme    `json:"theme"`
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	ShortName    string   `json:"short_name"`
+	XAccount     string   `json:"x_account"`
+	XUserID      string   `json:"x_user_id,omitempty"`
+	Aliases      []string `json:"aliases"`
+	TimeTreeID   string   `json:"timetree_id"`
+	TicketDiveID string   `json:"ticketdive_id,omitempty"`
+	DataPath     string   `json:"data_path"`
+	HeroImage    string   `json:"heroImage,omitempty"`
+	Theme        Theme    `json:"theme"`
 }
 
 // Registry matches the data/groups.json schema.
@@ -101,6 +103,15 @@ func ParseOptionalTimeTree(raw string) (string, error) {
 		return "", nil
 	}
 	return timetree.ParseCalendarID(trimmed)
+}
+
+// ParseOptionalTicketDive extracts a TicketDive artist ID/slug if raw is non-empty.
+func ParseOptionalTicketDive(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	return ticketdive.ParseArtistID(trimmed)
 }
 
 // ParseRegistry unmarshals groups.json bytes safely.
@@ -178,6 +189,9 @@ func mergeMissingRegistryDefaults(dst *Registry, fallback Registry) {
 		}
 		if strings.TrimSpace(cur.TimeTreeID) == "" {
 			cur.TimeTreeID = localEntry.TimeTreeID
+		}
+		if strings.TrimSpace(cur.TicketDiveID) == "" {
+			cur.TicketDiveID = localEntry.TicketDiveID
 		}
 		if strings.TrimSpace(cur.DataPath) == "" {
 			cur.DataPath = localEntry.DataPath

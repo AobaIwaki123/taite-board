@@ -98,6 +98,20 @@
         "area": "新宿",
         "map_query": "LUMINE 0 新宿",
         "aliases": ["LUMINE 0", "LUMINE0", "ルミネゼロ", "ルミネ0", "NEWoMan新宿 5F LUMINE 0"]
+      },
+      {
+        "canonical_id": "venue:shinjuku-dhnoa",
+        "name": "新宿DHNoA",
+        "area": "新宿",
+        "map_query": "新宿DHNoA",
+        "aliases": ["新宿DHNoA", "DHNoA", "SHINJUKU DHNoA"]
+      },
+      {
+        "canonical_id": "venue:aoyama-rizm",
+        "name": "青山RiZM",
+        "area": "青山",
+        "map_query": "青山RiZM",
+        "aliases": ["青山RiZM", "青山 RiZM", "RiZM", "Aoyama RiZM"]
       }
     ],
     "ticket_platforms": [
