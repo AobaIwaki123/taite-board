@@ -238,6 +238,9 @@ func ReSyncScheduleBytes(ctx context.Context, group string, rawBytes []byte, opt
 			for _, post := range fetchedPosts {
 				cand, _, needsAI := opts.Resolver.Resolve(post.Text, post.Images)
 				applyResolvedIfMissing(&addOpts, cand)
+				if addOpts.SourceTweetURL == "" {
+					addOpts.SourceTweetURL = post.URL
+				}
 				if needsAI && opts.WithAI && opts.AIParser != nil {
 					skip, reason := ShouldSkipAI(len(s.Images)+len(mergedPhotos), effectiveTime(s.Live.StartTime, addOpts.LiveStartTime), effectiveTime(s.Benefit.StartTime, addOpts.BenefitStartTime))
 					if skip {
@@ -253,6 +256,9 @@ func ReSyncScheduleBytes(ctx context.Context, group string, rawBytes []byte, opt
 					}
 				}
 			}
+		}
+		if hasTimeTreeRef(s) && shouldUpgradeTimeTreeTitle(s.Title, addOpts.Title) {
+			addOpts.PreserveExisting = false
 		}
 
 		candidateBytes, _, err := schedule.ApplyAddSession(updated, addOpts)
@@ -329,7 +335,28 @@ func effectiveTime(existing, incoming string) string {
 	return incoming
 }
 
+func hasTimeTreeRef(s sessionView) bool {
+	for _, ref := range s.SourceRefs {
+		if strings.EqualFold(strings.TrimSpace(ref.Type), "timetree_event") {
+			return true
+		}
+	}
+	return false
+}
+
+func shouldUpgradeTimeTreeTitle(existingTitle, resolvedTitle string) bool {
+	res := strings.TrimSpace(resolvedTitle)
+	cur := strings.TrimSpace(existingTitle)
+	if res == "" || res == cur || strings.HasPrefix(res, "ライブ出演 (") || strings.HasPrefix(res, "ライブ予定") {
+		return false
+	}
+	return strings.HasPrefix(cur, res+"@") || strings.HasPrefix(cur, res+"＠") || strings.HasPrefix(cur, "ライブ予定") || cur == "未定" || cur == ""
+}
+
 func applyResolvedIfMissing(dst *schedule.AddSessionOptions, c candidate.EventCandidate) {
+	if dst.Title == "" && strings.TrimSpace(c.Title) != "" && !strings.HasPrefix(strings.TrimSpace(c.Title), "ライブ出演 (") {
+		dst.Title = strings.TrimSpace(c.Title)
+	}
 	if dst.LiveStartTime == "" && hasTimeValue(c.LiveStartRaw) {
 		dst.LiveStartTime = c.LiveStartRaw
 	}
