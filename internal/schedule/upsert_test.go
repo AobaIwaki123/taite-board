@@ -328,3 +328,81 @@ func TestTicketDiveLowestPriority_DoesNotOverwriteCuratedAndYieldsToTimeTree(t *
 		t.Fatalf("expected curated empty special_notes untouched, got %q", doc3.Sessions[0].SpecialNotes)
 	}
 }
+
+func TestXPostOverwritesRoughTimeTreeTitleAndTimeTreeCannotRevertIt(t *testing.T) {
+	ttBase := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{
+		"id":"20261215-1",
+		"date":"2026-12-15",
+		"title":"渋谷ライブ",
+		"venue":{"canonical_id":"venue:spotify-o-nest","name":"渋谷 Spotify O-nest"},
+		"live":{"start_time":"12:00","end_time":"12:20"},
+		"benefit":{"type":"並行","start_time":"--:--"},
+		"ticket":{"platform":"","url":null,"prices":[]},
+		"source_refs":[{"type":"timetree_event","source_id":"tt-1215","url":"https://timetr.ee/p/ribbon_clock/tt-1215"}]
+	}]}`)
+
+	// 1. X post arrives with official event title -> MUST overwrite rough non-placeholder TimeTree title.
+	afterX, id, err := ApplyAddSession(ttBase, AddSessionOptions{
+		Date:             "2026-12-15",
+		Title:            "IDOL MiX JUICE 2026 Winter Special",
+		VenueName:        "渋谷 Spotify O-nest",
+		VenueCanonicalID: "venue:spotify-o-nest",
+		LiveStartTime:    "12:00",
+		LiveEndTime:      "12:20",
+		SourceTweetURL:   "https://x.com/Ribbon_Clock/status/2130000000000000001",
+	})
+	if err != nil || id != "20261215-1" {
+		t.Fatalf("ApplyAddSession X merge failed: id=%q err=%v", id, err)
+	}
+	var doc struct {
+		Sessions []struct {
+			Title string `json:"title"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(afterX, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Sessions[0].Title != "IDOL MiX JUICE 2026 Winter Special" {
+		t.Fatalf("expected X title to overwrite rough TimeTree title, got %q", doc.Sessions[0].Title)
+	}
+
+	// 2. Guard: Subsequent TimeTree sync MUST NOT overwrite the X title back to TimeTree's rough title.
+	afterTTAgain, _, err := ApplyAddSession(afterX, AddSessionOptions{
+		TargetSessionID:  "20261215-1",
+		Date:             "2026-12-15",
+		Title:            "渋谷ライブ 改め",
+		VenueName:        "渋谷 Spotify O-nest",
+		VenueCanonicalID: "venue:spotify-o-nest",
+		LiveStartTime:    "12:00",
+		SourceTweetURL:   "https://timetr.ee/p/ribbon_clock/tt-1215",
+		PreserveExisting: true,
+	})
+	if err != nil {
+		t.Fatalf("ApplyAddSession TimeTree re-sync failed: %v", err)
+	}
+	if err := json.Unmarshal(afterTTAgain, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Sessions[0].Title != "IDOL MiX JUICE 2026 Winter Special" {
+		t.Fatalf("TimeTree must not overwrite X title, got %q", doc.Sessions[0].Title)
+	}
+
+	// 3. Guard: Placeholder X title ("ライブ出演 (2026-12-15)") must NOT overwrite TimeTree concrete title.
+	afterPlaceholderX, _, err := ApplyAddSession(ttBase, AddSessionOptions{
+		Date:             "2026-12-15",
+		Title:            "ライブ出演 (2026-12-15)",
+		VenueName:        "渋谷 Spotify O-nest",
+		VenueCanonicalID: "venue:spotify-o-nest",
+		LiveStartTime:    "12:00",
+		SourceTweetURL:   "https://x.com/Ribbon_Clock/status/2130000000000000002",
+	})
+	if err != nil {
+		t.Fatalf("ApplyAddSession placeholder X failed: %v", err)
+	}
+	if err := json.Unmarshal(afterPlaceholderX, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Sessions[0].Title != "渋谷ライブ" {
+		t.Fatalf("placeholder X title must not clobber TimeTree concrete title, got %q", doc.Sessions[0].Title)
+	}
+}

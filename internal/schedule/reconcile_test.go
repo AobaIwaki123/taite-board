@@ -213,3 +213,76 @@ func TestReconcile_HigherPriorityOverridesTicketDiveOnlySession(t *testing.T) {
 		t.Fatalf("unexpected merged result: %+v", doc.Sessions)
 	}
 }
+
+func TestReconcile_XTitleOverwritesRoughTimeTreeTitleInBothOrders(t *testing.T) {
+	raw := []byte(`{
+		"schema_version": 1,
+		"generated_at": "2026-12-07T00:00:00Z",
+		"timezone": "Asia/Tokyo",
+		"target_group": {"name": "リボンクロック", "short_name": "リボクロ"},
+		"sessions": [
+			{
+				"id": "20261215-1",
+				"date": "2026-12-15",
+				"title": "渋谷O-nest 昼対バン",
+				"venue": {"canonical_id": "venue:spotify-o-nest", "name": "渋谷 Spotify O-nest"},
+				"live": {"start_time": "12:00", "end_time": ""},
+				"benefit": {"type": "並行", "start_time": "--:--"},
+				"ticket": {"platform": "", "url": null, "prices": []},
+				"source_refs": [{"type": "timetree_event", "source_id": "tt-1", "url": "https://timetr.ee/p/ribbon_clock/tt-1"}]
+			},
+			{
+				"id": "20261215-2",
+				"date": "2026-12-15",
+				"title": "MARQUEE祭 Vol.362",
+				"venue": {"canonical_id": "venue:spotify-o-nest", "name": "渋谷 Spotify O-nest"},
+				"live": {"start_time": "12:00", "end_time": "12:25"},
+				"benefit": {"type": "並行", "start_time": "--:--"},
+				"ticket": {"platform": "", "url": null, "prices": []},
+				"source_tweet_url": "https://x.com/Ribbon_Clock/status/2130000000000000099",
+				"source_refs": [{"type": "x_post", "source_id": "2130000000000000099", "url": "https://x.com/Ribbon_Clock/status/2130000000000000099"}]
+			},
+			{
+				"id": "20261216-1",
+				"date": "2026-12-16",
+				"title": "X確定タイトル",
+				"venue": {"canonical_id": "venue:shinjuku-dhnoa", "name": "新宿DHNoA"},
+				"live": {"start_time": "18:00", "end_time": ""},
+				"benefit": {"type": "並行", "start_time": "--:--"},
+				"ticket": {"platform": "", "url": null, "prices": []},
+				"source_tweet_url": "https://x.com/Ribbon_Clock/status/2130000000000000100",
+				"source_refs": [{"type": "x_post", "source_id": "2130000000000000100", "url": "https://x.com/Ribbon_Clock/status/2130000000000000100"}]
+			},
+			{
+				"id": "20261216-2",
+				"date": "2026-12-16",
+				"title": "新宿ライブ 〜仮タイトル〜",
+				"venue": {"canonical_id": "venue:shinjuku-dhnoa", "name": "新宿DHNoA"},
+				"live": {"start_time": "18:00", "end_time": ""},
+				"benefit": {"type": "並行", "start_time": "--:--"},
+				"ticket": {"platform": "", "url": null, "prices": []},
+				"source_refs": [{"type": "timetree_event", "source_id": "tt-2", "url": "https://timetr.ee/p/ribbon_clock/tt-2"}]
+			}
+		]
+	}`)
+	res, err := resolve.NewResolver("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := ApplyReconcileSchedule(raw, res)
+	if err != nil {
+		t.Fatalf("ApplyReconcileSchedule failed: %v", err)
+	}
+	var doc struct {
+		Sessions []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 2 || doc.Sessions[0].Title != "MARQUEE祭 Vol.362" || doc.Sessions[1].Title != "X確定タイトル" {
+		t.Fatalf("expected X title to win in both TimeTree->X and X->TimeTree orders, got %+v", doc.Sessions)
+	}
+}

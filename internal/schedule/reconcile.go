@@ -428,14 +428,17 @@ func concreteVenue(s string) bool {
 }
 
 func mergeReconciledSessions(dst, src map[string]interface{}, resolver *resolve.Resolver) {
+	upgradeFromLowPriority := isTicketDiveOnlySession(dst) && !isTicketDiveOnlySession(src)
+	upgradeTimeTreeWithX := isTimeTreeOrLowerOnlySession(dst) && hasXPostSource(src)
+	protectDstXFromTimeTree := hasXPostSource(dst) && isTimeTreeOrLowerOnlySession(src)
+
 	recordSourceScore(src, sourcePriority(src))
 	selectSource(dst, src, nil)
-	upgradeFromLowPriority := isTicketDiveOnlySession(dst) && !isTicketDiveOnlySession(src)
 
-	// Title: prefer non-placeholder, longer/clean title, and let higher-priority sources replace TicketDive-only titles
+	// Title: prefer non-placeholder, X over TimeTree, longer/clean title when allowed
 	dstTitle := stringField(dst, "title")
 	srcTitle := stringField(src, "title")
-	if srcTitle != "" && (dstTitle == "" || isPlaceholderTitle(dstTitle) || (!isPlaceholderTitle(srcTitle) && (upgradeFromLowPriority || (len([]rune(srcTitle)) > len([]rune(dstTitle)) && strings.Contains(srcTitle, "〜"))))) {
+	if srcTitle != "" && (dstTitle == "" || isPlaceholderTitle(dstTitle) || (!isPlaceholderTitle(srcTitle) && (upgradeFromLowPriority || upgradeTimeTreeWithX || (!protectDstXFromTimeTree && len([]rune(srcTitle)) > len([]rune(dstTitle)) && strings.Contains(srcTitle, "〜"))))) {
 		dst["title"] = srcTitle
 	}
 	if stringField(dst, "session_name") == "" && stringField(src, "session_name") != "" {
