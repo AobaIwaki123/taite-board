@@ -11,6 +11,7 @@ resources:
   - grafana-dashboard.yaml
   - tailscale-service.yaml
   - timetree-sync-cronjob.yaml
+  - ticketdive-sync-cronjob.yaml
   - reconcile-cronjob.yaml
 
 images:

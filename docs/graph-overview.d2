@@ -117,6 +117,16 @@ worker: "L3: Async / Batch / CLI" {
     style.stroke: "#38bdf8"
     style.font-color: "#f8fafc"
   }
+  ticketdive_sync: "TicketDive Auto Sync (CronJob, 128Mi)" {
+    shape: rectangle
+    style.border-radius: 10
+    style.stroke-width: 2
+    style.font-size: 20
+    style.bold: true
+    style.fill: "#1e293b"
+    style.stroke: "#38bdf8"
+    style.font-color: "#f8fafc"
+  }
   taite_parser: "AI Timetable Parser (Cloud Run)" {
     shape: rectangle
     style.border-radius: 10
@@ -258,6 +268,16 @@ external: "L5: External Systems" {
     style.font-color: "#f8fafc"
   }
   lumitree_api: "Lumitree (TimeTree Proxy)" {
+    shape: rectangle
+    style.border-radius: 10
+    style.stroke-width: 2
+    style.font-size: 20
+    style.bold: true
+    style.fill: "#1e293b"
+    style.stroke: "#c084fc"
+    style.font-color: "#f8fafc"
+  }
+  lumidive_api: "Lumidive (TicketDive Proxy)" {
     shape: rectangle
     style.border-radius: 10
     style.stroke-width: 2
@@ -411,6 +431,12 @@ worker.timetree_sync -> store.gcs_data_groups: "RW: IfGen (Locked) [MULTI]" {
   style.font-size: 15
   style.font-color: "#a7f3d0"
 }
+worker.ticketdive_sync -> store.gcs_data_groups: "RW: IfGen (Locked) [MULTI]" {
+  style.stroke: "#34d399"
+  style.stroke-width: 3
+  style.font-size: 15
+  style.font-color: "#a7f3d0"
+}
 worker.taite_reconcile -> store.gcs_data_groups: "RW: IfGen (Locked) [MULTI]" {
   style.stroke: "#34d399"
   style.stroke-width: 3
@@ -472,6 +498,18 @@ worker.timetree_sync -> external.lumitree_api: "invoke" {
   style.font-color: "#e9d5ff"
 }
 worker.timetree_sync -> external.discord_webhook: "invoke" {
+  style.stroke: "#c084fc"
+  style.stroke-width: 2
+  style.font-size: 15
+  style.font-color: "#e9d5ff"
+}
+worker.ticketdive_sync -> external.lumidive_api: "invoke" {
+  style.stroke: "#c084fc"
+  style.stroke-width: 2
+  style.font-size: 15
+  style.font-color: "#e9d5ff"
+}
+worker.ticketdive_sync -> external.discord_webhook: "invoke" {
   style.stroke: "#c084fc"
   style.stroke-width: 2
   style.font-size: 15

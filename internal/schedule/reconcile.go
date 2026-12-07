@@ -430,21 +430,23 @@ func concreteVenue(s string) bool {
 func mergeReconciledSessions(dst, src map[string]interface{}, resolver *resolve.Resolver) {
 	recordSourceScore(src, sourcePriority(src))
 	selectSource(dst, src, nil)
-	// Title: prefer non-placeholder, longer/clean title
+	upgradeFromLowPriority := isTicketDiveOnlySession(dst) && !isTicketDiveOnlySession(src)
+
+	// Title: prefer non-placeholder, longer/clean title, and let higher-priority sources replace TicketDive-only titles
 	dstTitle := stringField(dst, "title")
 	srcTitle := stringField(src, "title")
-	if srcTitle != "" && (dstTitle == "" || isPlaceholderTitle(dstTitle) || (!isPlaceholderTitle(srcTitle) && len([]rune(srcTitle)) > len([]rune(dstTitle)) && strings.Contains(srcTitle, "〜"))) {
+	if srcTitle != "" && (dstTitle == "" || isPlaceholderTitle(dstTitle) || (!isPlaceholderTitle(srcTitle) && (upgradeFromLowPriority || (len([]rune(srcTitle)) > len([]rune(dstTitle)) && strings.Contains(srcTitle, "〜"))))) {
 		dst["title"] = srcTitle
 	}
 	if stringField(dst, "session_name") == "" && stringField(src, "session_name") != "" {
 		dst["session_name"] = src["session_name"]
 	}
 
-	// Venue: prefer known canonical venue over placeholder
+	// Venue: prefer known canonical venue over placeholder or TicketDive-only venue
 	srcVenue, _ := src["venue"].(map[string]interface{})
 	dstVenue, _ := dst["venue"].(map[string]interface{})
 	if srcVenue != nil {
-		if dstVenue == nil || stringField(dstVenue, "name") == "" || stringField(dstVenue, "name") == "未定" {
+		if dstVenue == nil || stringField(dstVenue, "name") == "" || stringField(dstVenue, "name") == "未定" || (upgradeFromLowPriority && stringField(srcVenue, "name") != "" && stringField(srcVenue, "name") != "未定") {
 			dst["venue"] = srcVenue
 		} else {
 			_, _, _, srcCanonical := resolver.ResolveVenueDetail(stringField(srcVenue, "name"), stringField(srcVenue, "canonical_id"))
@@ -455,16 +457,20 @@ func mergeReconciledSessions(dst, src map[string]interface{}, resolver *resolve.
 		}
 	}
 
-	// Live times: prefer concrete HH:MM
+	// Live times: prefer concrete HH:MM (and let higher-priority source replace TicketDive-only times)
 	dstLive, _ := dst["live"].(map[string]interface{})
 	srcLive, _ := src["live"].(map[string]interface{})
 	if dstLive == nil {
 		dstLive = map[string]interface{}{"start_time": "--:--", "end_time": "", "stage": nil}
 	}
 	if srcLive != nil {
-		if _, ok := parseHHMM(stringField(dstLive, "start_time")); !ok {
+		_, dstLiveOK := parseHHMM(stringField(dstLive, "start_time"))
+		if !dstLiveOK || upgradeFromLowPriority {
 			if st := stringField(srcLive, "start_time"); st != "" && st != "--:--" {
 				dstLive["start_time"] = st
+				if et := stringField(srcLive, "end_time"); et != "" {
+					dstLive["end_time"] = et
+				}
 			}
 		}
 		if stringField(dstLive, "end_time") == "" && stringField(srcLive, "end_time") != "" {

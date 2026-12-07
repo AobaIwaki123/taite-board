@@ -80,6 +80,20 @@ pipeline: "Ingestion & Batch Pipelines" {
     style.stroke: "#38bdf8"
     style.font-color: "#fafaf9"
   }
+  ticketdive_sync: "TicketDive Auto Sync\ncmd/ticketdive-sync" {
+    shape: rectangle
+    style.border-radius: 8
+    style.fill: "#292524"
+    style.stroke: "#38bdf8"
+    style.font-color: "#fafaf9"
+  }
+  lumidive_client: "Lumidive Client\ninternal/source/ticketdive" {
+    shape: rectangle
+    style.border-radius: 8
+    style.fill: "#292524"
+    style.stroke: "#38bdf8"
+    style.font-color: "#fafaf9"
+  }
   taite_parser: "AI Timetable Parser\ncmd/parser" {
     shape: rectangle
     style.border-radius: 8
@@ -140,6 +154,8 @@ pipeline.scrape -> storage.monitor_state
 pipeline.taite_promote -> storage.schedule_gcs
 pipeline.timetree_sync -> pipeline.lumitree_client
 pipeline.timetree_sync -> storage.schedule_gcs
+pipeline.ticketdive_sync -> pipeline.lumidive_client
+pipeline.ticketdive_sync -> storage.schedule_gcs
 pipeline.taite_reconcile -> storage.schedule_gcs
 
 boundaries: "Tenant Isolation Boundaries" {

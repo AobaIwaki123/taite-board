@@ -3,6 +3,7 @@ package schedule
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/AobaIwaki123/taite-board/internal/resolve"
@@ -171,5 +172,159 @@ func TestBuzzTicketPlatformAndLiveSchedulePlaceholderReplacement(t *testing.T) {
 	}
 	if doc.Sessions[0].Title != "アイドル道場" || doc.Sessions[0].Ticket.Platform != "BuzzTicket" {
 		t.Fatalf("unexpected updated session: %+v", doc.Sessions[0])
+	}
+}
+
+func TestTicketDiveLowestPriority_DoesNotOverwriteCuratedAndYieldsToTimeTree(t *testing.T) {
+	curated := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{
+		"id":"20261208-1",
+		"date":"2026-12-08",
+		"title":"KAWAII PARTY",
+		"venue":{"canonical_id":"venue:スターラウンジ","name":"スターラウンジ"},
+		"live":{"start_time":"18:20","end_time":"18:45"},
+		"benefit":{"type":"並行","start_time":"19:00","end_time":"20:00"},
+		"ticket":{"platform":"TicketDive","url":"https://ticketdive.com/event/KP_1208","prices":[{"tier":"前方","price":"¥3,000","amount":3000}]},
+		"image_url":"https://pbs.twimg.com/media/curated.jpg?name=large",
+		"images":[{"type":"flyer","label":"告知画像","url":"https://pbs.twimg.com/media/curated.jpg?name=large"}],
+		"special_notes":"Curated X Note",
+		"source_tweet_url":"https://x.com/ribbon_clock/status/2128096855318024460",
+		"source_refs":[{"type":"x_post","source_id":"2128096855318024460","url":"https://x.com/ribbon_clock/status/2128096855318024460"}]
+	}]}`)
+
+	// Low-priority TicketDive backfill must leave curated fields, notes, and images untouched.
+	afterTD, id, err := ApplyAddSession(curated, AddSessionOptions{
+		TargetSessionID:   "20261208-1",
+		Date:              "2026-12-08",
+		Title:             "12/8(火) KAWAII PARTY",
+		VenueName:         "チェルシーホテル / スターラウンジ",
+		LiveStartTime:     "15:20",
+		TicketURL:         "https://ticketdive.com/event/KP_1208",
+		ImageURL:          "https://storage.googleapis.com/playyte-ticket-prod_event/thumb.webp",
+		SpecialNotes:      "イベント OPEN 15:00 / START 15:20",
+		SourceTweetURL:    "https://ticketdive.com/event/KP_1208",
+		PreserveExisting:  true,
+		LowPrioritySource: true,
+	})
+	if err != nil || id != "20261208-1" {
+		t.Fatalf("unexpected error/id: %s %v", id, err)
+	}
+	var doc struct {
+		Sessions []struct {
+			Title string `json:"title"`
+			Venue struct {
+				Name string `json:"name"`
+			} `json:"venue"`
+			Live struct {
+				StartTime string `json:"start_time"`
+			} `json:"live"`
+			SpecialNotes string `json:"special_notes"`
+			Images       []struct {
+				URL string `json:"url"`
+			} `json:"images"`
+			SourceRefs []map[string]interface{} `json:"source_refs"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(afterTD, &doc); err != nil {
+		t.Fatal(err)
+	}
+	s := doc.Sessions[0]
+	if s.Title != "KAWAII PARTY" || s.Venue.Name != "スターラウンジ" || s.Live.StartTime != "18:20" {
+		t.Fatalf("curated session overwritten by low-priority source: %+v", s)
+	}
+	if s.SpecialNotes != "Curated X Note" {
+		t.Fatalf("curated special_notes polluted: %q", s.SpecialNotes)
+	}
+	if len(s.Images) != 1 || s.Images[0].URL != "https://pbs.twimg.com/media/curated.jpg?name=large" {
+		t.Fatalf("curated images polluted by low-priority thumb: %+v", s.Images)
+	}
+	if len(s.SourceRefs) != 2 || s.SourceRefs[1]["type"] != "ticketdive_event" {
+		t.Fatalf("expected ticketdive_event appended to source_refs, got %+v", s.SourceRefs)
+	}
+
+	// Conversely, a TicketDive-only session is upgraded by TimeTree even with PreserveExisting=true.
+	tdOnly := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{
+		"id":"20261209-1",
+		"date":"2026-12-09",
+		"title":"NEO IDOLEGION FREELIVE Vol.153",
+		"venue":{"canonical_id":"venue:shinjuku-dhnoa","name":"新宿DHNoA"},
+		"live":{"start_time":"--:--","end_time":""},
+		"benefit":{"type":"並行","start_time":"--:--"},
+		"ticket":{"platform":"TicketDive","url":"https://ticketdive.com/event/idolegion153","prices":[{"tier":"一般","price":"¥0","amount":0}]},
+		"special_notes":"イベント OPEN 15:30 / START 15:40",
+		"source_refs":[{"type":"ticketdive_event","source_id":"idolegion153","url":"https://ticketdive.com/event/idolegion153"}]
+	}]}`)
+	afterTT, id2, err := ApplyAddSession(tdOnly, AddSessionOptions{
+		TargetSessionID:  "20261209-1",
+		Date:             "2026-12-09",
+		Title:            "NEO IDOLEGION FREELIVE Vol.153 (公式)",
+		VenueName:        "新宿DHNoA",
+		VenueCanonicalID: "venue:shinjuku-dhnoa",
+		LiveStartTime:    "19:15",
+		LiveEndTime:      "19:35",
+		SpecialNotes:     "公式入場特典あり",
+		SourceTweetURL:   "https://timetr.ee/p/ribbon_clock/tt1",
+		PreserveExisting: true,
+	})
+	if err != nil || id2 != "20261209-1" {
+		t.Fatalf("unexpected TimeTree upgrade error/id: %s %v", id2, err)
+	}
+	var doc2 struct {
+		Sessions []struct {
+			Title string `json:"title"`
+			Live  struct {
+				StartTime string `json:"start_time"`
+			} `json:"live"`
+			SpecialNotes string `json:"special_notes"`
+			Ticket       struct {
+				URL string `json:"url"`
+			} `json:"ticket"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(afterTT, &doc2); err != nil {
+		t.Fatal(err)
+	}
+	s2 := doc2.Sessions[0]
+	if s2.Title != "NEO IDOLEGION FREELIVE Vol.153 (公式)" || s2.Live.StartTime != "19:15" {
+		t.Fatalf("TimeTree should upgrade TicketDive-only session, got %+v", s2)
+	}
+	if !strings.HasPrefix(s2.SpecialNotes, "公式入場特典あり") || s2.Ticket.URL != "https://ticketdive.com/event/idolegion153" {
+		t.Fatalf("expected curated note prepended and ticket url kept, got %+v", s2)
+	}
+
+	// Curated session with concrete live time and empty special_notes must stay free of low-priority backfill noise.
+	curatedEmptyNotes := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{
+		"id":"20261221-1",
+		"date":"2026-12-21",
+		"title":"KAWAII PARTY",
+		"venue":{"canonical_id":"venue:viblue-ebisu","name":"Viblue Ebisu"},
+		"live":{"start_time":"14:40","end_time":"15:00"},
+		"benefit":{"type":"並行","start_time":"15:10"},
+		"ticket":{"platform":"TicketDive","url":"https://ticketdive.com/event/KP__1221","prices":[]},
+		"special_notes":"",
+		"source_refs":[{"type":"x_post","source_id":"2128663075876381175","url":"https://x.com/ribbon_clock/status/2128663075876381175"}]
+	}]}`)
+	afterEmptyNotes, _, err := ApplyAddSession(curatedEmptyNotes, AddSessionOptions{
+		TargetSessionID:   "20261221-1",
+		Date:              "2026-12-21",
+		Title:             "KAWAII PARTY",
+		VenueName:         "ViBlue EBISU",
+		SpecialNotes:      "イベント OPEN 13:45 / START 14:00 / 変更の可能性あり",
+		SourceTweetURL:    "https://ticketdive.com/event/KP__1221",
+		PreserveExisting:  true,
+		LowPrioritySource: true,
+	})
+	if err != nil {
+		t.Fatalf("ApplyAddSession empty-notes check failed: %v", err)
+	}
+	var doc3 struct {
+		Sessions []struct {
+			SpecialNotes string `json:"special_notes"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(afterEmptyNotes, &doc3); err != nil {
+		t.Fatal(err)
+	}
+	if doc3.Sessions[0].SpecialNotes != "" {
+		t.Fatalf("expected curated empty special_notes untouched, got %q", doc3.Sessions[0].SpecialNotes)
 	}
 }

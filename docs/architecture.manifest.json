@@ -137,6 +137,23 @@
       "path": "internal/source/timetree"
     },
     {
+      "dependsOn": [
+        "lumidive-client",
+        "schedule_gcs"
+      ],
+      "id": "ticketdive-sync",
+      "label": "TicketDive Auto Sync",
+      "layer": "pipeline",
+      "path": "cmd/ticketdive-sync"
+    },
+    {
+      "dependsOn": [],
+      "id": "lumidive-client",
+      "label": "Lumidive Client",
+      "layer": "pipeline",
+      "path": "internal/source/ticketdive"
+    },
+    {
       "dependsOn": [],
       "id": "taite-parser",
       "label": "AI Timetable Parser",
@@ -384,6 +401,39 @@
             "data/groups/\u003cid\u003e/schedule.json"
           ],
           "summary": "出典 ID 照合で確定情報を維持しつつ schedule.json を書き戻し、曖昧予定や日付変更を保留して Discord へ開始・結果を通知する。"
+        }
+      ]
+    },
+    {
+      "description": "1日2回 (12:10/22:10 JST) K8s CronJob が lumidive API から TicketDive アーティスト予定を取得し、最低優先度（既存・X・TimeTree 優先保護）で未登録公演や未確定枠を補完する。",
+      "id": "ticketdive-auto-sync",
+      "mode": "cron",
+      "name": "TicketDive 定期補完同期 (CronJob)",
+      "steps": [
+        {
+          "component": "lumidive-client",
+          "entryPath": "internal/source/ticketdive/ticketdive.go",
+          "guards": [
+            "詳細取得失敗時は一覧データへフォールバック",
+            "20s Timeout"
+          ],
+          "id": "fetch-ticketdive",
+          "label": "lumidive 公開予定取得",
+          "summary": "groups.json に登録された ticketdive_id ごとにアーティスト予定一覧と詳細（料金・画像・タイテ表）を取得する。"
+        },
+        {
+          "component": "ticketdive-sync",
+          "entryPath": "cmd/ticketdive-sync/main.go",
+          "guards": [
+            "最低優先度 (既存・X・TimeTree 保護)",
+            "出演時刻はグループ明記時のみ確定"
+          ],
+          "id": "sync-ticketdive-gcs",
+          "label": "最低優先度 GCS 同期 & 通知",
+          "stores": [
+            "data/groups/\u003cid\u003e/schedule.json"
+          ],
+          "summary": "TicketDive にしかない公演や未定プレースホルダを世代ロック付きで補完し、更新・保留発生時のみ Discord へ通知する。"
         }
       ]
     }
