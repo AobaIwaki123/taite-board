@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -436,4 +437,159 @@ func TestRequireSecureCookieFlagAndHeader(t *testing.T) {
 	if !gotSecure {
 		t.Fatalf("expected Secure=true on taite_session cookie when RequireSecureCookie is enabled")
 	}
+}
+
+func TestAdminIssues(t *testing.T) {
+	// 1. GITHUB_ISSUE_TOKEN 未設定時の 503 エラー検証
+	t.Run("MissingToken", func(t *testing.T) {
+		os.Setenv("GITHUB_ISSUE_TOKEN", "")
+		defer os.Unsetenv("GITHUB_ISSUE_TOKEN")
+
+		priv, certPEM := generateTestCertAndKey(t)
+		now := time.Unix(1700000000, 0)
+		adminJWT := signTestJWT(t, priv, "kid-1", "taite-board", "https://securetoken.google.com/taite-board", "uid-admin-999", "boss@users.taite.local", now.Add(time.Hour).Unix())
+		store := newMemStore()
+		_ = store.PutObject(context.Background(), "taite-board-state", RolesObjectPath, "application/json", "", []byte(`{"roles":{"boss":"admin"}}`))
+
+		h := NewHandler(Config{
+			Store:          store,
+			StateBucket:    "taite-board-state",
+			ProjectID:      "taite-board",
+			GoogleCertsURL: "https://certs.test/x509",
+			NowFunc:        func() time.Time { return now },
+			HTTPClient: &http.Client{
+				Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					certsJSON, _ := json.Marshal(map[string]string{"kid-1": certPEM})
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body:       io.NopCloser(bytes.NewReader(certsJSON)),
+						Header:     make(http.Header),
+					}, nil
+				}),
+			},
+		})
+
+		req := httptest.NewRequest(http.MethodPost, "/api/admin/issues", strings.NewReader(`{"title":"test"}`))
+		req.Header.Set("Authorization", "Bearer "+adminJWT)
+		rec := httptest.NewRecorder()
+		h.Mux().ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("expected 503, got %d", rec.Code)
+		}
+	})
+
+	// 2. 認証・認可・正常系の検証
+	t.Run("AuthAndSuccess", func(t *testing.T) {
+		os.Setenv("GITHUB_ISSUE_TOKEN", "mock-token")
+		os.Setenv("GITHUB_REPO", "test-owner/test-repo")
+		defer os.Unsetenv("GITHUB_ISSUE_TOKEN")
+		defer os.Unsetenv("GITHUB_REPO")
+
+		priv, certPEM := generateTestCertAndKey(t)
+		now := time.Unix(1700000000, 0)
+		adminJWT := signTestJWT(t, priv, "kid-1", "taite-board", "https://securetoken.google.com/taite-board", "uid-admin-999", "boss@users.taite.local", now.Add(time.Hour).Unix())
+		userJWT := signTestJWT(t, priv, "kid-1", "taite-board", "https://securetoken.google.com/taite-board", "uid-user-111", "user@users.taite.local", now.Add(time.Hour).Unix())
+		store := newMemStore()
+		_ = store.PutObject(context.Background(), "taite-board-state", RolesObjectPath, "application/json", "", []byte(`{"roles":{"boss":"admin"}}`))
+
+		// GitHub API のモックサーバー
+		var receivedBody map[string]any
+		var receivedAuth string
+		var receivedPath string
+		mockGitHub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			receivedPath = r.URL.Path
+			receivedAuth = r.Header.Get("Authorization")
+			_ = json.NewDecoder(r.Body).Decode(&receivedBody)
+
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"number": 42, "html_url": "https://github.com/test-owner/test-repo/issues/42"}`))
+		}))
+		defer mockGitHub.Close()
+
+		h := NewHandler(Config{
+			Store:          store,
+			StateBucket:    "taite-board-state",
+			ProjectID:      "taite-board",
+			GoogleCertsURL: "https://certs.test/x509",
+			GitHubBaseURL:  mockGitHub.URL,
+			NowFunc:        func() time.Time { return now },
+			HTTPClient: &http.Client{
+				Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					if strings.HasPrefix(r.URL.String(), "https://certs.test/x509") {
+						certsJSON, _ := json.Marshal(map[string]string{"kid-1": certPEM})
+						return &http.Response{
+							StatusCode: http.StatusOK,
+							Body:       io.NopCloser(bytes.NewReader(certsJSON)),
+							Header:     make(http.Header),
+						}, nil
+					}
+					return http.DefaultTransport.RoundTrip(r)
+				}),
+			},
+		})
+
+		mux := h.Mux()
+
+		// 2.1. 未認証時の 401 検証
+		{
+			req := httptest.NewRequest(http.MethodPost, "/api/admin/issues", strings.NewReader(`{"title":"test"}`))
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("expected 401 for unauthenticated request, got %d", rec.Code)
+			}
+		}
+
+		// 2.2. 一般ユーザー時の 403 検証
+		{
+			req := httptest.NewRequest(http.MethodPost, "/api/admin/issues", strings.NewReader(`{"title":"test"}`))
+			req.Header.Set("Authorization", "Bearer "+userJWT)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Errorf("expected 403 for non-admin user, got %d", rec.Code)
+			}
+		}
+
+		// 2.3. 管理者時の 200 正常系検証 (mode: plan)
+		{
+			reqBody := `{"title":"Fix bug","body":"This is a test issue","mode":"plan"}`
+			req := httptest.NewRequest(http.MethodPost, "/api/admin/issues", strings.NewReader(reqBody))
+			req.Header.Set("Authorization", "Bearer "+adminJWT)
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+			}
+
+			var resp adminIssuesResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+				t.Fatalf("failed to parse response: %v", err)
+			}
+
+			if resp.Number != 42 || resp.HTMLURL != "https://github.com/test-owner/test-repo/issues/42" {
+				t.Errorf("unexpected response: %+v", resp)
+			}
+
+			if receivedPath != "/repos/test-owner/test-repo/issues" {
+				t.Errorf("unexpected path: %s", receivedPath)
+			}
+
+			if receivedAuth != "Bearer mock-token" {
+				t.Errorf("unexpected auth header: %s", receivedAuth)
+			}
+
+			if receivedBody["title"] != "Fix bug" || receivedBody["body"] != "This is a test issue" {
+				t.Errorf("unexpected body: %+v", receivedBody)
+			}
+
+			labels, ok := receivedBody["labels"].([]any)
+			if !ok || len(labels) != 1 || labels[0] != "agent:plan" {
+				t.Errorf("unexpected labels: %+v", receivedBody["labels"])
+			}
+		}
+	})
 }

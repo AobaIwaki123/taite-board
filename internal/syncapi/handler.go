@@ -63,6 +63,7 @@ type Config struct {
 	IdentityBaseURL     string
 	SecureTokenBaseURL  string
 	GoogleCertsURL      string
+	GitHubBaseURL       string
 	NowFunc             func() time.Time
 }
 
@@ -107,6 +108,9 @@ func NewHandler(cfg Config) *Handler {
 	if cfg.GoogleCertsURL == "" {
 		cfg.GoogleCertsURL = defaultGoogleCertsURL
 	}
+	if cfg.GitHubBaseURL == "" {
+		cfg.GitHubBaseURL = "https://api.github.com"
+	}
 	if cfg.NowFunc == nil {
 		cfg.NowFunc = time.Now
 	}
@@ -135,6 +139,8 @@ func (h *Handler) Mux() http.Handler {
 		mux.Handle("/admin/dashboard", protectedDash)
 		mux.Handle("/admin/dashboard/", protectedDash)
 	}
+
+	mux.Handle("/api/admin/issues", h.requireAdmin(http.HandlerFunc(h.handleAdminIssues)))
 
 	if h.cfg.AdminHandler != nil {
 		mux.Handle("/api/admin/", h.requireAdmin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -390,6 +396,109 @@ func (h *Handler) requireAdmin(next http.Handler) http.Handler {
 			return
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+type adminIssuesRequest struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	Mode  string `json:"mode"`
+}
+
+type adminIssuesResponse struct {
+	Number  int    `json:"number"`
+	HTMLURL string `json:"html_url"`
+}
+
+func (h *Handler) handleAdminIssues(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	token := os.Getenv("GITHUB_ISSUE_TOKEN")
+	if token == "" {
+		writeError(w, http.StatusServiceUnavailable, "GITHUB_ISSUE_TOKEN が設定されていません")
+		return
+	}
+
+	repo := os.Getenv("GITHUB_REPO")
+	if repo == "" {
+		repo = "AobaIwaki123/taite-board"
+	}
+
+	var req adminIssuesRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "リクエスト形式が不正です")
+		return
+	}
+
+	req.Title = strings.TrimSpace(req.Title)
+	if req.Title == "" {
+		writeError(w, http.StatusBadRequest, "タイトルは必須です")
+		return
+	}
+
+	var labels []string
+	switch req.Mode {
+	case "plan":
+		labels = []string{"agent:plan"}
+	case "implement":
+		labels = []string{"agent:implement"}
+	}
+
+	githubReqBody, err := json.Marshal(map[string]any{
+		"title":  req.Title,
+		"body":   req.Body,
+		"labels": labels,
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "GitHubリクエストの作成に失敗しました")
+		return
+	}
+
+	apiURL := fmt.Sprintf("%s/repos/%s/issues", strings.TrimRight(h.cfg.GitHubBaseURL, "/"), repo)
+	httpReq, err := http.NewRequestWithContext(r.Context(), http.MethodPost, apiURL, bytes.NewReader(githubReqBody))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "GitHubリクエストの初期化に失敗しました")
+		return
+	}
+
+	httpReq.Header.Set("Authorization", "Bearer "+token)
+	httpReq.Header.Set("Accept", "application/vnd.github+json")
+	httpReq.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	resp, err := h.cfg.HTTPClient.Do(httpReq)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "GitHub APIへの接続に失敗しました")
+		return
+	}
+	defer resp.Body.Close()
+
+	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "GitHub APIレスポンスの読み取りに失敗しました")
+		return
+	}
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		writeError(w, http.StatusBadGateway, fmt.Sprintf("GitHub APIがエラーを返しました: %d %s", resp.StatusCode, string(respBytes)))
+		return
+	}
+
+	var githubResp struct {
+		Number  int    `json:"number"`
+		HTMLURL string `json:"html_url"`
+	}
+	if err := json.Unmarshal(respBytes, &githubResp); err != nil {
+		writeError(w, http.StatusBadGateway, "GitHub APIレスポンスの解析に失敗しました")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, adminIssuesResponse{
+		Number:  githubResp.Number,
+		HTMLURL: githubResp.HTMLURL,
 	})
 }
 
