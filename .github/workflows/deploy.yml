@@ -3,7 +3,7 @@ name: Deploy ribonclock
 on:
   push:
     branches:
-      - release
+      - main
     paths-ignore:
       - k8s/manifests/**
       - k8s/argocd/**
@@ -23,6 +23,7 @@ concurrency:
 permissions:
   contents: write
   packages: write
+  id-token: write
 
 env:
   IMAGE_NAME: ghcr.io/aobaiwaki123/taite-board
@@ -89,6 +90,25 @@ jobs:
             .
           docker push "${MONITOR_IMAGE_NAME}:${short_sha}"
           docker push "${MONITOR_IMAGE_NAME}:${tag_name}"
+
+      - name: Authenticate to Google Cloud via WIF (for GCS schedule sync)
+        if: vars.GCP_WIF_PROVIDER != '' && vars.GCP_TRIGGER_SA != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_TRIGGER_SA }}
+
+      - name: Set up Cloud SDK (for GCS schedule sync)
+        if: vars.GCP_WIF_PROVIDER != '' && vars.GCP_TRIGGER_SA != ''
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Sync public schedule JSON to GCS (gs://taite-board-data)
+        if: vars.GCP_WIF_PROVIDER != '' && vars.GCP_TRIGGER_SA != ''
+        run: |
+          set -euo pipefail
+          gcloud storage cp --cache-control="public, max-age=60" data/generated/schedule.json gs://taite-board-data/schedule.json
+          gcloud storage cp --cache-control="public, max-age=60" data/generated/schedule.json gs://taite-board-data/mock_schedule.json
+          gcloud storage cp --cache-control="public, max-age=60" data/groups/ribonclock/schedule.json gs://taite-board-data/data/groups/ribonclock/schedule.json
 
       - name: Create Git tag and GitHub Release
         if: steps.ver.outputs.needs_tag == 'true'
