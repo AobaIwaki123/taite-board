@@ -163,6 +163,53 @@ export function AdminView() {
   const [syncSession, setSyncSession] = useState<SyncSession | null>(() => getSyncSession());
   const [syncModalOpen, setSyncModalOpen] = useState(false);
 
+  const [issueTitle, setIssueTitle] = useState('');
+  const [issueBody, setIssueBody] = useState('');
+  const [issueMode, setIssueMode] = useState<'none' | 'plan' | 'implement'>('none');
+  const [issueSubmitting, setIssueSubmitting] = useState(false);
+  const [issueResult, setIssueResult] = useState<{ number: number; html_url: string } | null>(null);
+  const [issueError, setIssueError] = useState<string | null>(null);
+
+  const handleCreateIssue = async (e: Event) => {
+    e.preventDefault();
+    if (!issueTitle.trim()) {
+      setIssueError('タイトルを入力してください');
+      return;
+    }
+    setIssueSubmitting(true);
+    setIssueError(null);
+    setIssueResult(null);
+
+    try {
+      const res = await authorizedAdminFetch('/issues', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: issueTitle.trim(),
+          body: issueBody,
+          mode: issueMode,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await readJsonSafe<any>(res);
+        throw new Error(data?.error || `エラーが発生しました (ステータス: ${res.status})`);
+      }
+
+      const data = await res.json();
+      setIssueResult(data);
+      setIssueTitle('');
+      setIssueBody('');
+      setIssueMode('none');
+    } catch (err: any) {
+      setIssueError(err.message || '送信に失敗しました');
+    } finally {
+      setIssueSubmitting(false);
+    }
+  };
+
   const currentGroup = REGISTERED_GROUPS[groupId] || MANAGED_GROUPS[0];
 
   const loadSessions = async (targetGroup = groupId) => {
@@ -1492,6 +1539,81 @@ export function AdminView() {
                   </div>
                 );
               })}
+
+              {/* Issue 起票 (Devin 連携) */}
+              <form
+                onSubmit={handleCreateIssue}
+                class="soft-card rounded-2xl p-3.5 space-y-3 shadow-lg shadow-black/30 border border-white/5"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-1.5 text-xs font-bold text-rose-400">
+                    <Icon icon={Plus} class="w-3.5 h-3.5" />
+                    <span>Issue 起票 (Devin 連携)</span>
+                  </span>
+                </div>
+
+                <div class="space-y-2">
+                  <div>
+                    <label class="block text-xs font-bold text-stone-400 mb-1">タイトル</label>
+                    <input
+                      type="text"
+                      value={issueTitle}
+                      onInput={(e) => setIssueTitle((e.target as HTMLInputElement).value)}
+                      placeholder="Issue のタイトルを入力"
+                      class="w-full px-3.5 py-2 rounded-xl bg-stone-950/75 border border-white/10 text-body text-stone-100 placeholder-stone-500 focus:outline-none focus:border-rose-400/60 transition-colors"
+                    />
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-bold text-stone-400 mb-1">要望本文</label>
+                    <textarea
+                      value={issueBody}
+                      onInput={(e) => setIssueBody((e.target as HTMLTextAreaElement).value)}
+                      rows={3}
+                      placeholder="修正要望や詳細な内容を入力"
+                      class="w-full px-3.5 py-2 rounded-xl bg-stone-950/75 border border-white/10 text-body text-stone-100 placeholder-stone-500 focus:outline-none focus:border-rose-400/60 transition-colors resize-y min-h-[76px]"
+                    />
+                  </div>
+
+                  <div>
+                    <label class="block text-xs font-bold text-stone-400 mb-1">起動モード</label>
+                    <select
+                      value={issueMode}
+                      onChange={(e) => setIssueMode((e.target as HTMLSelectElement).value as any)}
+                      class="w-full px-3.5 py-2 rounded-xl bg-stone-950/75 border border-white/10 text-body text-stone-100 focus:outline-none focus:border-rose-400/60 transition-colors"
+                    >
+                      <option value="none" class="bg-stone-900">通常起票 (Devin 起動なし)</option>
+                      <option value="plan" class="bg-stone-900">計画のみ (agent:plan)</option>
+                      <option value="implement" class="bg-stone-900">自動実装 (agent:implement)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {issueError && <p class="text-xs text-rose-300">{issueError}</p>}
+
+                {issueResult && (
+                  <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 space-y-1">
+                    <p class="font-bold">Issue を作成しました</p>
+                    <a
+                      href={issueResult.html_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 text-rose-400 hover:underline"
+                    >
+                      <span>#{issueResult.number} を開く</span>
+                      <Icon icon={ExternalLink} class="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={issueSubmitting}
+                  class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-rose-400 text-stone-950 font-bold text-sm shadow-md shadow-rose-500/20 disabled:opacity-50 transition-opacity"
+                >
+                  {issueSubmitting ? '送信中...' : 'Issue を起票する'}
+                </button>
+              </form>
             </>
           ) : (
             <AdminSessionsTab
