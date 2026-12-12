@@ -89,6 +89,12 @@ spec:
                   name: ribonclock-access-report
                   key: DISCORD_WEBHOOK_URL
                   optional: true
+            - name: GITHUB_ISSUE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: taite-github-issue-secret
+                  key: token
+                  optional: true
           ports:
             - name: sync
               containerPort: 8083
