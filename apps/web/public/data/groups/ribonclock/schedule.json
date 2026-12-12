@@ -17,6 +17,19 @@
   },
   "promotions": [
     {
+      "id": "promo-neru-birthday-cf",
+      "type": "hero",
+      "badge": "22ND BIRTHDAY",
+      "title": "月乃ねる 生誕祭クラウドファンディング",
+      "subtitle": "にゃんにゃんかわいい22歳の生誕祭を、ぜひ一緒にお祝いしてください！クラファン開催中",
+      "cta_label": "CAMPFIREで支援する ↗",
+      "cta_url": "https://camp-fire.jp/projects/991774/view?utm_campaign=cp_po_share_c_msg_mypage_projects_show",
+      "image_url": "https://pbs.twimg.com/media/HZLDxmeaAAENgJr.jpg?name=large",
+      "deadline": "2027-01-01",
+      "priority": 120,
+      "active": true
+    },
+    {
       "id": "promo-koron-birthday-cf",
       "type": "hero",
       "badge": "18TH BIRTHDAY",
