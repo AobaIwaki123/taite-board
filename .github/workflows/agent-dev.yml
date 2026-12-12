@@ -1,0 +1,101 @@
+name: Personal Devin Agent
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  run-agent:
+    if: >-
+      github.actor == github.repository_owner &&
+      (github.event.label.name == 'agent:plan' || github.event.label.name == 'agent:implement')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate to Google Cloud via WIF
+        id: gcp_auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_TRIGGER_SA }}
+          token_format: access_token
+
+      - name: Run Cloud Run Job via v2 REST API and wait
+        id: run_job
+        env:
+          GCP_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+          AGENT_GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+          TARGET_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          LABEL_NAME: ${{ github.event.label.name }}
+        run: |
+          set -euo pipefail
+          if [ "$LABEL_NAME" = "agent:implement" ]; then
+            JOB_NAME="taite-implementer"
+          else
+            JOB_NAME="taite-planner"
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg repo "$TARGET_REPO" \
+            --arg issue "$ISSUE_NUMBER" \
+            --arg token "$AGENT_GH_TOKEN" \
+            '{
+              overrides: {
+                containerOverrides: [{
+                  env: [
+                    {name: "TARGET_REPO", value: $repo},
+                    {name: "ISSUE_NUMBER", value: $issue},
+                    {name: "GITHUB_TOKEN", value: $token}
+                  ]
+                }]
+              }
+            }')
+
+          OP_JSON=$(curl -fsSL -X POST \
+            -H "Authorization: Bearer ${GCP_ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            "https://asia-northeast1-run.googleapis.com/v2/projects/aoba-personal-devin-202612/locations/asia-northeast1/jobs/${JOB_NAME}:run" \
+            -d "$PAYLOAD")
+
+          OP_NAME=$(echo "$OP_JSON" | jq -r '.name')
+          echo "Started Cloud Run Job (${JOB_NAME}): ${OP_NAME}"
+
+          for i in $(seq 1 90); do
+            STATUS=$(curl -fsSL \
+              -H "Authorization: Bearer ${GCP_ACCESS_TOKEN}" \
+              "https://asia-northeast1-run.googleapis.com/v2/${OP_NAME}")
+            DONE=$(echo "$STATUS" | jq -r '.done // false')
+            if [ "$DONE" = "true" ]; then
+              ERR=$(echo "$STATUS" | jq -r '.error.message // empty')
+              if [ -n "$ERR" ]; then
+                echo "Job failed: $ERR" >&2
+                exit 1
+              fi
+              echo "Job completed successfully."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for Cloud Run Job." >&2
+          exit 1
+
+      - name: Enable GitHub Auto Merge on created PR (implement mode)
+        if: github.event.label.name == 'agent:implement'
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          PR_NUM=$(gh pr list --repo "${{ github.repository }}" --head "feat/agent-issue-${ISSUE_NUMBER}" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$PR_NUM" ]; then
+            echo "No open PR found for feat/agent-issue-${ISSUE_NUMBER}; skipping auto-merge."
+            exit 0
+          fi
+          gh pr merge "$PR_NUM" --repo "${{ github.repository }}" --auto --squash --delete-branch
+          echo "Enabled auto-merge (squash) on PR #${PR_NUM}"
