@@ -336,8 +336,18 @@ func isTentativeSession(s map[string]interface{}) bool {
 	liveEnd := nestedStringField(s, "live", "end_time")
 	benefitStart := nestedStringField(s, "benefit", "start_time")
 	benefitEnd := nestedStringField(s, "benefit", "end_time")
-	sessionName := stringField(s, "session_name")
+	sessionName := sessionLabel(s)
 	return sessionName == "" && (liveEnd == "" || liveEnd == "--:--") && (benefitStart == "" || benefitStart == "--:--") && (benefitEnd == "" || benefitEnd == "--:--")
+}
+
+func isConcreteTimedSession(s map[string]interface{}) bool {
+	_, hasStart := parseHHMM(nestedStringField(s, "live", "start_time"))
+	if !hasStart {
+		return false
+	}
+	_, hasEnd := parseHHMM(nestedStringField(s, "live", "end_time"))
+	_, hasBenStart := parseHHMM(nestedStringField(s, "benefit", "start_time"))
+	return hasEnd || hasBenStart
 }
 
 func isDeterministicallySameSession(a, b map[string]interface{}) bool {
@@ -357,7 +367,8 @@ func isDeterministicallySameSession(a, b map[string]interface{}) bool {
 	sameVenue := false
 	if venueIDA != "" && venueIDA != "venue:未定" && venueIDA == venueIDB {
 		sameVenue = true
-	} else if venueNameA != "" && venueNameA != "未定" && venueNameA != "告知待ち" {
+	}
+	if !sameVenue && concreteVenue(venueNameA) && concreteVenue(venueNameB) {
 		normA := normalizeMatchKey(venueNameA)
 		normB := normalizeMatchKey(venueNameB)
 		if normA != "" && (normA == normB || keysOverlap(normA, normB)) {
@@ -431,15 +442,14 @@ func sessionsCompatible(a, b map[string]interface{}) bool {
 	// Guard 2: Concrete different venues (excluding placeholder venue:未定) never merge
 	venueIDA := nestedStringField(a, "venue", "canonical_id")
 	venueIDB := nestedStringField(b, "venue", "canonical_id")
-	if venueIDA != "" && venueIDB != "" && venueIDA != "venue:未定" && venueIDB != "venue:未定" && venueIDA != venueIDB {
+	nameA, nameB := nestedStringField(a, "venue", "name"), nestedStringField(b, "venue", "name")
+	sameVenueName := concreteVenue(nameA) && concreteVenue(nameB) &&
+		(normalizeMatchKey(nameA) == normalizeMatchKey(nameB) || keysOverlap(normalizeMatchKey(nameA), normalizeMatchKey(nameB)))
+	if venueIDA != "" && venueIDB != "" && venueIDA != "venue:未定" && venueIDB != "venue:未定" && venueIDA != venueIDB && !sameVenueName {
 		return false
 	}
-	nameA, nameB := nestedStringField(a, "venue", "name"), nestedStringField(b, "venue", "name")
-	if (venueIDA == "" || venueIDB == "") && concreteVenue(nameA) && concreteVenue(nameB) {
-		a, b := normalizeMatchKey(nameA), normalizeMatchKey(nameB)
-		if a != b && !keysOverlap(a, b) {
-			return false
-		}
+	if (venueIDA == "" || venueIDB == "") && concreteVenue(nameA) && concreteVenue(nameB) && !sameVenueName {
+		return false
 	}
 
 	// Guard 3: Concrete different live start times (>15 min apart) never merge
@@ -452,13 +462,9 @@ func sessionsCompatible(a, b map[string]interface{}) bool {
 				diff = -diff
 			}
 			if diff > 15 {
-				isTentativeA := isTentativeSession(a)
-				isTentativeB := isTentativeSession(b)
-				isSame := isDeterministicallySameSession(a, b)
-				fmt.Printf("DEBUG: diff=%d, isTentativeA=%v, isTentativeB=%v, isSame=%v, a=%+v, b=%+v\n", diff, isTentativeA, isTentativeB, isSame, a, b)
-				if (isTentativeA || isTentativeB) && isSame {
-					// Bypass 15-minute guard
-				} else {
+				canUpgradeTentative := (isTentativeSession(a) && isConcreteTimedSession(b)) ||
+					(isTentativeSession(b) && isConcreteTimedSession(a))
+				if !canUpgradeTentative || !isDeterministicallySameSession(a, b) {
 					return false
 				}
 			}
