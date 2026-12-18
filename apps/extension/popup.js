@@ -151,6 +151,7 @@ function runAutoScrollInPage(targetGroupId, targetAccount, totalSteps) {
 
   (async () => {
     let stagnant = 0;
+    let urls = [];
     try {
       harvest();
       for (let i = 0; i < totalSteps; i++) {
@@ -168,20 +169,20 @@ function runAutoScrollInPage(targetGroupId, targetAccount, totalSteps) {
           stagnant = 0;
         }
       }
-      const urls = Array.from(collected.values());
-      if (urls.length > 0) {
-        await chrome.runtime.sendMessage({
-          type: 'SUBMIT_URLS',
-          groupId: targetGroupId,
-          xAccount: cleanTarget,
-          urls,
-          manual: true,
-        });
-      }
-    } catch {
-      // Ignore transient tab unload errors
+      urls = Array.from(collected.values());
     } finally {
+      // Release scroll lock as soon as scrolling finishes; background.js serializes SUBMIT_URLS.
       globalThis.__taiteAutoScrolling = false;
+    }
+
+    if (urls.length > 0) {
+      chrome.runtime.sendMessage({
+        type: 'SUBMIT_URLS',
+        groupId: targetGroupId,
+        xAccount: cleanTarget,
+        urls,
+        manual: true,
+      }).catch(() => {});
     }
   })();
 
