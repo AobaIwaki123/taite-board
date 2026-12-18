@@ -10,7 +10,8 @@
     "scripting"
   ],
   "host_permissions": [
-    "https://ribonclock.iorin.net/*"
+    "https://ribonclock.iorin.net/*",
+    "https://x.com/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
