@@ -593,3 +593,139 @@ func TestAdminIssues(t *testing.T) {
 		}
 	})
 }
+
+func TestCSRFWithAllowedExtensionOrigins(t *testing.T) {
+	dummyHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	protected := withCSRFSameOriginProtection(dummyHandler)
+
+	tests := []struct {
+		name           string
+		envOrigins     string
+		method         string
+		path           string
+		headers        map[string]string
+		expectedStatus int
+	}{
+		{
+			name:           "GET requests are always allowed",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "GET",
+			path:           "/api/sync/data",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site"},
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "POST cross-site blocked by default (no env)",
+			envOrigins:     "",
+			method:         "POST",
+			path:           "/api/sync/data",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef"},
+			expectedStatus: http.StatusForbidden,
+		},
+		{
+			name:           "POST cross-site allowed with matching origin and Bearer token",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/admin/scrape/run",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef", "Authorization": "Bearer token123"},
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "POST cross-site allowed with matching origin and login path",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/sync/login",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef"},
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "POST cross-site allowed with matching origin and refresh path",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/sync/refresh",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef"},
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "POST cross-site blocked if Cookie is present even with matching origin and Bearer",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/admin/scrape/run",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef", "Authorization": "Bearer token123", "Cookie": "session=123"},
+			expectedStatus: http.StatusForbidden,
+		},
+		{
+			name:           "POST cross-site blocked if Cookie is present even with matching origin and login path",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/sync/login",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef", "Cookie": "session=123"},
+			expectedStatus: http.StatusForbidden,
+		},
+		{
+			name:           "POST cross-site blocked if origin does not match",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/admin/scrape/run",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://different", "Authorization": "Bearer token123"},
+			expectedStatus: http.StatusForbidden,
+		},
+		{
+			name:           "POST cross-site blocked if no Bearer token and not login/refresh path",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/admin/scrape/run",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef"},
+			expectedStatus: http.StatusForbidden,
+		},
+		{
+			name:           "POST cross-site blocked for normal web origin even with Bearer",
+			envOrigins:     "chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/admin/scrape/run",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example", "Authorization": "Bearer token123"},
+			expectedStatus: http.StatusForbidden,
+		},
+		{
+			name:           "POST cross-site blocked if wildcard is used in env",
+			envOrigins:     "chrome-extension://*",
+			method:         "POST",
+			path:           "/api/sync/login",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef"},
+			expectedStatus: http.StatusForbidden,
+		},
+		{
+			name:           "POST cross-site allowed with multiple origins in env",
+			envOrigins:     "chrome-extension://xyz, chrome-extension://abcdef",
+			method:         "POST",
+			path:           "/api/sync/login",
+			headers:        map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "chrome-extension://abcdef"},
+			expectedStatus: http.StatusOK,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.envOrigins != "" {
+				os.Setenv("ALLOWED_EXTENSION_ORIGINS", tc.envOrigins)
+			} else {
+				os.Unsetenv("ALLOWED_EXTENSION_ORIGINS")
+			}
+			defer os.Unsetenv("ALLOWED_EXTENSION_ORIGINS")
+
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			for k, v := range tc.headers {
+				req.Header.Set(k, v)
+			}
+
+			rec := httptest.NewRecorder()
+			protected.ServeHTTP(rec, req)
+
+			if rec.Code != tc.expectedStatus {
+				t.Errorf("expected status %d, got %d", tc.expectedStatus, rec.Code)
+			}
+		})
+	}
+}
