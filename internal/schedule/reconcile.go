@@ -324,9 +324,72 @@ func hasAdmissionBonusKeywords(s string) bool {
 	return false
 }
 
+func normalizeTicketURL(u string) string {
+	u = strings.ToLower(strings.TrimSpace(u))
+	u = strings.TrimPrefix(u, "https://")
+	u = strings.TrimPrefix(u, "http://")
+	u = strings.TrimPrefix(u, "www.")
+	return u
+}
+
+func isTentativeSession(s map[string]interface{}) bool {
+	liveEnd := nestedStringField(s, "live", "end_time")
+	benefitStart := nestedStringField(s, "benefit", "start_time")
+	benefitEnd := nestedStringField(s, "benefit", "end_time")
+	sessionName := sessionLabel(s)
+	return sessionName == "" && (liveEnd == "" || liveEnd == "--:--") && (benefitStart == "" || benefitStart == "--:--") && (benefitEnd == "" || benefitEnd == "--:--")
+}
+
+func isConcreteTimedSession(s map[string]interface{}) bool {
+	_, hasStart := parseHHMM(nestedStringField(s, "live", "start_time"))
+	if !hasStart {
+		return false
+	}
+	_, hasEnd := parseHHMM(nestedStringField(s, "live", "end_time"))
+	_, hasBenStart := parseHHMM(nestedStringField(s, "benefit", "start_time"))
+	return hasEnd || hasBenStart
+}
+
+func isDeterministicallySameSession(a, b map[string]interface{}) bool {
+	ticketURLA := nestedStringField(a, "ticket", "url")
+	ticketURLB := nestedStringField(b, "ticket", "url")
+	if ticketURLA != "" && ticketURLB != "" && normalizeTicketURL(ticketURLA) == normalizeTicketURL(ticketURLB) {
+		return true
+	}
+
+	titleKeyA := normalizeMatchKey(stringField(a, "title"))
+	titleKeyB := normalizeMatchKey(stringField(b, "title"))
+	venueIDA := nestedStringField(a, "venue", "canonical_id")
+	venueIDB := nestedStringField(b, "venue", "canonical_id")
+	venueNameA := nestedStringField(a, "venue", "name")
+	venueNameB := nestedStringField(b, "venue", "name")
+
+	sameVenue := false
+	if venueIDA != "" && venueIDA != "venue:未定" && venueIDA == venueIDB {
+		sameVenue = true
+	}
+	if !sameVenue && concreteVenue(venueNameA) && concreteVenue(venueNameB) {
+		normA := normalizeMatchKey(venueNameA)
+		normB := normalizeMatchKey(venueNameB)
+		if normA != "" && (normA == normB || keysOverlap(normA, normB)) {
+			sameVenue = true
+		}
+	}
+
+	if sameVenue && titleKeyA != "" && titleKeyA == titleKeyB {
+		return true
+	}
+
+	return false
+}
+
 func shouldMergeSessions(a, b map[string]interface{}) bool {
 	if !sessionsCompatible(a, b) {
 		return false
+	}
+
+	if isDeterministicallySameSession(a, b) {
+		return true
 	}
 
 	venueIDA := nestedStringField(a, "venue", "canonical_id")
@@ -379,15 +442,14 @@ func sessionsCompatible(a, b map[string]interface{}) bool {
 	// Guard 2: Concrete different venues (excluding placeholder venue:未定) never merge
 	venueIDA := nestedStringField(a, "venue", "canonical_id")
 	venueIDB := nestedStringField(b, "venue", "canonical_id")
-	if venueIDA != "" && venueIDB != "" && venueIDA != "venue:未定" && venueIDB != "venue:未定" && venueIDA != venueIDB {
+	nameA, nameB := nestedStringField(a, "venue", "name"), nestedStringField(b, "venue", "name")
+	sameVenueName := concreteVenue(nameA) && concreteVenue(nameB) &&
+		(normalizeMatchKey(nameA) == normalizeMatchKey(nameB) || keysOverlap(normalizeMatchKey(nameA), normalizeMatchKey(nameB)))
+	if venueIDA != "" && venueIDB != "" && venueIDA != "venue:未定" && venueIDB != "venue:未定" && venueIDA != venueIDB && !sameVenueName {
 		return false
 	}
-	nameA, nameB := nestedStringField(a, "venue", "name"), nestedStringField(b, "venue", "name")
-	if (venueIDA == "" || venueIDB == "") && concreteVenue(nameA) && concreteVenue(nameB) {
-		a, b := normalizeMatchKey(nameA), normalizeMatchKey(nameB)
-		if a != b && !keysOverlap(a, b) {
-			return false
-		}
+	if (venueIDA == "" || venueIDB == "") && concreteVenue(nameA) && concreteVenue(nameB) && !sameVenueName {
+		return false
 	}
 
 	// Guard 3: Concrete different live start times (>15 min apart) never merge
@@ -400,7 +462,11 @@ func sessionsCompatible(a, b map[string]interface{}) bool {
 				diff = -diff
 			}
 			if diff > 15 {
-				return false
+				canUpgradeTentative := (isTentativeSession(a) && isConcreteTimedSession(b)) ||
+					(isTentativeSession(b) && isConcreteTimedSession(a))
+				if !canUpgradeTentative || !isDeterministicallySameSession(a, b) {
+					return false
+				}
 			}
 		}
 	}
