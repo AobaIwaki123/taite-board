@@ -238,6 +238,25 @@ AI対話時における「コマンドを打つたびに処理が停止するオ
    - このコマンドは、GCS 上の最新 `schedule.json` を取得し、ローカルの `schedule.json` から `promotions` 配列のみを抽出して GCS 側へマージ更新します。
    - 更新の前後で `sessions` 件数が不変であることを検証し、CAS（楽観的ロック）を用いて安全に書き戻します。
 
+---
+
+## 16. 実装・運用中に発見した課題の GitHub Issue 自動起票規約 (Proactive Issue Filing for Autonomous Agent Delegation)
+
+本リポジトリには [.github/workflows/agent-dev.yml](.github/workflows/agent-dev.yml) による Issue ラベル起点の自律エージェント（`agent:plan` -> `taite-planner`、`agent:implement` -> `taite-implementer` + Auto Merge）が稼働しています。この仕組みを最大限に活かすため、作業中に発見したスコープ外の課題は以下のルールで適宜 Issue 化します。
+
+1. **発見した課題の積極的な Issue 起票（会話内メモ放置の禁止）**:
+   - 実装・調査・ショット修正・デバッグの過程で、現在のタスクの直接スコープ外にあるバグ、エッジケース、設計上の考慮漏れ、技術的負債（例: パーサーの年またぎ誤判定、フィルタ除外漏れ、CI のパス条件漏れ、画像重複など）に気づいた場合は、チャット上の口頭メモだけで終わらせず、適宜 `gh issue create` で GitHub Issue を起票します。
+   - 起票前に `gh issue list` で類似・重複する未解決 Issue が存在しないかを確認し、既存 Issue がある場合は新規作成せずコメント追記で情報を補強します。
+2. **自律エージェントが独立着工できる自己完結した Issue 記述**:
+   - 自律エージェントが過去のチャット文脈を参照せずに調査・設計・実装・テストまで完結できるよう、Issue 本文には以下の項目を必ず記載します。
+     - **現象・背景**: 発生した事象、再現手順、一次ソース URL や実データ例
+     - **該当箇所**: 原因または変更対象と推定されるファイルパス・関数名
+     - **期待される挙動・完了条件 (Acceptance Criteria)**: 修正後に満たすべき仕様と非回帰ガード
+     - **検証条件**: 追加すべき回帰テスト・ゴールデンケースおよび `./scripts/verify.sh` 通過条件
+3. **エージェント起動ラベル付与の境界**:
+   - `agent:plan` / `agent:implement` ラベルは `github.actor == github.repository_owner` の条件で Cloud Run Job（Personal Devin Agent）を即時起動します。
+   - ユーザーから明示的なエージェント起動指示がない場合は、勝手に `agent:implement` を付与して無断実行せず、まずは起票した Issue URL と概要をユーザーへ報告し、ラベル付与（`agent:plan` / `agent:implement`）の判断を仰ぎます。明示的な指示がある場合は起票と同時に該当ラベルを付与します。
+
 
 
 
