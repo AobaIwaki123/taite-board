@@ -3,7 +3,7 @@ name: Deploy ribonclock
 on:
   push:
     branches:
-      - release
+      - main
     paths-ignore:
       - k8s/manifests/**
       - k8s/argocd/**
@@ -23,6 +23,7 @@ concurrency:
 permissions:
   contents: write
   packages: write
+  id-token: write
 
 env:
   IMAGE_NAME: ghcr.io/aobaiwaki123/taite-board

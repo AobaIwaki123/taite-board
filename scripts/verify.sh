@@ -9,8 +9,8 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 echo "=== [1/7] Running Go unit tests ==="
 (cd "${ROOT_DIR}" && go test ./...)
 
-echo "=== [2/7] Running repository script unit tests ==="
-(cd "${ROOT_DIR}" && node --test scripts/*.test.mjs)
+echo "=== [2/7] Running repository script and extension unit tests ==="
+(cd "${ROOT_DIR}" && node --test scripts/*.test.mjs apps/extension/*.test.mjs)
 
 echo "=== [3/7] Syncing schedule copies ==="
 "${SCRIPT_DIR}/sync-schedule.sh"

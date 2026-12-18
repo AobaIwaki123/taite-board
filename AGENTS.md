@@ -223,6 +223,46 @@ AI対話時における「コマンドを打つたびに処理が停止するオ
 2. **エッジケース対応時の徹底的なテスト作成**:
    - 新たなエッジケースやバグに対応してパーサー・統合ロジックを修正する場合は、発見した 1 ケースだけの再現テストで完了とせず、**正例（バリエーション複数）・負例・誤爆防止ガード・境界値・ゴールデンフィクスチャ（`internal/resolve/testdata/cases/`）**を網羅的に作り込むこと。
 
+---
+
+## 15. データ正本ガバナンス規約 (Data Source Governance Policy)
+
+1. **本番データの正本管理**:
+   - 本番環境のライブ予定データ（`sessions`）の正本は GCS（`gs://taite-board-data`）に存在します。
+   - クローラーや現場での更新が直接 GCS を更新するため、Git 管理下の `schedule.json` を `gcloud storage cp` 等で丸ごと GCS へ上書きすることは厳禁とします。
+2. **縮小防止ガードの適用**:
+   - `taite gcs push` を実行する際、GCS 上の既存 `schedule.json` の `sessions` 件数よりローカルの `sessions` 件数が減少する場合は、デフォルトでエラー終了します。
+   - 意図的な削除など、どうしても縮小を許可する場合は `--force` フラグを明示的に指定する必要があります。
+3. **広告（promotions）のみの安全な部分更新**:
+   - 広告（`promotions`）のみを本番反映する際は、`sessions` を保護するために専用コマンド `taite gcs sync-promotions` を使用します。
+   - このコマンドは、GCS 上の最新 `schedule.json` を取得し、ローカルの `schedule.json` から `promotions` 配列のみを抽出して GCS 側へマージ更新します。
+   - 更新の前後で `sessions` 件数が不変であることを検証し、CAS（楽観的ロック）を用いて安全に書き戻します。
+
+---
+
+## 16. 実装・運用中に発見した課題の GitHub Issue 自動起票規約 (Proactive Issue Filing for Autonomous Agent Delegation)
+
+本リポジトリには [.github/workflows/agent-dev.yml](.github/workflows/agent-dev.yml) による Issue ラベル起点の自律エージェント（`agent:plan` -> `taite-planner`、`agent:implement` -> `taite-implementer` + Auto Merge）が稼働しています。この仕組みを最大限に活かすため、作業中に発見したスコープ外の課題は以下のルールで適宜 Issue 化します。
+
+1. **発見した課題の積極的な Issue 起票（会話内メモ放置の禁止）**:
+   - 実装・調査・ショット修正・デバッグの過程で、現在のタスクの直接スコープ外にあるバグ、エッジケース、設計上の考慮漏れ、技術的負債（例: パーサーの年またぎ誤判定、フィルタ除外漏れ、CI のパス条件漏れ、画像重複など）に気づいた場合は、チャット上の口頭メモだけで終わらせず、適宜 `gh issue create` で GitHub Issue を起票します。
+   - 起票前に `gh issue list` で類似・重複する未解決 Issue が存在しないかを確認し、既存 Issue がある場合は新規作成せずコメント追記で情報を補強します。
+2. **自律エージェントが独立着工できる自己完結した Issue 記述**:
+   - 自律エージェントが過去のチャット文脈を参照せずに調査・設計・実装・テストまで完結できるよう、Issue 本文には以下の項目を必ず記載します。
+     - **現象・背景**: 発生した事象、再現手順、一次ソース URL や実データ例
+     - **該当箇所**: 原因または変更対象と推定されるファイルパス・関数名
+     - **期待される挙動・完了条件 (Acceptance Criteria)**: 修正後に満たすべき仕様と非回帰ガード
+     - **検証条件**: 追加すべき回帰テスト・ゴールデンケースおよび `./scripts/verify.sh` 通過条件
+3. **エージェント起動ラベルの自動付与（自律委譲の標準化）**:
+   - `agent:plan` / `agent:implement` ラベルは `github.actor == github.repository_owner` の条件で Cloud Run Job（Personal Devin Agent）を即時起動します。
+   - 起票時に確認待ちで止めず、課題の性質に応じて **起票と同時に適切な起動ラベルを自動付与** して自律エージェントへ委譲します。
+     - **原因・スコープ・完了条件が明確なバグ修正、エッジケース対応、小〜中規模の改善**: 起票時に `--label "agent:implement"` を付与し、`taite-implementer` による実装・テスト・PR 作成・Auto Merge まで自律実行させる。
+     - **要件が曖昧、複数案のトレードオフ比較や設計判断が必要な中〜大規模課題**: 起票時に `--label "agent:plan"` を付与し、`taite-planner` に設計案を作成させる。
+   - 起票およびラベル付与が完了したら、起票した Issue URL・付与したラベル・ワークフロー起動状況をユーザーへ簡潔に報告します。
+4. **エージェント生成 PR のトレーサビリティ (`agent:generated` ラベル運用)**:
+   - Personal Devin Agent（`agent-dev.yml`）が作成した PR には、自動で **`agent:generated`** ラベルを付与します。
+   - 後から `gh pr list --label "agent:generated" --state all` でエージェント生成 PR のみを横断抽出し、CI 失敗・デバッグ出力残存・仕様漏れなどの傾向を分析してエージェントのハーネス・プロンプト改善へ還元します。
+
 
 
 

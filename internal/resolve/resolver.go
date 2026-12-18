@@ -209,13 +209,65 @@ func (r *Resolver) resolveSingleWithTime(text string, images []string, refTime t
 			Confidence: 1.0,
 		})
 	} else if m := monthDayDateRegex.FindStringSubmatch(norm); len(m) == 3 {
-		// Default to year 2026 (or refTime year when supplied)
-		year := 2026
-		if !refTime.IsZero() {
-			year = refTime.Year()
-		}
 		month, _ := strconv.Atoi(m[1])
 		day, _ := strconv.Atoi(m[2])
+		year := 2026
+		if !refTime.IsZero() {
+			ref := refTime
+			Y := ref.Year()
+			years := []int{Y - 1, Y, Y + 1}
+
+			type candidateYear struct {
+				year  int
+				score float64
+			}
+			var candidates []candidateYear
+
+			extractedWd := extractWeekday(norm, m[0])
+			expectedWd, hasWd := weekdayMap[extractedWd]
+
+			for _, y := range years {
+				d := time.Date(y, time.Month(month), day, 0, 0, 0, 0, ref.Location())
+				if d.Month() != time.Month(month) || d.Day() != day {
+					continue
+				}
+
+				diffDays := d.Sub(ref).Hours() / 24
+				inRange := diffDays >= -90 && diffDays <= 270
+
+				wdMatch := true
+				if hasWd {
+					wdMatch = (d.Weekday() == expectedWd)
+				}
+
+				score := 0.0
+				if inRange {
+					score += 10.0
+				}
+				if wdMatch {
+					score += 5.0
+				}
+				absDiff := diffDays
+				if absDiff < 0 {
+					absDiff = -absDiff
+				}
+				score += (1000.0 - absDiff) / 10000.0
+
+				candidates = append(candidates, candidateYear{year: y, score: score})
+			}
+
+			if len(candidates) > 0 {
+				best := candidates[0]
+				for _, c := range candidates[1:] {
+					if c.score > best.score {
+						best = c
+					}
+				}
+				year = best.year
+			} else {
+				year = Y
+			}
+		}
 		cand.Date = fmt.Sprintf("%04d-%02d-%02d", year, month, day)
 		evidences = append(evidences, candidate.Evidence{
 			Field:      "date",
@@ -813,4 +865,30 @@ func extractBonusChoiceLines(text, matchLine string) string {
 		}
 	}
 	return strings.Join(choices, " / ")
+}
+
+var (
+	weekdayMap = map[string]time.Weekday{
+		"日": time.Sunday,
+		"月": time.Monday,
+		"火": time.Tuesday,
+		"水": time.Wednesday,
+		"木": time.Thursday,
+		"金": time.Friday,
+		"土": time.Saturday,
+	}
+	weekdayTailRegex = regexp.MustCompile(`^\s*[([（【≪]?([日月火水木金土])`)
+)
+
+func extractWeekday(norm string, match string) string {
+	idx := strings.Index(norm, match)
+	if idx == -1 {
+		return ""
+	}
+	tail := norm[idx+len(match):]
+	m := weekdayTailRegex.FindStringSubmatch(tail)
+	if len(m) == 2 {
+		return m[1]
+	}
+	return ""
 }

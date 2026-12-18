@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>Taite Board X Collector</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <h1>Taite Board Collector</h1>
+    <span id="auth-badge" class="badge badge-muted">未ログイン</span>
+  </header>
+
+  <section id="login-section" class="card">
+    <p class="desc">taite-board 管理者アカウントでログインします（パスワードは保存されません）。</p>
+    <form id="login-form">
+      <label class="field">
+        <span>ユーザー ID</span>
+        <input id="user-id" type="text" autocomplete="username" required />
+      </label>
+      <label class="field">
+        <span>パスワード</span>
+        <input id="password" type="password" autocomplete="current-password" required />
+      </label>
+      <button type="submit" class="btn btn-primary">ログイン</button>
+    </form>
+  </section>
+
+  <section id="main-section" class="card hidden">
+    <div class="row-between">
+      <span id="logged-in-user" class="meta"></span>
+      <button id="logout-btn" type="button" class="btn btn-link">ログアウト</button>
+    </div>
+
+    <div class="toggles">
+      <label class="toggle">
+        <input id="auto-collect" type="checkbox" />
+        <span>対象 X プロフィール閲覧時に自動送信</span>
+      </label>
+      <label class="toggle">
+        <input id="auto-upsert" type="checkbox" />
+        <span>確定可能な告知を自動反映 (auto_upsert)</span>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button id="scan-tab-btn" type="button" class="btn btn-primary">現在のタブから今すぐ送信</button>
+      <button id="open-all-btn" type="button" class="btn btn-secondary">全グループの X を開く</button>
+    </div>
+  </section>
+
+  <p id="status-msg" class="status hidden"></p>
+
+  <section class="card">
+    <h2>直近の送信履歴</h2>
+    <ul id="history-list" class="history"></ul>
+  </section>
+
+  <footer class="footer">
+    <span class="meta">Origin (サーバ設定用):</span>
+    <code id="ext-origin" class="origin-code"></code>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

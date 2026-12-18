@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -16,7 +18,7 @@ import (
 
 func runGCS(args []string) {
 	if len(args) < 1 {
-		fmt.Fprintln(os.Stderr, "Usage: taite gcs <push|pull> [--bucket taite-board-data]")
+		fmt.Fprintln(os.Stderr, "Usage: taite gcs <push|pull|sync-promotions> [--bucket taite-board-data]")
 		os.Exit(1)
 	}
 
@@ -27,7 +29,14 @@ func runGCS(args []string) {
 		defaultBucket = "taite-board-data"
 	}
 	bucket := fsFlags.String("bucket", defaultBucket, "GCS data bucket name")
+
+	var force *bool
+	if sub == "push" {
+		force = fsFlags.Bool("force", false, "Force push even if session count decreases")
+	}
+
 	_ = fsFlags.Parse(args[1:])
+	positional := fsFlags.Args()
 
 	client, err := gcs.NewClientFromEnv()
 	if err != nil {
@@ -44,7 +53,7 @@ func runGCS(args []string) {
 
 	switch sub {
 	case "push":
-		if err := gcsPush(ctx, client, *bucket); err != nil {
+		if err := gcsPush(ctx, client, *bucket, *force); err != nil {
 			fmt.Fprintf(os.Stderr, "GCS push failed: %v\n", err)
 			os.Exit(1)
 		}
@@ -53,13 +62,43 @@ func runGCS(args []string) {
 			fmt.Fprintf(os.Stderr, "GCS pull failed: %v\n", err)
 			os.Exit(1)
 		}
+	case "sync-promotions":
+		if len(positional) < 2 {
+			fmt.Fprintln(os.Stderr, "Usage: taite gcs sync-promotions <local-path> <gcs-object-name> [--bucket taite-board-data]")
+			os.Exit(1)
+		}
+		localPath := positional[0]
+		objectName := positional[1]
+		if err := gcsSyncPromotions(ctx, client, *bucket, localPath, objectName); err != nil {
+			fmt.Fprintf(os.Stderr, "GCS sync-promotions failed: %v\n", err)
+			os.Exit(1)
+		}
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown gcs subcommand: %s (expected push or pull)\n", sub)
+		fmt.Fprintf(os.Stderr, "Unknown gcs subcommand: %s (expected push, pull, or sync-promotions)\n", sub)
 		os.Exit(1)
 	}
 }
 
-func gcsPush(ctx context.Context, store gcs.ObjectStore, bucket string) error {
+type scheduleDoc struct {
+	TargetGroup    json.RawMessage   `json:"target_group,omitempty"`
+	FeaturedMember json.RawMessage   `json:"featured_member,omitempty"`
+	Promotions     json.RawMessage   `json:"promotions,omitempty"`
+	CurrentNextID  string            `json:"current_next_id,omitempty"`
+	Sessions       []json.RawMessage `json:"sessions"`
+	SchemaVersion  int               `json:"schema_version"`
+	GeneratedAt    string            `json:"generated_at"`
+	Timezone       string            `json:"timezone"`
+}
+
+func countSessions(data []byte) (int, error) {
+	var doc scheduleDoc
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return 0, err
+	}
+	return len(doc.Sessions), nil
+}
+
+func gcsPush(ctx context.Context, store gcs.ObjectStore, bucket string, force bool) error {
 	type uploadItem struct {
 		localPath  string
 		objectName string
@@ -94,12 +133,77 @@ func gcsPush(ctx context.Context, store gcs.ObjectStore, bucket string) error {
 		if err != nil {
 			return fmt.Errorf("reading %s: %w", item.localPath, err)
 		}
+
+		if strings.HasSuffix(item.objectName, "schedule.json") {
+			existingData, err := store.GetObject(ctx, bucket, item.objectName)
+			if err == nil {
+				existingCount, err := countSessions(existingData)
+				if err == nil {
+					localCount, err := countSessions(data)
+					if err == nil {
+						if localCount < existingCount && !force {
+							return fmt.Errorf("session count would decrease from %d to %d for %s (use --force to override)", existingCount, localCount, item.objectName)
+						}
+					}
+				}
+			} else if !errors.Is(err, gcs.ErrObjectNotFound) {
+				return fmt.Errorf("checking existing schedule %s: %w", item.objectName, err)
+			}
+		}
+
 		if err := store.PutObject(ctx, bucket, item.objectName, "application/json; charset=utf-8", "no-cache, max-age=0", data); err != nil {
 			return fmt.Errorf("uploading %s -> gs://%s/%s: %w", item.localPath, bucket, item.objectName, err)
 		}
 		fmt.Printf("  ↑ %s -> gs://%s/%s (%d bytes)\n", item.localPath, bucket, item.objectName, len(data))
 	}
 	fmt.Printf("✓ Pushed %d object(s) to gs://%s\n", len(items), bucket)
+	return nil
+}
+
+func gcsSyncPromotions(ctx context.Context, store gcs.ObjectStore, bucket, localPath, objectName string) error {
+	localData, err := os.ReadFile(localPath)
+	if err != nil {
+		return fmt.Errorf("reading local file %s: %w", localPath, err)
+	}
+
+	var localDoc scheduleDoc
+	if err := json.Unmarshal(localData, &localDoc); err != nil {
+		return fmt.Errorf("parsing local file %s: %w", localPath, err)
+	}
+
+	err = gcs.UpdateObjectWithGeneration(ctx, store, bucket, objectName, "application/json; charset=utf-8", "no-cache, max-age=0", 5, func(before []byte) ([]byte, error) {
+		if len(before) == 0 {
+			return nil, fmt.Errorf("GCS object %s not found or empty", objectName)
+		}
+
+		var gcsDoc scheduleDoc
+		if err := json.Unmarshal(before, &gcsDoc); err != nil {
+			return nil, fmt.Errorf("parsing GCS object: %w", err)
+		}
+
+		beforeSessionCount := len(gcsDoc.Sessions)
+
+		gcsDoc.Promotions = localDoc.Promotions
+
+		after, err := json.MarshalIndent(gcsDoc, "", "  ")
+		if err != nil {
+			return nil, fmt.Errorf("marshaling updated GCS object: %w", err)
+		}
+
+		afterSessionCount := len(gcsDoc.Sessions)
+
+		if beforeSessionCount != afterSessionCount {
+			return nil, fmt.Errorf("safety check failed: session count changed from %d to %d during promotions sync", beforeSessionCount, afterSessionCount)
+		}
+
+		return after, nil
+	})
+
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("✓ Successfully synced promotions from %s to gs://%s/%s\n", localPath, bucket, objectName)
 	return nil
 }
 

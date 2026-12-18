@@ -182,7 +182,15 @@ func ApplyAddSession(raw []byte, opts AddSessionOptions) ([]byte, string, error)
 	if opts.RequireMatchForFallback && (strings.HasPrefix(matchTitle, "ライブ") || strings.HasPrefix(matchTitle, "公演予定")) {
 		matchTitle = ""
 	}
-	candidate := map[string]interface{}{"date": opts.Date, "title": matchTitle, "session_name": opts.SessionName, "venue": map[string]interface{}{"canonical_id": opts.VenueCanonicalID, "name": opts.VenueName}, "live": map[string]interface{}{"start_time": opts.LiveStartTime}}
+	candidate := map[string]interface{}{
+		"date":         opts.Date,
+		"title":        matchTitle,
+		"session_name": opts.SessionName,
+		"venue":        map[string]interface{}{"canonical_id": opts.VenueCanonicalID, "name": opts.VenueName},
+		"live":         map[string]interface{}{"start_time": opts.LiveStartTime, "end_time": opts.LiveEndTime},
+		"benefit":      map[string]interface{}{"start_time": opts.BenefitStartTime, "end_time": opts.BenefitEndTime},
+		"ticket":       map[string]interface{}{"url": opts.TicketURL},
+	}
 	type sessionMatch struct {
 		index int
 		data  map[string]interface{}

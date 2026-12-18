@@ -406,3 +406,80 @@ func TestResolve_AdmissionBonusAndTitleGuards_Exhaustive(t *testing.T) {
 		}
 	})
 }
+
+func TestResolve_YearTransition(t *testing.T) {
+	r, err := NewResolver("../../data/curated/entities.json")
+	if err != nil {
+		t.Fatalf("failed to init resolver: %v", err)
+	}
+
+	// 1. 正例: 12月 -> 1月
+	t.Run("positive: Dec to Jan transition", func(t *testing.T) {
+		ref := time.Date(2026, 12, 18, 10, 0, 0, 0, time.Local)
+		tweet := "日付：1/11(月祝)\n会場：SUB TOKYO"
+		cand, _, _ := r.resolveSingleWithTime(tweet, nil, ref)
+		if cand.Date != "2027-01-11" {
+			t.Errorf("expected 2027-01-11, got %s", cand.Date)
+		}
+	})
+
+	// 2. 正例: 11月 -> 2月
+	t.Run("positive: Nov to Feb transition", func(t *testing.T) {
+		ref := time.Date(2026, 11, 20, 10, 0, 0, 0, time.Local)
+		tweet := "日付：2/15(月)\n会場：SUB TOKYO"
+		cand, _, _ := r.resolveSingleWithTime(tweet, nil, ref)
+		if cand.Date != "2027-02-15" {
+			t.Errorf("expected 2027-02-15, got %s", cand.Date)
+		}
+	})
+
+	// 3. 負例: 同月
+	t.Run("negative: same month", func(t *testing.T) {
+		ref := time.Date(2026, 12, 18, 10, 0, 0, 0, time.Local)
+		tweet := "日付：12/25(金)\n会場：SUB TOKYO"
+		cand, _, _ := r.resolveSingleWithTime(tweet, nil, ref)
+		if cand.Date != "2026-12-25" {
+			t.Errorf("expected 2026-12-25, got %s", cand.Date)
+		}
+	})
+
+	// 4. 負例: 直近過去 (お礼ポスト等)
+	t.Run("negative: recent past", func(t *testing.T) {
+		ref := time.Date(2027, 1, 5, 10, 0, 0, 0, time.Local)
+		tweet := "日付：12/28(月)\n会場：SUB TOKYO"
+		cand, _, _ := r.resolveSingleWithTime(tweet, nil, ref)
+		if cand.Date != "2026-12-28" {
+			t.Errorf("expected 2026-12-28, got %s", cand.Date)
+		}
+	})
+
+	// 5. 負例: 年明記
+	t.Run("negative: explicit year", func(t *testing.T) {
+		ref := time.Date(2026, 12, 18, 10, 0, 0, 0, time.Local)
+		tweet := "日付：2026/1/16(金)\n会場：SUB TOKYO"
+		cand, _, _ := r.resolveSingleWithTime(tweet, nil, ref)
+		if cand.Date != "2026-01-16" {
+			t.Errorf("expected 2026-01-16, got %s", cand.Date)
+		}
+	})
+
+	// 6. 境界値: 12/31 -> 1/1
+	t.Run("boundary: Dec 31 to Jan 1", func(t *testing.T) {
+		ref := time.Date(2026, 12, 31, 23, 59, 0, 0, time.Local)
+		tweet := "日付：1/1(金)\n会場：SUB TOKYO"
+		cand, _, _ := r.resolveSingleWithTime(tweet, nil, ref)
+		if cand.Date != "2027-01-01" {
+			t.Errorf("expected 2027-01-01, got %s", cand.Date)
+		}
+	})
+
+	// 7. 境界値: うるう年
+	t.Run("boundary: leap year", func(t *testing.T) {
+		ref := time.Date(2028, 2, 28, 10, 0, 0, 0, time.Local)
+		tweet := "日付：2/29(火)\n会場：SUB TOKYO"
+		cand, _, _ := r.resolveSingleWithTime(tweet, nil, ref)
+		if cand.Date != "2028-02-29" {
+			t.Errorf("expected 2028-02-29, got %s", cand.Date)
+		}
+	})
+}

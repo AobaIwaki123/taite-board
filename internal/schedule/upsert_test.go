@@ -406,3 +406,136 @@ func TestXPostOverwritesRoughTimeTreeTitleAndTimeTreeCannotRevertIt(t *testing.T
 		t.Fatalf("placeholder X title must not clobber TimeTree concrete title, got %q", doc.Sessions[0].Title)
 	}
 }
+
+func TestUpsertTentativeToConcreteTime(t *testing.T) {
+	// 1. Positive Case: Tentative session with start_time only -> updated with concrete times because of same ticket URL
+	raw := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{
+		"id":"20261227-1",
+		"date":"2026-12-27",
+		"title":"IDOL PRIME -powered by gekimori- Vol.15",
+		"venue":{"canonical_id":"venue:日暮里ネコシアター","name":"日暮里ネコシアター"},
+		"live":{"start_time":"10:00","end_time":""},
+		"benefit":{"type":"並行","start_time":"--:--","end_time":""},
+		"ticket":{"platform":"LivePocket","url":"https://livepocket.jp/e/iprime_15"}
+	}]}`)
+
+	opts := AddSessionOptions{
+		Date:             "2026-12-27",
+		Title:            "IDOL PRIME -powered by gekimori- Vol.15",
+		VenueName:        "日暮里ネコシアター",
+		VenueCanonicalID: "venue:日暮里ネコシアター",
+		LiveStartTime:    "17:05",
+		LiveEndTime:      "17:35",
+		BenefitStartTime: "17:45",
+		BenefitEndTime:   "18:45",
+		TicketURL:        "https://livepocket.jp/e/iprime_15",
+	}
+
+	out, id, err := ApplyAddSession(raw, opts)
+	if err != nil {
+		t.Fatalf("failed to apply add session: %v", err)
+	}
+	if id != "20261227-1" {
+		t.Fatalf("expected to merge into 20261227-1, got %s", id)
+	}
+
+	var doc struct {
+		Sessions []struct {
+			ID   string `json:"id"`
+			Live struct {
+				StartTime string `json:"start_time"`
+				EndTime   string `json:"end_time"`
+			} `json:"live"`
+			Benefit struct {
+				StartTime string `json:"start_time"`
+				EndTime   string `json:"end_time"`
+			} `json:"benefit"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 1 {
+		t.Fatalf("expected 1 session, got %d", len(doc.Sessions))
+	}
+	s := doc.Sessions[0]
+	if s.Live.StartTime != "17:05" || s.Live.EndTime != "17:35" || s.Benefit.StartTime != "17:45" || s.Benefit.EndTime != "18:45" {
+		t.Fatalf("unexpected merged times: %+v", s)
+	}
+
+	// 2. Negative Case: Distinct session labels (1部 vs 2部) must NOT merge even with same ticket URL
+	raw2 := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{
+		"id":"20261227-1",
+		"date":"2026-12-27",
+		"title":"IDOL PRIME -powered by gekimori- Vol.15",
+		"session_name":"1部",
+		"venue":{"canonical_id":"venue:日暮里ネコシアター","name":"日暮里ネコシアター"},
+		"live":{"start_time":"10:00","end_time":""},
+		"benefit":{"type":"並行","start_time":"--:--","end_time":""},
+		"ticket":{"platform":"LivePocket","url":"https://livepocket.jp/e/iprime_15"}
+	}]}`)
+
+	opts2 := AddSessionOptions{
+		Date:             "2026-12-27",
+		Title:            "IDOL PRIME -powered by gekimori- Vol.15",
+		SessionName:      "2部",
+		VenueName:        "日暮里ネコシアター",
+		VenueCanonicalID: "venue:日暮里ネコシアター",
+		LiveStartTime:    "17:05",
+		LiveEndTime:      "17:35",
+		BenefitStartTime: "17:45",
+		BenefitEndTime:   "18:45",
+		TicketURL:        "https://livepocket.jp/e/iprime_15",
+	}
+
+	out2, id2, err := ApplyAddSession(raw2, opts2)
+	if err != nil {
+		t.Fatalf("failed to apply add session: %v", err)
+	}
+	if id2 != "20261227-2" {
+		t.Fatalf("expected to create new session 20261227-2, got %s", id2)
+	}
+	if err := json.Unmarshal(out2, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 2 {
+		t.Fatalf("expected 2 sessions, got %d", len(doc.Sessions))
+	}
+
+	// 3. Negative Case: Different venues must NOT merge even with same ticket URL
+	raw3 := []byte(`{"schema_version":1,"timezone":"Asia/Tokyo","sessions":[{
+		"id":"20261227-1",
+		"date":"2026-12-27",
+		"title":"IDOL PRIME -powered by gekimori- Vol.15",
+		"venue":{"canonical_id":"venue:日暮里ネコシアター","name":"日暮里ネコシアター"},
+		"live":{"start_time":"10:00","end_time":""},
+		"benefit":{"type":"並行","start_time":"--:--","end_time":""},
+		"ticket":{"platform":"LivePocket","url":"https://livepocket.jp/e/iprime_15"}
+	}]}`)
+
+	opts3 := AddSessionOptions{
+		Date:             "2026-12-27",
+		Title:            "IDOL PRIME -powered by gekimori- Vol.15",
+		VenueName:        "渋谷VIDENT",
+		VenueCanonicalID: "venue:渋谷vident",
+		LiveStartTime:    "17:05",
+		LiveEndTime:      "17:35",
+		BenefitStartTime: "17:45",
+		BenefitEndTime:   "18:45",
+		TicketURL:        "https://livepocket.jp/e/iprime_15",
+	}
+
+	out3, id3, err := ApplyAddSession(raw3, opts3)
+	if err != nil {
+		t.Fatalf("failed to apply add session: %v", err)
+	}
+	if id3 != "20261227-2" {
+		t.Fatalf("expected to create new session 20261227-2, got %s", id3)
+	}
+	if err := json.Unmarshal(out3, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 2 {
+		t.Fatalf("expected 2 sessions, got %d", len(doc.Sessions))
+	}
+}

@@ -158,3 +158,36 @@ https://ticketdive.com/event/VyebhDsTYgTZU6uQYfxc`
 		t.Errorf("expected ticket URL and 3 price tiers, got url=%q prices=%+v", cand.TicketURL, cand.TicketPrices)
 	}
 }
+
+func TestResolveMulti_YearRolloverAcrossDecemberAndJanuary(t *testing.T) {
+	r, err := NewResolver("")
+	if err != nil {
+		t.Fatalf("NewResolver failed: %v", err)
+	}
+
+	text := `年末年始のライブまとめ！
+
+①『年末スペシャル』
+日付：12/28（月）
+会場：渋谷RING
+出演：18:00-18:20
+特典会：18:30-19:30
+
+②『Girls Face in SUB』
+日付：1/11（月）
+会場：SUB TOKYO
+出演：13:00-13:20
+特典会：13:30-14:30`
+
+	ref := time.Date(2026, 12, 18, 22, 0, 0, 0, time.FixedZone("JST", 9*3600))
+	cands, _, _ := r.ResolveMulti(text, []string{"img1.jpg", "img2.jpg"}, WithReferenceTime(ref))
+	if len(cands) != 2 {
+		t.Fatalf("expected 2 candidates, got %d", len(cands))
+	}
+	if cands[0].Date != "2026-12-28" {
+		t.Errorf("expected event 1 date 2026-12-28, got %q", cands[0].Date)
+	}
+	if cands[1].Date != "2027-01-11" {
+		t.Errorf("expected event 2 date 2027-01-11 (next year rollover), got %q", cands[1].Date)
+	}
+}
