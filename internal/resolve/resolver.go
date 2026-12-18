@@ -867,15 +867,18 @@ func extractBonusChoiceLines(text, matchLine string) string {
 	return strings.Join(choices, " / ")
 }
 
-var weekdayMap = map[string]time.Weekday{
-	"日": time.Sunday,
-	"月": time.Monday,
-	"火": time.Tuesday,
-	"水": time.Wednesday,
-	"木": time.Thursday,
-	"金": time.Friday,
-	"土": time.Saturday,
-}
+var (
+	weekdayMap = map[string]time.Weekday{
+		"日": time.Sunday,
+		"月": time.Monday,
+		"火": time.Tuesday,
+		"水": time.Wednesday,
+		"木": time.Thursday,
+		"金": time.Friday,
+		"土": time.Saturday,
+	}
+	weekdayTailRegex = regexp.MustCompile(`^\s*[([（【≪]?([日月火水木金土])`)
+)
 
 func extractWeekday(norm string, match string) string {
 	idx := strings.Index(norm, match)
@@ -883,8 +886,7 @@ func extractWeekday(norm string, match string) string {
 		return ""
 	}
 	tail := norm[idx+len(match):]
-	rx := regexp.MustCompile(`^\s*[([（【≪]?([日月火水木金土])`)
-	m := rx.FindStringSubmatch(tail)
+	m := weekdayTailRegex.FindStringSubmatch(tail)
 	if len(m) == 2 {
 		return m[1]
 	}
