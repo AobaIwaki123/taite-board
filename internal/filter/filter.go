@@ -147,7 +147,12 @@ func Evaluate(post *raw.Post, rules FilterRules, existingFingerprints map[string
 				break
 			}
 		}
-		if !hasTarget {
+		// Check for specific live announcement structure as an alternative to target keywords
+		hasLiveStructure := (strings.Contains(post.Text, "開場") || strings.Contains(post.Text, "開演")) &&
+			strings.Contains(post.Text, "会場") &&
+			(strings.Contains(post.Text, "チケット") || strings.Contains(post.Text, "お目当て特典") || strings.Contains(post.Text, "特典"))
+
+		if !hasTarget && !hasLiveStructure {
 			return FilterResult{
 				Passed:      false,
 				Stage:       StageTarget,

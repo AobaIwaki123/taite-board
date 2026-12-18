@@ -395,3 +395,129 @@ func TestLoadRulesForGroup(t *testing.T) {
 		t.Errorf("expected 'ドリキス' in dollykiss target keywords, got: %v", dollyRules.TargetKeywords)
 	}
 }
+
+func TestEvaluate_LiveAnnouncementStructure(t *testing.T) {
+	rules := DefaultRules
+	now := time.Now()
+
+	// Positive Case 1: KAWAII PARTY X'mas!! (No target keywords, but has live structure)
+	postPositive1 := &raw.Post{
+		Source:   "x",
+		SourceID: "2133864872014405798",
+		Text: `『KAWAII PARTY X’mas!!』
+
+日付：12/26(土)
+会場：渋谷RING
+開場 / 開演：10:30 / 10:45
+※変更の可能性あり
+
+チケット
+前方エリア：¥4,000
+通常エリア：¥2,500
+当日券：各チケット+¥1,000
+※各チケット+1D
+
+お目当て特典：下記3つの中から選択
+1 10秒動画券（複数使用可）
+2 写真+30秒トーク（複数使用不可）
+3 券5枚=集合写真/券10枚=私物サイン
+新規特典：写真+30秒トーク(x6人)
+
+下記リンクにてチケット販売中！
+https://ticketdive.com/event/KP_1226`,
+		Images:    []string{"https://pbs.twimg.com/media/HZzyZQ1bwAAvPpk.jpg?name=orig"},
+		FetchedAt: now.Format(time.RFC3339),
+	}
+
+	res1 := Evaluate(postPositive1, rules, nil, now)
+	if !res1.Passed {
+		t.Errorf("expected postPositive1 to pass, got rejected: %s", res1.Reason)
+	}
+
+	// Positive Case 2: NEO IDOLEGION FREELIVE Vol 155 (No target keywords, but has live structure)
+	postPositive2 := &raw.Post{
+		Source:   "x",
+		SourceID: "2133479816061948182",
+		Text: `『NEO IDOLEGION FREELIVE Vol 155』クリスマススペシャル
+
+日付：12/23(水)
+会場：新宿DHNoA
+開場 / 開演：13:05 / 13:20
+
+チケット
+最優先エリア：¥5,000
+前方エリア：¥2,000
+一般エリア：¥0
+当日券：各チケット+¥500
+※各チケット+1D（¥700）
+
+お目当て特典：下記3つの中から選択
+1 10秒動画券（複数使用可）
+2 写真+30秒トーク（複数使用不可）
+3 券5枚=集合写真/券10枚=私物サイン
+新規特典：写真+30秒トーク(x6人)
+
+下記リンクにてチケット販売中！
+https://ticketdive.com/event/idolegion155`,
+		Images:    []string{"https://pbs.twimg.com/media/HZudIS5aQAAPWEc.jpg?name=orig"},
+		FetchedAt: now.Format(time.RFC3339),
+	}
+
+	res2 := Evaluate(postPositive2, rules, nil, now)
+	if !res2.Passed {
+		t.Errorf("expected postPositive2 to pass, got rejected: %s", res2.Reason)
+	}
+
+	// Negative Case 1: Everyday chatter (No target keywords, no live structure)
+	postNegativeChatter := &raw.Post{
+		Source:   "x",
+		SourceID: "9001",
+		Text:     "今日はタピオカを飲みました！とても美味しかったです！",
+		Images:    []string{"https://pbs.twimg.com/media/sample.jpg"},
+		FetchedAt: now.Format(time.RFC3339),
+	}
+	resNeg1 := Evaluate(postNegativeChatter, rules, nil, now)
+	if resNeg1.Passed {
+		t.Errorf("expected postNegativeChatter to be rejected, but passed")
+	}
+	if resNeg1.Stage != StageTarget {
+		t.Errorf("expected StageTarget, got %s", resNeg1.Stage)
+	}
+
+	// Negative Case 2: Goods sales announcement (Has ticket, but no open/start or venue)
+	postNegativeGoods := &raw.Post{
+		Source:   "x",
+		SourceID: "9002",
+		Text: `生誕記念グッズのオンライン販売を開始しました！
+アクリルキーホルダーやTシャツなど盛りだくさんです。
+ぜひチェックしてください！`,
+		Images:    []string{"https://pbs.twimg.com/media/sample.jpg"},
+		FetchedAt: now.Format(time.RFC3339),
+	}
+	resNeg2 := Evaluate(postNegativeGoods, rules, nil, now)
+	if resNeg2.Passed {
+		t.Errorf("expected postNegativeGoods to be rejected, but passed")
+	}
+	if resNeg2.Stage != StageTarget {
+		t.Errorf("expected StageTarget, got %s", resNeg2.Stage)
+	}
+
+	// Negative Case 3: Thank you post (No target keywords, no live structure)
+	postNegativeThanks := &raw.Post{
+		Source:   "x",
+		SourceID: "9003",
+		Text: `本日はライブにお越しいただきありがとうございました！
+皆さんの声援がとても嬉しかったです。またお会いしましょう！`,
+		Images:    []string{"https://pbs.twimg.com/media/sample.jpg"},
+		FetchedAt: now.Format(time.RFC3339),
+	}
+	resNeg3 := Evaluate(postNegativeThanks, rules, nil, now)
+	// Note: "ありがとうございました" contains "ありがとうございま" which is in ExcludeKeywords,
+	// so it should be rejected by StageExclude.
+	if resNeg3.Passed {
+		t.Errorf("expected postNegativeThanks to be rejected, but passed")
+	}
+	if resNeg3.Stage != StageExclude {
+		t.Errorf("expected StageExclude, got %s", resNeg3.Stage)
+	}
+}
