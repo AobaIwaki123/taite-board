@@ -47,6 +47,8 @@ function renderHistory(items) {
   }
 }
 
+let cachedGroups = [];
+
 async function refreshUI() {
   const state = await chrome.runtime.sendMessage({ type: 'GET_POPUP_STATE' });
   if (!state || !state.ok) {
@@ -54,6 +56,7 @@ async function refreshUI() {
     return;
   }
 
+  cachedGroups = Array.isArray(state.groups) ? state.groups : [];
   el.extOrigin.textContent = state.extensionOrigin || '';
   el.autoCollect.checked = Boolean(state.settings?.autoCollect);
   el.autoUpsert.checked = Boolean(state.settings?.autoUpsert);
@@ -112,30 +115,127 @@ async function onToggleChanged() {
 el.autoCollect.addEventListener('change', onToggleChanged);
 el.autoUpsert.addEventListener('change', onToggleChanged);
 
+function runAutoScrollInPage(targetGroupId, targetAccount, totalSteps) {
+  if (globalThis.__taiteAutoScrolling) {
+    return { started: false, busy: true };
+  }
+  globalThis.__taiteAutoScrolling = true;
+
+  const cleanTarget = String(targetAccount || '').replace(/^@/, '').trim();
+  const targetLower = cleanTarget.toLowerCase();
+  const statusRe = /^\/([A-Za-z0-9_]+)\/status\/(\d+)(?:\/.*)?$/;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const collected = new Map();
+
+  const harvest = () => {
+    const anchors = document.querySelectorAll('article a[href*="/status/"]');
+    for (const a of anchors) {
+      if (!a.querySelector('time')) continue;
+      const href = a.getAttribute('href') || '';
+      let pathname = '';
+      try {
+        const u = new URL(href, 'https://x.com');
+        if (u.hostname !== 'x.com' && u.hostname !== 'www.x.com' && u.hostname !== 'twitter.com') continue;
+        pathname = u.pathname;
+      } catch {
+        continue;
+      }
+      const m = statusRe.exec(pathname);
+      if (!m || m[1].toLowerCase() !== targetLower) continue;
+      const statusId = m[2];
+      if (!collected.has(statusId)) {
+        collected.set(statusId, `https://x.com/${cleanTarget}/status/${statusId}`);
+      }
+    }
+  };
+
+  (async () => {
+    let stagnant = 0;
+    try {
+      harvest();
+      for (let i = 0; i < totalSteps; i++) {
+        const beforeCount = collected.size;
+        const beforeY = window.scrollY;
+        window.scrollBy({ top: 1500, behavior: 'smooth' });
+        await sleep(1200);
+        harvest();
+        const moved = Math.abs(window.scrollY - beforeY) > 20;
+        const grew = collected.size > beforeCount;
+        if (!moved && !grew) {
+          stagnant++;
+          if (stagnant >= 2) break;
+        } else {
+          stagnant = 0;
+        }
+      }
+      const urls = Array.from(collected.values());
+      if (urls.length > 0) {
+        await chrome.runtime.sendMessage({
+          type: 'SUBMIT_URLS',
+          groupId: targetGroupId,
+          xAccount: cleanTarget,
+          urls,
+          manual: true,
+        });
+      }
+    } catch {
+      // Ignore transient tab unload errors
+    } finally {
+      globalThis.__taiteAutoScrolling = false;
+    }
+  })();
+
+  return { started: true, busy: false };
+}
+
+function matchGroupFromTabURL(rawUrl, groups) {
+  try {
+    const u = new URL(rawUrl || '');
+    if (u.hostname !== 'x.com' && u.hostname !== 'www.x.com') return null;
+    const m = /^\/([A-Za-z0-9_]+)(?:\/media)?\/?$/.exec(u.pathname);
+    if (!m) return null;
+    const lower = m[1].toLowerCase();
+    for (const g of groups || []) {
+      if (g && g.xAccount && g.xAccount.replace(/^@/, '').trim().toLowerCase() === lower) {
+        return g;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 el.autoScrollBtn.addEventListener('click', async () => {
   el.autoScrollBtn.disabled = true;
   showStatus('自動スクロールを開始中...', false);
   try {
-    const res = await chrome.runtime.sendMessage({
-      type: 'TRIGGER_AUTO_SCROLL_COLLECT',
-      steps: 6,
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const activeTab = tabs[0];
+    if (!activeTab || typeof activeTab.id !== 'number') {
+      showStatus('アクティブなタブが見つかりません', true);
+      return;
+    }
+    const target = matchGroupFromTabURL(activeTab.url, cachedGroups);
+    if (!target) {
+      showStatus(`登録済みグループの X プロフィールページではありません (${activeTab.url || 'unknown'})`, true);
+      return;
+    }
+
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      func: runAutoScrollInPage,
+      args: [target.groupId, target.xAccount, 6],
     });
-    if (!res || !res.ok) {
-      showStatus(res?.error || '自動スクロールに失敗しました（X タブを 1 回リロードして再試行してください）', true);
-      return;
-    }
-    if (!res.matched) {
-      showStatus('登録済みグループの X プロフィールページではありません', true);
-      return;
-    }
-    if (res.busy) {
+    const outcome = results && results[0] ? results[0].result : null;
+    if (outcome && outcome.busy) {
       showStatus('すでに自動スクロールを実行中です', false);
       return;
     }
-    showStatus(`${res.groupId}: 自動スクロールを開始しました（約 8 秒かけて収集・送信します。さらに下を取る場合は完了後に再度クリック）`, false);
+    showStatus(`${target.groupId}: 自動スクロールを開始しました（約 8 秒かけて収集・送信します。さらに下を取る場合は完了後に再度クリック）`, false);
     setTimeout(refreshUI, 9500);
   } catch (err) {
-    showStatus(`通信エラー: ${err?.message || String(err)}`, true);
+    showStatus(`実行エラー: ${err?.message || String(err)}`, true);
   } finally {
     el.autoScrollBtn.disabled = false;
   }
