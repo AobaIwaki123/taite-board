@@ -1070,10 +1070,70 @@ func hostMatchesRequest(rawURL string, allowedHosts []string) bool {
 	return false
 }
 
+func getAllowedExtensionOrigins() []string {
+	val := os.Getenv("ALLOWED_EXTENSION_ORIGINS")
+	if val == "" {
+		return nil
+	}
+	var list []string
+	for _, part := range strings.Split(val, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if strings.Contains(part, "*") {
+			continue // ワイルドカード指定は許可しない
+		}
+		list = append(list, part)
+	}
+	return list
+}
+
+func isAllowedExtensionRequest(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return false
+	}
+	allowed := getAllowedExtensionOrigins()
+	matched := false
+	for _, o := range allowed {
+		if origin == o {
+			matched = true
+			break
+		}
+	}
+	if !matched {
+		return false
+	}
+
+	// Cookie ヘッダを含まないこと
+	if r.Header.Get("Cookie") != "" {
+		return false
+	}
+
+	// Authorization: Bearer <token> ヘッダを持つ
+	auth := r.Header.Get("Authorization")
+	if strings.HasPrefix(auth, "Bearer ") {
+		return true
+	}
+
+	// または パスが /api/sync/login または /api/sync/refresh
+	path := r.URL.Path
+	if path == "/api/sync/login" || path == "/api/sync/refresh" {
+		return true
+	}
+
+	return false
+}
+
 func withCSRFSameOriginProtection(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if isAllowedExtensionRequest(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
