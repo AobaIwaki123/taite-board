@@ -324,9 +324,61 @@ func hasAdmissionBonusKeywords(s string) bool {
 	return false
 }
 
+func normalizeTicketURL(u string) string {
+	u = strings.ToLower(strings.TrimSpace(u))
+	u = strings.TrimPrefix(u, "https://")
+	u = strings.TrimPrefix(u, "http://")
+	u = strings.TrimPrefix(u, "www.")
+	return u
+}
+
+func isTentativeSession(s map[string]interface{}) bool {
+	liveEnd := nestedStringField(s, "live", "end_time")
+	benefitStart := nestedStringField(s, "benefit", "start_time")
+	benefitEnd := nestedStringField(s, "benefit", "end_time")
+	sessionName := stringField(s, "session_name")
+	return sessionName == "" && (liveEnd == "" || liveEnd == "--:--") && (benefitStart == "" || benefitStart == "--:--") && (benefitEnd == "" || benefitEnd == "--:--")
+}
+
+func isDeterministicallySameSession(a, b map[string]interface{}) bool {
+	ticketURLA := nestedStringField(a, "ticket", "url")
+	ticketURLB := nestedStringField(b, "ticket", "url")
+	if ticketURLA != "" && ticketURLB != "" && normalizeTicketURL(ticketURLA) == normalizeTicketURL(ticketURLB) {
+		return true
+	}
+
+	titleKeyA := normalizeMatchKey(stringField(a, "title"))
+	titleKeyB := normalizeMatchKey(stringField(b, "title"))
+	venueIDA := nestedStringField(a, "venue", "canonical_id")
+	venueIDB := nestedStringField(b, "venue", "canonical_id")
+	venueNameA := nestedStringField(a, "venue", "name")
+	venueNameB := nestedStringField(b, "venue", "name")
+
+	sameVenue := false
+	if venueIDA != "" && venueIDA != "venue:未定" && venueIDA == venueIDB {
+		sameVenue = true
+	} else if venueNameA != "" && venueNameA != "未定" && venueNameA != "告知待ち" {
+		normA := normalizeMatchKey(venueNameA)
+		normB := normalizeMatchKey(venueNameB)
+		if normA != "" && (normA == normB || keysOverlap(normA, normB)) {
+			sameVenue = true
+		}
+	}
+
+	if sameVenue && titleKeyA != "" && titleKeyA == titleKeyB {
+		return true
+	}
+
+	return false
+}
+
 func shouldMergeSessions(a, b map[string]interface{}) bool {
 	if !sessionsCompatible(a, b) {
 		return false
+	}
+
+	if isDeterministicallySameSession(a, b) {
+		return true
 	}
 
 	venueIDA := nestedStringField(a, "venue", "canonical_id")
@@ -400,7 +452,15 @@ func sessionsCompatible(a, b map[string]interface{}) bool {
 				diff = -diff
 			}
 			if diff > 15 {
-				return false
+				isTentativeA := isTentativeSession(a)
+				isTentativeB := isTentativeSession(b)
+				isSame := isDeterministicallySameSession(a, b)
+				fmt.Printf("DEBUG: diff=%d, isTentativeA=%v, isTentativeB=%v, isSame=%v, a=%+v, b=%+v\n", diff, isTentativeA, isTentativeB, isSame, a, b)
+				if (isTentativeA || isTentativeB) && isSame {
+					// Bypass 15-minute guard
+				} else {
+					return false
+				}
 			}
 		}
 	}

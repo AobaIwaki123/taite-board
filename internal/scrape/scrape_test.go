@@ -501,3 +501,94 @@ func TestRunner_MultiEventPostAutoUpsertSplitsSessionsAndImages(t *testing.T) {
 		t.Errorf("expected last 2 images on event 2, got %+v", doc.Sessions[1].Images)
 	}
 }
+
+func TestRunner_AutoUpsertTentativeToConcreteTime(t *testing.T) {
+	tmp := t.TempDir()
+	statePath := filepath.Join(tmp, "scrape_state.json")
+	schedPath := filepath.Join(tmp, "schedule.json")
+	now := time.Date(2026, 12, 15, 11, 0, 0, 0, time.FixedZone("JST", 9*3600))
+
+	initialSched := `{
+		"schema_version": 1,
+		"timezone": "Asia/Tokyo",
+		"generated_at": "2026-12-15T00:00:00Z",
+		"target_group": {"name": "リボンクロック"},
+		"sessions": [
+			{
+				"id": "20261227-1",
+				"date": "2026-12-27",
+				"title": "IDOL PRIME -powered by gekimori- Vol.15",
+				"venue": {"canonical_id": "venue:日暮里ネコシアター", "name": "日暮里ネコシアター"},
+				"live": {"start_time": "10:00", "end_time": ""},
+				"benefit": {"type": "並行", "start_time": "--:--", "end_time": ""},
+				"ticket": {"platform": "LivePocket", "url": "https://livepocket.jp/e/iprime_15"}
+			}
+		]
+	}`
+	if err := os.WriteFile(schedPath, []byte(initialSched), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	runner, _ := NewRunner("")
+	src := &URLListSource{
+		URLs: []string{"https://x.com/Ribbon_Clock/status/2132792787569459648"},
+		Fetcher: &stubPostFetcher{
+			posts: map[string]*raw.Post{
+				"https://x.com/Ribbon_Clock/status/2132792787569459648": {
+					Source:    "x",
+					SourceID:  "2132792787569459648",
+					URL:       "https://x.com/Ribbon_Clock/status/2132792787569459648",
+					Text:      "🎀『IDOL PRIME -powered by gekimori- Vol.15』🎀\n\n🗓️日付：12/27（日）\n🎪会場：日暮里ネコシアター\n🎤出演：17:05-17:35\n📸特典会：17:45-18:45（並行A）\n\n🎟️チケット\nhttp://livepocket.jp/e/iprime_15",
+					Images:    []string{"https://pbs.twimg.com/media/HZkm4k9a8AAGuIN.jpg?name=orig"},
+					FetchedAt: now.Format(time.RFC3339),
+				},
+			},
+		},
+	}
+
+	report, err := runner.Run(context.Background(), RunOptions{
+		Group:      "ribonclock",
+		Source:     src,
+		State:      &FileStateStore{Path: statePath},
+		Schedule:   &FileScheduleAccessor{Path: schedPath},
+		AutoUpsert: true,
+		NowFunc:    func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if report.AutoUpsertedCount != 1 {
+		t.Fatalf("expected 1 auto_upserted, got %+v", report)
+	}
+
+	updated, err := os.ReadFile(schedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Sessions []struct {
+			ID   string `json:"id"`
+			Live struct {
+				StartTime string `json:"start_time"`
+				EndTime   string `json:"end_time"`
+			} `json:"live"`
+			Benefit struct {
+				StartTime string `json:"start_time"`
+				EndTime   string `json:"end_time"`
+			} `json:"benefit"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(updated, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 1 {
+		t.Fatalf("expected 1 session, got %d", len(doc.Sessions))
+	}
+	s := doc.Sessions[0]
+	if s.ID != "20261227-1" {
+		t.Fatalf("expected to merge into 20261227-1, got %s", s.ID)
+	}
+	if s.Live.StartTime != "17:05" || s.Live.EndTime != "17:35" || s.Benefit.StartTime != "17:45" || s.Benefit.EndTime != "18:45" {
+		t.Fatalf("unexpected merged times: %+v", s)
+	}
+}
