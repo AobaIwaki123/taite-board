@@ -11,6 +11,7 @@ const el = {
   logoutBtn: document.getElementById('logout-btn'),
   autoCollect: document.getElementById('auto-collect'),
   autoUpsert: document.getElementById('auto-upsert'),
+  autoScrollBtn: document.getElementById('auto-scroll-btn'),
   scanTabBtn: document.getElementById('scan-tab-btn'),
   openAllBtn: document.getElementById('open-all-btn'),
   statusMsg: document.getElementById('status-msg'),
@@ -110,6 +111,33 @@ async function onToggleChanged() {
 
 el.autoCollect.addEventListener('change', onToggleChanged);
 el.autoUpsert.addEventListener('change', onToggleChanged);
+
+el.autoScrollBtn.addEventListener('click', async () => {
+  el.autoScrollBtn.disabled = true;
+  showStatus('自動スクロールしながら数十件分を収集中（約 8 秒）...', false);
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: 'TRIGGER_AUTO_SCROLL_COLLECT',
+      steps: 6,
+    });
+    if (!res || !res.ok) {
+      showStatus(res?.error || '自動スクロールに失敗しました（対象グループの X ページで実行してください）', true);
+      return;
+    }
+    if (!res.matched) {
+      showStatus('登録済みグループの X プロフィールページではありません', true);
+      return;
+    }
+    if (res.busy) {
+      showStatus('すでに自動スクロールを実行中です', false);
+      return;
+    }
+    showStatus(`${res.groupId}: ${res.stepsDone} 回スクロールして ${res.count} 件を検出・送信中（さらに下を取る場合は再度クリック）`, false);
+    setTimeout(refreshUI, 2500);
+  } finally {
+    el.autoScrollBtn.disabled = false;
+  }
+});
 
 el.scanTabBtn.addEventListener('click', async () => {
   showStatus('現在のタブから抽出・送信中...', false);

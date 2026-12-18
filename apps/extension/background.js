@@ -6,6 +6,10 @@ const API_BASE = 'https://ribonclock.iorin.net';
 const GROUPS_CACHE_TTL_MS = 60 * 60 * 1000;
 const MAX_SENT_IDS_PER_GROUP = 200;
 const MAX_HISTORY_ITEMS = 20;
+const SUBMIT_CHUNK_SIZE = 10;
+
+// Serialize concurrent SUBMIT_URLS calls within an active worker lifetime to prevent GCS CAS 422 races.
+let submitChain = Promise.resolve();
 
 const STORAGE_KEYS = {
   REFRESH_TOKEN: 'taite_refresh_token',
@@ -182,6 +186,13 @@ async function appendHistory(entry) {
 }
 
 async function handleSubmitURLs(message) {
+  const run = async () => handleSubmitURLsSerialized(message);
+  const next = submitChain.then(run, run);
+  submitChain = next.catch(() => {});
+  return next;
+}
+
+async function handleSubmitURLsSerialized(message) {
   const extractor = globalThis.TaiteExtractor;
   const groups = await fetchGroupsRegistry(false);
   const targetGroup = groups.find((g) => g.groupId === message.groupId);
@@ -222,7 +233,7 @@ async function handleSubmitURLs(message) {
     return { ok: true, submitted: 0, reason: 'all_already_sent' };
   }
 
-  const toSend = unsent.length > 0 ? unsent : validatedEntries.slice(0, 10);
+  const toSend = unsent.length > 0 ? unsent : validatedEntries;
   const settings = await getSettings();
 
   // Check authentication before posting
@@ -233,44 +244,58 @@ async function handleSubmitURLs(message) {
     return { ok: false, error: 'Not logged in' };
   }
 
+  const chunks = extractor.chunkArray(toSend, SUBMIT_CHUNK_SIZE);
+  let totalUpserted = 0;
+  let totalStaged = 0;
+  let totalSkipped = 0;
+  let sentCount = 0;
+
   try {
-    const report = await authenticatedPost('/api/admin/scrape/run', {
-      group: targetGroup.groupId,
-      urls: toSend.map((e) => e.url),
-      auto_upsert: Boolean(settings.autoUpsert),
-      ignore_checkpoint: true,
-    });
+    for (const chunk of chunks) {
+      const report = await authenticatedPost('/api/admin/scrape/run', {
+        group: targetGroup.groupId,
+        urls: chunk.map((e) => e.url),
+        auto_upsert: Boolean(settings.autoUpsert),
+        ignore_checkpoint: true,
+      });
+      sentCount += chunk.length;
+      totalUpserted += Number(report.auto_upserted_count || 0);
+      totalStaged += Number(report.staged_count || 0);
+      totalSkipped += Number(report.skipped_count || 0);
+    }
 
     sentMap[targetGroup.groupId] = nextSentIds;
     await chrome.storage.local.set({ [STORAGE_KEYS.SENT_IDS]: sentMap });
 
-    const upserted = Number(report.auto_upserted_count || 0);
-    const staged = Number(report.staged_count || 0);
-    const skipped = Number(report.skipped_count || 0);
-
-    if (upserted > 0 || staged > 0) {
-      await chrome.action.setBadgeText({ text: `+${upserted + staged}` });
+    if (totalUpserted > 0 || totalStaged > 0) {
+      await chrome.action.setBadgeText({ text: `+${totalUpserted + totalStaged}` });
       await chrome.action.setBadgeBackgroundColor({ color: '#059669' });
     }
 
     await appendHistory({
       at: new Date().toISOString(),
       groupId: targetGroup.groupId,
-      sent: toSend.length,
-      upserted,
-      staged,
-      skipped,
+      sent: sentCount,
+      upserted: totalUpserted,
+      staged: totalStaged,
+      skipped: totalSkipped,
       ok: true,
     });
 
-    return { ok: true, submitted: toSend.length, upserted, staged, skipped };
+    return {
+      ok: true,
+      submitted: sentCount,
+      upserted: totalUpserted,
+      staged: totalStaged,
+      skipped: totalSkipped,
+    };
   } catch (err) {
     await chrome.action.setBadgeText({ text: 'ERR' });
     await chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
     await appendHistory({
       at: new Date().toISOString(),
       groupId: targetGroup.groupId,
-      sent: toSend.length,
+      sent: sentCount || toSend.length,
       error: err.message,
       ok: false,
     });
@@ -391,6 +416,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         sendResponse({ ok: true, opened: groups.length });
       })
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message.type === 'TRIGGER_AUTO_SCROLL_COLLECT') {
+    Promise.all([
+      fetchGroupsRegistry(false),
+      chrome.tabs.query({ active: true, currentWindow: true }),
+    ])
+      .then(async ([groups, tabs]) => {
+        const activeTab = tabs[0];
+        if (!activeTab || typeof activeTab.id !== 'number') {
+          sendResponse({ ok: false, error: 'アクティブなタブが見つかりません' });
+          return;
+        }
+        const res = await chrome.tabs.sendMessage(activeTab.id, {
+          type: 'AUTO_SCROLL_COLLECT',
+          groups,
+          steps: Number(message.steps || 6),
+        });
+        sendResponse(res || { ok: false, error: '対象ページではありません' });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (message.type === 'CLEAR_SENT_IDS') {
+    chrome.storage.local.remove(STORAGE_KEYS.SENT_IDS)
+      .then(() => sendResponse({ ok: true }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
