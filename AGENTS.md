@@ -259,6 +259,9 @@ AI対話時における「コマンドを打つたびに処理が停止するオ
      - **原因・スコープ・完了条件が明確なバグ修正、エッジケース対応、小〜中規模の改善**: 起票時に `--label "agent:implement"` を付与し、`taite-implementer` による実装・テスト・PR 作成・Auto Merge まで自律実行させる。
      - **要件が曖昧、複数案のトレードオフ比較や設計判断が必要な中〜大規模課題**: 起票時に `--label "agent:plan"` を付与し、`taite-planner` に設計案を作成させる。
    - 起票およびラベル付与が完了したら、起票した Issue URL・付与したラベル・ワークフロー起動状況をユーザーへ簡潔に報告します。
+4. **エージェント生成 PR のトレーサビリティ (`agent:generated` ラベル運用)**:
+   - Personal Devin Agent（`agent-dev.yml`）が作成した PR には、自動で **`agent:generated`** ラベルを付与します。
+   - 後から `gh pr list --label "agent:generated" --state all` でエージェント生成 PR のみを横断抽出し、CI 失敗・デバッグ出力残存・仕様漏れなどの傾向を分析してエージェントのハーネス・プロンプト改善へ還元します。
 
 
 
