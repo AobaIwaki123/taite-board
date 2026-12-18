@@ -1,0 +1,138 @@
+'use strict';
+
+const el = {
+  authBadge: document.getElementById('auth-badge'),
+  loginSection: document.getElementById('login-section'),
+  mainSection: document.getElementById('main-section'),
+  loginForm: document.getElementById('login-form'),
+  userId: document.getElementById('user-id'),
+  password: document.getElementById('password'),
+  loggedInUser: document.getElementById('logged-in-user'),
+  logoutBtn: document.getElementById('logout-btn'),
+  autoCollect: document.getElementById('auto-collect'),
+  autoUpsert: document.getElementById('auto-upsert'),
+  scanTabBtn: document.getElementById('scan-tab-btn'),
+  openAllBtn: document.getElementById('open-all-btn'),
+  statusMsg: document.getElementById('status-msg'),
+  historyList: document.getElementById('history-list'),
+  extOrigin: document.getElementById('ext-origin'),
+};
+
+function showStatus(text, isError) {
+  el.statusMsg.textContent = text;
+  el.statusMsg.classList.remove('hidden', 'error');
+  if (isError) {
+    el.statusMsg.classList.add('error');
+  }
+}
+
+function renderHistory(items) {
+  el.historyList.textContent = '';
+  if (!items || items.length === 0) {
+    const li = document.createElement('li');
+    li.textContent = '送信履歴はまだありません';
+    el.historyList.appendChild(li);
+    return;
+  }
+  for (const item of items.slice(0, 8)) {
+    const li = document.createElement('li');
+    const timeLabel = item.at ? new Date(item.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (item.ok) {
+      li.textContent = `${timeLabel} [${item.groupId}] 送信${item.sent} / 反映${item.upserted} / 保留${item.staged} / 除外${item.skipped}`;
+    } else {
+      li.textContent = `${timeLabel} [${item.groupId}] エラー: ${item.error || 'unknown'}`;
+    }
+    el.historyList.appendChild(li);
+  }
+}
+
+async function refreshUI() {
+  const state = await chrome.runtime.sendMessage({ type: 'GET_POPUP_STATE' });
+  if (!state || !state.ok) {
+    showStatus(state?.error || '状態の取得に失敗しました', true);
+    return;
+  }
+
+  el.extOrigin.textContent = state.extensionOrigin || '';
+  el.autoCollect.checked = Boolean(state.settings?.autoCollect);
+  el.autoUpsert.checked = Boolean(state.settings?.autoUpsert);
+  renderHistory(state.history);
+
+  if (state.loggedIn) {
+    el.authBadge.textContent = 'ログイン済み';
+    el.authBadge.className = 'badge badge-ok';
+    el.loggedInUser.textContent = `管理者: ${state.userId}`;
+    el.loginSection.classList.add('hidden');
+    el.mainSection.classList.remove('hidden');
+  } else {
+    el.authBadge.textContent = '未ログイン';
+    el.authBadge.className = 'badge badge-muted';
+    el.loginSection.classList.remove('hidden');
+    el.mainSection.classList.add('hidden');
+  }
+}
+
+el.loginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  showStatus('ログイン中...', false);
+  const res = await chrome.runtime.sendMessage({
+    type: 'LOGIN',
+    userId: el.userId.value.trim(),
+    password: el.password.value,
+  });
+  if (!res || !res.ok) {
+    showStatus(res?.error || 'ログインに失敗しました', true);
+    return;
+  }
+  el.password.value = '';
+  showStatus('ログインしました', false);
+  await refreshUI();
+});
+
+el.logoutBtn.addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ type: 'LOGOUT' });
+  showStatus('ログアウトしました', false);
+  await refreshUI();
+});
+
+async function onToggleChanged() {
+  const res = await chrome.runtime.sendMessage({
+    type: 'UPDATE_SETTINGS',
+    autoCollect: el.autoCollect.checked,
+    autoUpsert: el.autoUpsert.checked,
+  });
+  if (!res || !res.ok) {
+    showStatus(res?.error || '設定保存に失敗しました', true);
+    return;
+  }
+  showStatus('設定を保存しました', false);
+}
+
+el.autoCollect.addEventListener('change', onToggleChanged);
+el.autoUpsert.addEventListener('change', onToggleChanged);
+
+el.scanTabBtn.addEventListener('click', async () => {
+  showStatus('現在のタブから抽出・送信中...', false);
+  const res = await chrome.runtime.sendMessage({ type: 'TRIGGER_ACTIVE_TAB_SCAN' });
+  if (!res || !res.ok) {
+    showStatus(res?.error || '抽出に失敗しました（対象グループの X ページで実行してください）', true);
+    return;
+  }
+  if (!res.matched) {
+    showStatus('登録済みグループの X プロフィールページではありません', true);
+    return;
+  }
+  showStatus(`${res.groupId}: ${res.count} 件を検出・送信しました`, false);
+  setTimeout(refreshUI, 1200);
+});
+
+el.openAllBtn.addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'OPEN_ALL_GROUPS' });
+  if (!res || !res.ok) {
+    showStatus(res?.error || 'タブの起動に失敗しました', true);
+    return;
+  }
+  showStatus(`${res.opened} グループの X ページをバックグラウンドタブで開きました`, false);
+});
+
+refreshUI();
