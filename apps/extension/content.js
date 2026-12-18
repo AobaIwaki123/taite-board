@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const CONTENT_VERSION = 2;
+  const CONTENT_VERSION = 3;
   if (globalThis.__taiteContentVersion === CONTENT_VERSION) {
     return;
   }
@@ -186,10 +186,19 @@
       if (Array.isArray(message.groups) && message.groups.length > 0) {
         cachedGroups = message.groups;
       }
-      autoScrollAndCollect(message.steps)
-        .then((res) => sendResponse({ ok: true, ...res }))
-        .catch((err) => sendResponse({ ok: false, error: err.message }));
-      return true;
+      const target = getCurrentTarget();
+      if (!target) {
+        sendResponse({ ok: true, matched: false, started: false });
+        return false;
+      }
+      if (isAutoScrolling) {
+        sendResponse({ ok: true, matched: true, busy: true, groupId: target.groupId });
+        return false;
+      }
+      // Respond immediately so the MV3 message port never times out during multi-second scrolling.
+      sendResponse({ ok: true, matched: true, started: true, groupId: target.groupId });
+      autoScrollAndCollect(message.steps).catch(() => {});
+      return false;
     }
     if (message.type === 'CONFIG_UPDATED') {
       if (Array.isArray(message.groups)) {

@@ -114,14 +114,14 @@ el.autoUpsert.addEventListener('change', onToggleChanged);
 
 el.autoScrollBtn.addEventListener('click', async () => {
   el.autoScrollBtn.disabled = true;
-  showStatus('自動スクロールしながら数十件分を収集中（約 8 秒）...', false);
+  showStatus('自動スクロールを開始中...', false);
   try {
     const res = await chrome.runtime.sendMessage({
       type: 'TRIGGER_AUTO_SCROLL_COLLECT',
       steps: 6,
     });
     if (!res || !res.ok) {
-      showStatus(res?.error || '自動スクロールに失敗しました（対象グループの X ページで実行してください）', true);
+      showStatus(res?.error || '自動スクロールに失敗しました（X タブを 1 回リロードして再試行してください）', true);
       return;
     }
     if (!res.matched) {
@@ -132,8 +132,10 @@ el.autoScrollBtn.addEventListener('click', async () => {
       showStatus('すでに自動スクロールを実行中です', false);
       return;
     }
-    showStatus(`${res.groupId}: ${res.stepsDone} 回スクロールして ${res.count} 件を検出・送信中（さらに下を取る場合は再度クリック）`, false);
-    setTimeout(refreshUI, 2500);
+    showStatus(`${res.groupId}: 自動スクロールを開始しました（約 8 秒かけて収集・送信します。さらに下を取る場合は完了後に再度クリック）`, false);
+    setTimeout(refreshUI, 9500);
+  } catch (err) {
+    showStatus(`通信エラー: ${err?.message || String(err)}`, true);
   } finally {
     el.autoScrollBtn.disabled = false;
   }
