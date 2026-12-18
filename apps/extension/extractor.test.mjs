@@ -9,6 +9,7 @@ const {
   isValidCanonicalStatusURL,
   extractOwnStatusURLsFromLinks,
   filterUnsentStatuses,
+  chunkArray,
 } = require('./extractor.js');
 
 const GROUPS = [
@@ -111,4 +112,10 @@ test('filterUnsentStatuses skips sent IDs and caps ring buffer', () => {
     { url: 'https://x.com/Ribbon_Clock/status/3', statusId: '3' },
   ]);
   assert.deepEqual(res.nextSentIds, ['0', '2', '3']);
+});
+
+test('chunkArray splits large URL batches into fixed-size chunks', () => {
+  assert.deepEqual(chunkArray([], 10), []);
+  assert.deepEqual(chunkArray([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunkArray([1, 2, 3], 10), [[1, 2, 3]]);
 });

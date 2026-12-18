@@ -125,12 +125,28 @@
     return { unsent, nextSentIds: trimmed };
   }
 
+  /**
+   * Splits an array into fixed-size chunks.
+   */
+  function chunkArray(items, chunkSize) {
+    const size = typeof chunkSize === 'number' && chunkSize > 0 ? Math.floor(chunkSize) : 10;
+    if (!Array.isArray(items) || items.length === 0) {
+      return [];
+    }
+    const out = [];
+    for (let i = 0; i < items.length; i += size) {
+      out.push(items.slice(i, i + size));
+    }
+    return out;
+  }
+
   const api = {
     matchTargetProfilePath,
     normalizeOwnStatusURL,
     isValidCanonicalStatusURL,
     extractOwnStatusURLsFromLinks,
     filterUnsentStatuses,
+    chunkArray,
   };
 
   if (typeof module !== 'undefined' && module.exports) {
