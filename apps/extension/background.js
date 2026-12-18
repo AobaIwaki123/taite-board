@@ -337,6 +337,23 @@ async function notifyXTabsConfigChanged() {
   }
 }
 
+async function sendMessageWithAutoReinject(tabId, payload) {
+  try {
+    const res = await chrome.tabs.sendMessage(tabId, payload);
+    if (res && typeof res.ok === 'boolean') {
+      return res;
+    }
+  } catch {
+    // Content script missing or invalidated after extension reload; fall through to re-inject.
+  }
+
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: ['extractor.js', 'content.js'],
+  });
+  return chrome.tabs.sendMessage(tabId, payload);
+}
+
 // Top-level synchronous listener registration (MV3 requirement)
 chrome.runtime.onInstalled.addListener(() => {
   fetchGroupsRegistry(true).catch(() => {});
@@ -431,12 +448,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: false, error: 'アクティブなタブが見つかりません' });
           return;
         }
-        const res = await chrome.tabs.sendMessage(activeTab.id, {
+        const res = await sendMessageWithAutoReinject(activeTab.id, {
           type: 'AUTO_SCROLL_COLLECT',
           groups,
           steps: Number(message.steps || 6),
         });
-        sendResponse(res || { ok: false, error: '対象ページではありません' });
+        sendResponse(res || { ok: false, error: '対象ページではありません（X タブをリロードして再試行してください）' });
       })
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
@@ -460,7 +477,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: false, error: 'アクティブなタブが見つかりません' });
           return;
         }
-        const res = await chrome.tabs.sendMessage(activeTab.id, {
+        const res = await sendMessageWithAutoReinject(activeTab.id, {
           type: 'MANUAL_SCAN',
           groups,
         });

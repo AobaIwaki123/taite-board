@@ -1,6 +1,12 @@
 (function () {
   'use strict';
 
+  const CONTENT_VERSION = 2;
+  if (globalThis.__taiteContentVersion === CONTENT_VERSION) {
+    return;
+  }
+  globalThis.__taiteContentVersion = CONTENT_VERSION;
+
   const DEBOUNCE_MS = 1500;
   const DEFAULT_SCROLL_STEPS = 6;
   const SCROLL_STEP_PX = 1500;

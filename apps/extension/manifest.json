@@ -5,7 +5,9 @@
   "description": "Passively collects official idol live announcement URLs on X profile pages and submits them to taite-board.",
   "permissions": [
     "storage",
-    "tabs"
+    "tabs",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "https://ribonclock.iorin.net/*"
