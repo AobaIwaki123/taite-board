@@ -50,8 +50,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
           GCP_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
           GCP_PROJECT_ID: aoba-personal-devin-202612
-          GCP_LOCATION: asia-northeast1
-          GEMINI_MODEL: gemini-2.5-flash
+          GCP_LOCATION: global
+          GEMINI_MODEL: gemini-3.5-flash
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             node scripts/ops-agent-daily.mjs --dry-run

@@ -359,13 +359,14 @@ async function collectSnapshot(now = new Date()) {
 async function generatePlanWithVertexAI(prompt) {
   const token = process.env.GCP_ACCESS_TOKEN || '';
   const project = process.env.GCP_PROJECT_ID || 'aoba-personal-devin-202612';
-  const location = process.env.GCP_LOCATION || 'asia-northeast1';
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const location = process.env.GCP_LOCATION || 'global';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
   if (!token) {
     return null;
   }
 
-  const endpoint = `https://${location}-aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
+  const host = location === 'global' ? 'aiplatform.googleapis.com' : `${location}-aiplatform.googleapis.com`;
+  const endpoint = `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
   const resp = await fetch(endpoint, {
     method: 'POST',
     headers: {
