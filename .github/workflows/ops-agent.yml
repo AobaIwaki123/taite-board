@@ -47,7 +47,7 @@ jobs:
       - name: Run daily ops check-in
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
           GCP_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
           GCP_PROJECT_ID: aoba-personal-devin-202612
           GCP_LOCATION: asia-northeast1

@@ -267,7 +267,7 @@ export function appendFiledIssuesToMessage(message, filedIssues) {
   if (!Array.isArray(filedIssues) || filedIssues.length === 0) {
     return message;
   }
-  const lines = [message.trim(), '', '気になったものは Issue にしておきました（進める場合は `agent:implement` を付けてください）:'];
+  const lines = [message.trim(), '', '気になったものは Issue 化して `agent:implement` を付与しました:'];
   for (const iss of filedIssues) {
     lines.push(`- #${iss.number} ${iss.title} (${iss.html_url})`);
   }
@@ -416,7 +416,7 @@ async function createGitHubIssue(repo, ghToken, issue) {
     body: JSON.stringify({
       title: issue.title,
       body: issue.body,
-      labels: ['ops:auto'],
+      labels: ['ops:auto', 'agent:implement'],
     }),
   });
   if (!resp.ok) {
