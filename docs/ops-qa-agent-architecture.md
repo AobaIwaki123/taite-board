@@ -41,6 +41,8 @@
 
 ## 4. セキュリティ・コスト境界
 
-- **読み取り専用・最小権限（＋上限付き Issue 起票・一律 `agent:implement` 付与）**: Phase 1 の日次運用エージェントは本番 GCS や本番コードへの直接書き込みを行わず、観測・要約・重複防止付き GitHub Issue 起票（`ops:auto` + `agent:implement` ラベル・1 日最大 2 件、`AGENT_GITHUB_TOKEN` 経由で `agent-dev.yml` を連鎖起動）・Discord Webhook 投稿を行う（運用を見ながら「起票のみ」と「自動実装ラベル付与」の判断ラインを段階的に調整する）。
+- **読み取り専用・最小権限（＋上限付き Issue 起票・種別に応じたラベル振り分け）**: Phase 1 の日次運用エージェントは本番 GCS や本番コードへの直接書き込みを行わず、観測・要約・重複防止付き GitHub Issue 起票（1 日最大 2 件）・Discord Webhook 投稿を行う。
+  - **コード修正系**（`fix(resolve|filter|schedule|syncapi|web|extension|monitor|scrape|parser|api|ui|cli|ci|ops-agent|qa):`、`feat(...):`、`ci:` 等）のみ `ops:auto` + `agent:implement` を付与し、`AGENT_GITHUB_TOKEN` 経由で `agent-dev.yml` を連鎖起動する。
+  - **本番データ・インフラ・運用系**（`fix(data):`、`fix(ops):`、`past-year-*`、`dup-img-*`、`health-*` 等）およびスコープが曖昧な課題は `ops:auto` のみを付与し、`taite-implementer` が GCS 権限不足でローカル JSON を書き換えて暴走するのを防ぐ。
 - **Webhook 保護**: `DISCORD_WEBHOOK_URL` は GitHub Actions Secrets で管理し、ログへ出力しない。
-- **コスト抑制**: 1 日 1 回・軽量モデル（`gemini-2.5-flash`）での要約生成のため、月額コストは数十円〜数百円の範囲に収まる。
+- **コスト抑制**: 1 日 1 回・軽量モデル（`gemini-3.5-flash`）での要約生成のため、月額コストは数十円〜数百円の範囲に収まる。

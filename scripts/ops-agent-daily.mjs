@@ -110,6 +110,30 @@ export function normalizeDedupeKey(raw) {
     .slice(0, 80);
 }
 
+export function resolveIssueLabels(issue) {
+  const title = String(issue?.title || '').trim();
+  const key = normalizeDedupeKey(issue?.dedupe_key || '');
+
+  // Never auto-trigger taite-implementer for live GCS data fixes, infra/k8s ops, or health alerts.
+  if (
+    /^(past-year|dup-img|health|data|ops|infra)-/.test(key) ||
+    /^(fix|chore|docs)\((data|ops|infra|gcs|k8s)\):/i.test(title)
+  ) {
+    return ['ops:auto'];
+  }
+
+  // Only attach agent:implement when the issue clearly scopes to repository code or CI.
+  if (
+    /^(fix|feat|refactor|test|perf)\((resolve|filter|schedule|syncapi|web|extension|monitor|scrape|parser|api|ui|cli|ci|ops-agent|qa)\):/i.test(title) ||
+    /^ci(\([^)]+\))?:/i.test(title)
+  ) {
+    return ['ops:auto', 'agent:implement'];
+  }
+
+  // Default to ops:auto only so ambiguous or unscoped issues await human triage.
+  return ['ops:auto'];
+}
+
 export function selectNewIssuesToFile(candidates, openIssues, maxCount = MAX_ISSUES_PER_RUN) {
   const existingKeys = new Set();
   const existingTitles = [];
@@ -245,6 +269,7 @@ export function buildLLMUserPrompt(snapshot, focus, watchlist, memory) {
     '- message は「ひとこと挨拶＋全体の健康状態」→「気になったこと（最大 3 件、観測事実・解釈・次の提案の順）」→「締めの一言」で構成する。',
     '- 本当に異常や特筆事項がない日は無理に改善案をひねり出さず、message を 3〜4 行で簡潔に終え、issues は空配列 [] にする。',
     '- すでに openIssues に類似の未解決 Issue がある事項は issues に入れない。',
+    '- Issue タイトルのスコープは厳密に使い分ける: 本番 GCS データ補正は `fix(data):`、インフラ/k8s/外形監視は `fix(ops):`、リポジトリのコード修正は `fix(resolve|filter|schedule|syncapi|web|extension|monitor|scrape|ci):` または `feat(...):` を使う（コード修正のみ自動で `agent:implement` が付与される）。',
     '- 推測で事実を捏造せず、渡された観測データにある数字・PR番号・セッションIDのみを根拠にする。',
     '- Watchlist の「無視してよい既知ノイズ」は報告も起票もしない。',
     '',
@@ -272,9 +297,20 @@ export function appendFiledIssuesToMessage(message, filedIssues) {
   if (!Array.isArray(filedIssues) || filedIssues.length === 0) {
     return message;
   }
-  const lines = [message.trim(), '', '気になったものは Issue 化して `agent:implement` を付与しました:'];
-  for (const iss of filedIssues) {
-    lines.push(`- [#${iss.number} ${iss.title}](<${iss.html_url}>)`);
+  const autoImpl = filedIssues.filter((iss) => Array.isArray(iss.labels) && iss.labels.includes('agent:implement'));
+  const manualTriage = filedIssues.filter((iss) => !Array.isArray(iss.labels) || !iss.labels.includes('agent:implement'));
+  const lines = [message.trim()];
+  if (autoImpl.length > 0) {
+    lines.push('', 'コード修正対象は Issue 化して `agent:implement` を付与しました:');
+    for (const iss of autoImpl) {
+      lines.push(`- [#${iss.number} ${iss.title}](<${iss.html_url}>)`);
+    }
+  }
+  if (manualTriage.length > 0) {
+    lines.push('', 'データ・運用系（または要判断）の課題は `ops:auto` のみで Issue 化しました（自動実装は起動していません）:');
+    for (const iss of manualTriage) {
+      lines.push(`- [#${iss.number} ${iss.title}](<${iss.html_url}>)`);
+    }
   }
   return lines.join('\n');
 }
@@ -414,6 +450,7 @@ async function generatePlanWithVertexAI(prompt) {
 }
 
 async function createGitHubIssue(repo, ghToken, issue) {
+  const labels = resolveIssueLabels(issue);
   const resp = await fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: 'POST',
     headers: {
@@ -425,14 +462,15 @@ async function createGitHubIssue(repo, ghToken, issue) {
     body: JSON.stringify({
       title: issue.title,
       body: issue.body,
-      labels: ['ops:auto', 'agent:implement'],
+      labels,
     }),
   });
   if (!resp.ok) {
     const errText = await resp.text().catch(() => '');
     throw new Error(`GitHub issue create failed (HTTP ${resp.status}): ${errText.slice(0, 200)}`);
   }
-  return resp.json();
+  const created = await resp.json();
+  return { ...created, appliedLabels: labels };
 }
 
 export async function postToDiscordWebhook(webhookUrl, content) {
@@ -491,7 +529,7 @@ async function main() {
     console.log(baseMessage);
     console.log(`\n--- Proposed Issues (${issuesToFile.length}) ---`);
     for (const iss of issuesToFile) {
-      console.log(`- [${iss.dedupe_key}] ${iss.title}`);
+      console.log(`- [${iss.dedupe_key}] (${resolveIssueLabels(iss).join(', ')}) ${iss.title}`);
     }
     return;
   }
@@ -507,8 +545,9 @@ async function main() {
           number: created.number,
           title: created.title,
           html_url: created.html_url,
+          labels: created.appliedLabels,
         });
-        console.log(`Filed issue #${created.number}: ${created.title}`);
+        console.log(`Filed issue #${created.number} [${created.appliedLabels.join(', ')}]: ${created.title}`);
       } catch (err) {
         console.warn(`Failed to file issue (${iss.title}): ${err.message}`);
       }

@@ -6,6 +6,7 @@ import {
   buildFallbackConversationalMessage,
   buildLLMUserPrompt,
   selectNewIssuesToFile,
+  resolveIssueLabels,
   appendFiledIssuesToMessage,
   suppressGitHubEmbeds,
 } from './ops-agent-daily.mjs';
@@ -114,10 +115,47 @@ test('selectNewIssuesToFile deduplicates by ops-dedupe marker and title and caps
   assert.equal(selected[1].dedupe_key, 'new-2');
 });
 
-test('appendFiledIssuesToMessage formats clickable markdown links with suppressed embeds', () => {
+test('resolveIssueLabels routes code issues to agent:implement and data/ops issues to ops:auto only', () => {
+  assert.deepEqual(
+    resolveIssueLabels({ dedupe_key: 'past-year-ribonclock-20260103-1', title: 'fix(data): 年ズレ修正' }),
+    ['ops:auto']
+  );
+  assert.deepEqual(
+    resolveIssueLabels({ dedupe_key: 'health-ribonclock', title: 'fix(ops): healthz 異常' }),
+    ['ops:auto']
+  );
+  assert.deepEqual(
+    resolveIssueLabels({ dedupe_key: 'ambiguous-1', title: 'chore: 何か確認する' }),
+    ['ops:auto']
+  );
+  assert.deepEqual(
+    resolveIssueLabels({ dedupe_key: 'resolve-year-bug', title: 'fix(resolve): 年跨ぎ推論の境界条件を修正' }),
+    ['ops:auto', 'agent:implement']
+  );
+  assert.deepEqual(
+    resolveIssueLabels({ dedupe_key: 'ci-cache', title: 'ci: Go テストキャッシュを改善' }),
+    ['ops:auto', 'agent:implement']
+  );
+});
+
+test('appendFiledIssuesToMessage formats clickable markdown links and separates auto-implement vs manual triage', () => {
   const msg = appendFiledIssuesToMessage('おはようございます。', [
-    { number: 316, title: 'fix(data): test', html_url: 'https://github.com/AobaIwaki123/taite-board/issues/316' },
+    {
+      number: 316,
+      title: 'fix(data): test',
+      html_url: 'https://github.com/AobaIwaki123/taite-board/issues/316',
+      labels: ['ops:auto'],
+    },
+    {
+      number: 325,
+      title: 'fix(resolve): test',
+      html_url: 'https://github.com/AobaIwaki123/taite-board/issues/325',
+      labels: ['ops:auto', 'agent:implement'],
+    },
   ]);
+  assert.match(msg, /`agent:implement` を付与しました/);
+  assert.match(msg, /\[#325 fix\(resolve\): test\]\(<https:\/\/github\.com\/AobaIwaki123\/taite-board\/issues\/325>\)/);
+  assert.match(msg, /`ops:auto` のみで Issue 化しました/);
   assert.match(msg, /\[#316 fix\(data\): test\]\(<https:\/\/github\.com\/AobaIwaki123\/taite-board\/issues\/316>\)/);
 });
 
