@@ -5,6 +5,8 @@ import {
   auditScheduleData,
   buildFallbackConversationalMessage,
   buildLLMUserPrompt,
+  selectNewIssuesToFile,
+  appendFiledIssuesToMessage,
 } from './ops-agent-daily.mjs';
 
 test('getDailyFocus selects JST weekday focus correctly', () => {
@@ -86,5 +88,35 @@ test('buildLLMUserPrompt embeds watchlist, memory, and focus', () => {
   const prompt = buildLLMUserPrompt({ health: [] }, focus, 'WATCH_ITEM_X', 'MEMORY_ITEM_Y');
   assert.match(prompt, /WATCH_ITEM_X/);
   assert.match(prompt, /MEMORY_ITEM_Y/);
-  assert.match(prompt, /絵文字は使わない/);
+  assert.match(prompt, /絵文字は一切使わない/);
+});
+
+test('selectNewIssuesToFile deduplicates by ops-dedupe marker and title and caps at maxCount', () => {
+  const openIssues = [
+    {
+      number: 316,
+      title: 'fix(data): ribonclock の過去年ズレ疑い',
+      body: 'details\n<!-- ops-dedupe: past-year-ribonclock-20260103-1 -->',
+    },
+  ];
+  const candidates = [
+    { dedupe_key: 'past-year-ribonclock-20260103-1', title: '別タイトルでも重複キー', body: 'body' },
+    { dedupe_key: 'new-1', title: 'fix(ops): 新規課題 1', body: 'body 1' },
+    { dedupe_key: 'new-2', title: 'fix(ops): 新規課題 2', body: 'body 2' },
+    { dedupe_key: 'new-3', title: 'fix(ops): 新規課題 3', body: 'body 3' },
+  ];
+
+  const selected = selectNewIssuesToFile(candidates, openIssues, 2);
+  assert.equal(selected.length, 2);
+  assert.equal(selected[0].dedupe_key, 'new-1');
+  assert.match(selected[0].body, /<!-- ops-dedupe: new-1 -->/);
+  assert.equal(selected[1].dedupe_key, 'new-2');
+});
+
+test('appendFiledIssuesToMessage appends issue links cleanly', () => {
+  const msg = appendFiledIssuesToMessage('おはようございます。', [
+    { number: 316, title: 'fix(data): test', html_url: 'https://github.com/AobaIwaki123/taite-board/issues/316' },
+  ]);
+  assert.match(msg, /#316 fix\(data\): test/);
+  assert.match(msg, /issues\/316/);
 });

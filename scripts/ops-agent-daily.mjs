@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Daily Ops & QA Agent (Phase 1: Discord Webhook MVP)
+ * Daily Ops & QA Agent (Phase 1: Discord Webhook + Auto Issue Filing MVP)
  *
  * Collects live endpoint health, public schedule data quality signals, and recent GitHub
  * PR/Issue activity (including agent:generated PRs), combines them with docs/ops-agent-watchlist.md
- * and docs/ops-qa-memory.md, generates a short conversational morning check-in via Vertex AI
- * (with deterministic fallback), and posts to Discord via Webhook.
+ * and docs/ops-qa-memory.md, generates a short conversational morning check-in and structured
+ * issue proposals via Vertex AI (with deterministic fallback), files up to 2 deduplicated
+ * GitHub Issues, and posts to Discord via Webhook.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -16,6 +17,8 @@ const DEFAULT_GROUPS = [
   { id: 'dollykiss', host: 'dollykiss.iorin.net' },
   { id: 'level7', host: 'level7.iorin.net' },
 ];
+
+const MAX_ISSUES_PER_RUN = 2;
 
 const DAILY_FOCUSES = {
   0: { key: 'weekend_data', label: '週末ライブ前のデータ品質集中チェック', hint: '今週末〜来週の公演の仮時刻・画像重複・特典欠落を重点確認する' },
@@ -62,13 +65,11 @@ export function auditScheduleData(groupId, schedule, now = new Date()) {
     if (Number.isNaN(sMs)) continue;
     const diffDays = Math.round((sMs - todayMs) / 86400000);
 
-    // Upcoming within 3 days with tentative live start_time
     const liveStart = s.live?.start_time || '';
     if (diffDays >= 0 && diffDays <= 3 && (!liveStart || liveStart === '--:--')) {
       upcomingTentative.push(`${s.date} ${s.title || s.id}`);
     }
 
-    // Exact duplicate image URLs within a session
     const imgs = Array.isArray(s.images) ? s.images : [];
     const seenUrls = new Set();
     let hasDup = false;
@@ -85,7 +86,6 @@ export function auditScheduleData(groupId, schedule, now = new Date()) {
       duplicateImageSessions.push(`${s.id} (${s.title || ''})`);
     }
 
-    // Suspicious past-year session created for Jan/Feb while now is Nov/Dec
     if (diffDays < -240 && diffDays > -365 && s.date.slice(5, 7) <= '02') {
       suspiciousPastYear.push(`${s.id} (${s.title || ''})`);
     }
@@ -100,6 +100,83 @@ export function auditScheduleData(groupId, schedule, now = new Date()) {
     duplicateImageSessions,
     suspiciousPastYear,
   };
+}
+
+export function normalizeDedupeKey(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+export function selectNewIssuesToFile(candidates, openIssues, maxCount = MAX_ISSUES_PER_RUN) {
+  const existingKeys = new Set();
+  const existingTitles = [];
+  for (const issue of openIssues || []) {
+    const title = String(issue?.title || '').trim().toLowerCase();
+    if (title) existingTitles.push(title);
+    const body = String(issue?.body || '');
+    const m = /<!--\s*ops-dedupe:\s*([a-z0-9_-]+)\s*-->/i.exec(body);
+    if (m) existingKeys.add(m[1].toLowerCase());
+  }
+
+  const out = [];
+  const batchKeys = new Set();
+  for (const cand of candidates || []) {
+    if (out.length >= maxCount) break;
+    const title = String(cand?.title || '').trim();
+    const body = String(cand?.body || '').trim();
+    if (!title || !body) continue;
+
+    const key = normalizeDedupeKey(cand?.dedupe_key || title);
+    if (!key || existingKeys.has(key) || batchKeys.has(key)) continue;
+
+    const titleLower = title.toLowerCase();
+    if (existingTitles.some((t) => t === titleLower || t.includes(titleLower) || titleLower.includes(t))) {
+      continue;
+    }
+
+    batchKeys.add(key);
+    out.push({
+      title,
+      dedupe_key: key,
+      body: `${body}\n\n<!-- ops-dedupe: ${key} -->`,
+    });
+  }
+  return out;
+}
+
+export function buildDeterministicIssueCandidates(snapshot) {
+  const candidates = [];
+  for (const h of snapshot.health || []) {
+    if (!h.ok) {
+      candidates.push({
+        dedupe_key: `health-${h.id}`,
+        title: `fix(ops): ${h.host}/healthz 応答異常 (${h.status || h.error})`,
+        body: `## 検知内容\n日次運用エージェントが \`https://${h.host}/healthz\` の応答異常（\`${h.status || h.error}\`）を検知しました。\n\n## 確認観点\n- Kubernetes Pod の稼働状況とイベントログ確認\n- Cloudflare Tunnel / Ingress の疎通確認`,
+      });
+    }
+  }
+  for (const g of snapshot.groups || []) {
+    if (g.suspiciousPastYear?.length > 0) {
+      const sample = g.suspiciousPastYear.slice(0, 3).join(', ');
+      candidates.push({
+        dedupe_key: `past-year-${g.groupId}-${g.suspiciousPastYear[0].split(' ')[0]}`,
+        title: `fix(data): ${g.groupId} の過去年ズレ疑いセッションを確認・修正 (${g.suspiciousPastYear[0].split(' ')[0]})`,
+        body: `## 検知内容\n日次運用エージェントが \`${g.groupId}\` の公開 \`schedule.json\` 内に過去年ズレ疑いのセッションを検知しました。\n\n- 対象: ${sample}\n\n## 確認観点\n- 一次ソース（X / TimeTree）で正しい開催年（翌年 1〜2 月）を確認\n- 本番 GCS の誤日付セッションを補正・重複削除`,
+      });
+    }
+    if (g.duplicateImageSessions?.length > 0) {
+      const sample = g.duplicateImageSessions.slice(0, 3).join(', ');
+      candidates.push({
+        dedupe_key: `dup-img-${g.groupId}-${g.duplicateImageSessions[0].split(' ')[0]}`,
+        title: `fix(data): ${g.groupId} の同一 URL 画像重複を解消 (${g.duplicateImageSessions[0].split(' ')[0]})`,
+        body: `## 検知内容\n日次運用エージェントが \`${g.groupId}\` の公開 \`schedule.json\` 内に同一 URL の画像重複を検知しました。\n\n- 対象: ${sample}`,
+      });
+    }
+  }
+  return candidates;
 }
 
 export function buildFallbackConversationalMessage(snapshot, focus) {
@@ -133,7 +210,7 @@ export function buildFallbackConversationalMessage(snapshot, focus) {
     lines.push('');
     lines.push('大きな異常は見当たりませんでした。公開エンドポイント・各グループのデータ鮮度ともに落ち着いています。');
     if (snapshot.github?.openIssuesCount > 0) {
-      lines.push(`未解決 Issue は現在 ${snapshot.github.openIssuesCount} 件です。気になるものがあればいつでも声をかけてください。`);
+      lines.push(`未解決 Issue は現在 ${snapshot.github.openIssuesCount} 件です。`);
     }
     return lines.join('\n');
   }
@@ -143,23 +220,33 @@ export function buildFallbackConversationalMessage(snapshot, focus) {
   for (const [idx, item] of findings.slice(0, 3).entries()) {
     lines.push(`${idx + 1}. ${item}`);
   }
-  lines.push('');
-  lines.push('優先して直したいものがあれば、Issue 化や `agent:implement` 付与で進めます。');
   return lines.join('\n');
 }
 
 export function buildLLMUserPrompt(snapshot, focus, watchlist, memory) {
   return [
     'あなたは taite-board の運用・QA 担当のチームメイト「taite-ops」です。',
-    'システムアラートのような機械的通知ではなく、開発者に向けて毎朝 Discord で話しかける自然な日本語メッセージを書いてください。',
+    'システムアラートのような機械的通知ではなく、開発者に向けて毎朝 Discord で話しかける自然な日本語メッセージと、自動起票すべき GitHub Issue 候補（最大 2 件）を JSON で返してください。',
+    '',
+    '## 出力 JSON スキーマ（厳守）',
+    '{',
+    '  "message": "Discord へ投稿する自然な会話調の朝会本文（400〜900文字、絵文字禁止）",',
+    '  "issues": [',
+    '    {',
+    '      "dedupe_key": "英小文字とハイフンの一意キー（例: past-year-ribonclock-20260103-1）",',
+    '      "title": "Conventional Commits 風の簡潔な Issue タイトル",',
+    '      "body": "現象・根拠データ・該当箇所・確認/完了条件を含む自己完結した Markdown 本文"',
+    '    }',
+    '  ]',
+    '}',
     '',
     '## 厳守ルール',
-    '- 絵文字は使わない。',
-    '- 構成は「ひとこと挨拶＋全体の健康状態」→「気になったこと（最大 3 件、観測事実・解釈・次の提案の順）」→「締めの一言」。',
-    '- 本当に異常や特筆事項がない日は、無理に改善案をひねり出さず 3〜4 行で簡潔に「平和でした」と報告する。',
+    '- 絵文字は一切使わない。',
+    '- message は「ひとこと挨拶＋全体の健康状態」→「気になったこと（最大 3 件、観測事実・解釈・次の提案の順）」→「締めの一言」で構成する。',
+    '- 本当に異常や特筆事項がない日は無理に改善案をひねり出さず、message を 3〜4 行で簡潔に終え、issues は空配列 [] にする。',
+    '- すでに openIssues に類似の未解決 Issue がある事項は issues に入れない。',
     '- 推測で事実を捏造せず、渡された観測データにある数字・PR番号・セッションIDのみを根拠にする。',
-    '- Discord の 2000 文字以内に収める（理想は 400〜900 文字）。',
-    '- 以下の Watchlist の「無視してよい既知ノイズ」は報告しない。',
+    '- Watchlist の「無視してよい既知ノイズ」は報告も起票もしない。',
     '',
     `## 今日のフォーカス (${focus.dateStr})`,
     `- テーマ: ${focus.label}`,
@@ -174,6 +261,17 @@ export function buildLLMUserPrompt(snapshot, focus, watchlist, memory) {
     '## 今日の観測データ (JSON)',
     JSON.stringify(snapshot, null, 2),
   ].join('\n');
+}
+
+export function appendFiledIssuesToMessage(message, filedIssues) {
+  if (!Array.isArray(filedIssues) || filedIssues.length === 0) {
+    return message;
+  }
+  const lines = [message.trim(), '', '気になったものは Issue 化して `agent:implement` を付与しました:'];
+  for (const iss of filedIssues) {
+    lines.push(`- #${iss.number} ${iss.title} (${iss.html_url})`);
+  }
+  return lines.join('\n');
 }
 
 async function fetchJSONWithTimeout(url, headers = {}, timeoutMs = 10000) {
@@ -221,7 +319,7 @@ async function collectSnapshot(now = new Date()) {
   };
 
   const prsResp = await fetchJSONWithTimeout(`https://api.github.com/repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=10`, ghHeaders);
-  const issuesResp = await fetchJSONWithTimeout(`https://api.github.com/repos/${repo}/issues?state=open&per_page=15`, ghHeaders);
+  const issuesResp = await fetchJSONWithTimeout(`https://api.github.com/repos/${repo}/issues?state=open&per_page=30`, ghHeaders);
 
   const recentPRs = Array.isArray(prsResp.json)
     ? prsResp.json.map((p) => ({
@@ -237,7 +335,12 @@ async function collectSnapshot(now = new Date()) {
   const openIssues = Array.isArray(issuesResp.json)
     ? issuesResp.json
         .filter((i) => !i.pull_request)
-        .map((i) => ({ number: i.number, title: i.title, labels: (i.labels || []).map((l) => l.name) }))
+        .map((i) => ({
+          number: i.number,
+          title: i.title,
+          body: String(i.body || '').slice(0, 500),
+          labels: (i.labels || []).map((l) => l.name),
+        }))
     : [];
 
   return {
@@ -248,21 +351,22 @@ async function collectSnapshot(now = new Date()) {
       recentPRs: recentPRs.slice(0, 6),
       recentAgentPRs: recentPRs.filter((p) => p.labels.includes('agent:generated')),
       openIssuesCount: openIssues.length,
-      openIssues: openIssues.slice(0, 8),
+      openIssues,
     },
   };
 }
 
-async function generateMessageWithVertexAI(prompt) {
+async function generatePlanWithVertexAI(prompt) {
   const token = process.env.GCP_ACCESS_TOKEN || '';
   const project = process.env.GCP_PROJECT_ID || 'aoba-personal-devin-202612';
-  const location = process.env.GCP_LOCATION || 'asia-northeast1';
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const location = process.env.GCP_LOCATION || 'global';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
   if (!token) {
     return null;
   }
 
-  const endpoint = `https://${location}-aiplatform.googleapis.com/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
+  const host = location === 'global' ? 'aiplatform.googleapis.com' : `${location}-aiplatform.googleapis.com`;
+  const endpoint = `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`;
   const resp = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -273,7 +377,8 @@ async function generateMessageWithVertexAI(prompt) {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json',
       },
     }),
   });
@@ -283,8 +388,43 @@ async function generateMessageWithVertexAI(prompt) {
     return null;
   }
   const data = await resp.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
-  return text || null;
+  const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+  if (!rawText) return null;
+
+  try {
+    const parsed = JSON.parse(rawText);
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
+      return {
+        message: parsed.message.trim(),
+        issues: Array.isArray(parsed.issues) ? parsed.issues : [],
+      };
+    }
+  } catch (err) {
+    console.warn(`Failed to parse Vertex AI JSON response: ${err.message}`);
+  }
+  return null;
+}
+
+async function createGitHubIssue(repo, ghToken, issue) {
+  const resp = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'taite-ops-agent',
+      Authorization: `Bearer ${ghToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      title: issue.title,
+      body: issue.body,
+      labels: ['ops:auto', 'agent:implement'],
+    }),
+  });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    throw new Error(`GitHub issue create failed (HTTP ${resp.status}): ${errText.slice(0, 200)}`);
+  }
+  return resp.json();
 }
 
 export async function postToDiscordWebhook(webhookUrl, content) {
@@ -326,21 +466,56 @@ async function main() {
   ]);
 
   const prompt = buildLLMUserPrompt(snapshot, focus, watchlist, memory);
-  const aiMessage = await generateMessageWithVertexAI(prompt);
-  const finalMessage = aiMessage || buildFallbackConversationalMessage(snapshot, focus);
+  const aiPlan = await generatePlanWithVertexAI(prompt);
+  const baseMessage = aiPlan?.message || buildFallbackConversationalMessage(snapshot, focus);
+
+  const rawIssueCandidates = aiPlan
+    ? aiPlan.issues
+    : buildDeterministicIssueCandidates(snapshot);
+  const issuesToFile = selectNewIssuesToFile(
+    rawIssueCandidates,
+    snapshot.github.openIssues,
+    MAX_ISSUES_PER_RUN
+  );
 
   if (dryRun) {
-    console.log('=== DRY RUN (source=' + (aiMessage ? 'vertex-ai' : 'fallback') + ') ===');
-    console.log(finalMessage);
+    console.log(`=== DRY RUN (source=${aiPlan ? 'vertex-ai' : 'fallback'}) ===`);
+    console.log(baseMessage);
+    console.log(`\n--- Proposed Issues (${issuesToFile.length}) ---`);
+    for (const iss of issuesToFile) {
+      console.log(`- [${iss.dedupe_key}] ${iss.title}`);
+    }
     return;
   }
 
+  const repo = process.env.GITHUB_REPOSITORY || 'AobaIwaki123/taite-board';
+  const ghToken = (process.env.GITHUB_TOKEN || '').trim();
+  const filedIssues = [];
+  if (ghToken && issuesToFile.length > 0) {
+    for (const iss of issuesToFile) {
+      try {
+        const created = await createGitHubIssue(repo, ghToken, iss);
+        filedIssues.push({
+          number: created.number,
+          title: created.title,
+          html_url: created.html_url,
+        });
+        console.log(`Filed issue #${created.number}: ${created.title}`);
+      } catch (err) {
+        console.warn(`Failed to file issue (${iss.title}): ${err.message}`);
+      }
+    }
+  }
+
+  const finalMessage = appendFiledIssuesToMessage(baseMessage, filedIssues);
   const webhookUrl = (process.env.DISCORD_WEBHOOK_URL || '').trim();
   if (!webhookUrl) {
     throw new Error('DISCORD_WEBHOOK_URL is not set (use --dry-run to preview without posting)');
   }
   await postToDiscordWebhook(webhookUrl, finalMessage);
-  console.log(`Posted daily ops check-in to Discord (source=${aiMessage ? 'vertex-ai' : 'fallback'}, length=${finalMessage.length}).`);
+  console.log(
+    `Posted daily ops check-in to Discord (source=${aiPlan ? 'vertex-ai' : 'fallback'}, filed=${filedIssues.length}, length=${finalMessage.length}).`
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
