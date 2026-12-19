@@ -64,11 +64,13 @@ export function runDeterministicChecks(files) {
       .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
       .map((line) => line.slice(1));
 
-    // 2. Guard against leftover DEBUG print statements.
+    // 2. Guard against leftover DEBUG print statements (statement-start match per language to avoid string-literal false positives).
+    const isGo = filename.endsWith('.go');
+    const isJS = /\.(?:[cm]?js|tsx?)$/.test(filename);
     const hasDebugPrint = addedLines.some(
       (line) =>
-        /\bfmt\.Print(?:f|ln)?\(\s*["'`]DEBUG\b/.test(line) ||
-        /\bconsole\.(?:log|debug)\(\s*["'`]DEBUG\b/.test(line)
+        (isGo && /^\s*fmt\.Print(?:f|ln)?\(\s*["'`]DEBUG\b/.test(line)) ||
+        (isJS && /^\s*console\.(?:log|debug)\(\s*["'`]DEBUG\b/.test(line))
     );
     if (hasDebugPrint) {
       findings.push({

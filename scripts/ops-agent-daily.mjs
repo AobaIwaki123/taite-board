@@ -335,7 +335,63 @@ async function fetchJSONWithTimeout(url, headers = {}, timeoutMs = 10000) {
   }
 }
 
-async function collectSnapshot(now = new Date()) {
+export function summarizePRFiles(files) {
+  const list = Array.isArray(files) ? files : [];
+  let totalAdditions = 0;
+  let totalDeletions = 0;
+  const flags = [];
+
+  const compactFiles = list.slice(0, 8).map((f) => {
+    const additions = Number(f?.additions) || 0;
+    const deletions = Number(f?.deletions) || 0;
+    return {
+      filename: String(f?.filename || ''),
+      status: String(f?.status || 'modified'),
+      additions,
+      deletions,
+    };
+  });
+
+  for (const f of list) {
+    const additions = Number(f?.additions) || 0;
+    const deletions = Number(f?.deletions) || 0;
+    totalAdditions += additions;
+    totalDeletions += deletions;
+    const name = String(f?.filename || '');
+    if (
+      (name === 'data/generated/schedule.json' || /^data\/groups\/[^/]+\/schedule\.json$/.test(name)) &&
+      additions + deletions >= 50
+    ) {
+      flags.push(`large_schedule_json_edit:${name}`);
+    }
+  }
+
+  if (totalAdditions + totalDeletions >= 500) {
+    flags.push('large_pr');
+  }
+
+  return {
+    fileCount: list.length,
+    totalAdditions,
+    totalDeletions,
+    files: compactFiles,
+    flags: [...new Set(flags)],
+  };
+}
+
+export function selectPRsForDiffInspection(recentPRs, focusKey, maxCount = 3) {
+  const merged = (recentPRs || []).filter((p) => p && p.merged);
+  if (focusKey === 'agent_retro') {
+    const agentFirst = [
+      ...merged.filter((p) => Array.isArray(p.labels) && p.labels.includes('agent:generated')),
+      ...merged.filter((p) => !Array.isArray(p.labels) || !p.labels.includes('agent:generated')),
+    ];
+    return agentFirst.slice(0, maxCount);
+  }
+  return merged.slice(0, maxCount);
+}
+
+async function collectSnapshot(now = new Date(), focusKey = '') {
   const health = [];
   const groups = [];
 
@@ -368,10 +424,29 @@ async function collectSnapshot(now = new Date()) {
         title: p.title,
         state: p.state,
         merged: Boolean(p.merged_at),
+        merged_at: p.merged_at || null,
         labels: (p.labels || []).map((l) => l.name),
         updated_at: p.updated_at,
       }))
     : [];
+
+  const targetPRs = selectPRsForDiffInspection(recentPRs, focusKey, 3);
+  const recentMergedPRDiffs = [];
+  for (const pr of targetPRs) {
+    const filesResp = await fetchJSONWithTimeout(
+      `https://api.github.com/repos/${repo}/pulls/${pr.number}/files?per_page=30`,
+      ghHeaders
+    );
+    if (filesResp.ok && Array.isArray(filesResp.json)) {
+      recentMergedPRDiffs.push({
+        number: pr.number,
+        title: pr.title,
+        labels: pr.labels,
+        merged_at: pr.merged_at,
+        ...summarizePRFiles(filesResp.json),
+      });
+    }
+  }
 
   const openIssues = Array.isArray(issuesResp.json)
     ? issuesResp.json
@@ -391,6 +466,7 @@ async function collectSnapshot(now = new Date()) {
     github: {
       recentPRs: recentPRs.slice(0, 6),
       recentAgentPRs: recentPRs.filter((p) => p.labels.includes('agent:generated')),
+      recentMergedPRDiffs,
       openIssuesCount: openIssues.length,
       openIssues,
     },
@@ -508,7 +584,7 @@ async function main() {
   const [watchlist, memory, snapshot] = await Promise.all([
     readOptionalFile('docs/ops-agent-watchlist.md'),
     readOptionalFile('docs/ops-qa-memory.md'),
-    collectSnapshot(now),
+    collectSnapshot(now, focus.key),
   ]);
 
   const prompt = buildLLMUserPrompt(snapshot, focus, watchlist, memory);
