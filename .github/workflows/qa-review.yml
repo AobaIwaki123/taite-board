@@ -1,0 +1,48 @@
+name: PR Auto QA Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, labeled]
+
+concurrency:
+  group: qa-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+jobs:
+  qa-review:
+    name: Automated Product QA Review
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout base repo (for QA memory & script)
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Authenticate to Google Cloud via WIF (optional for Vertex AI)
+        id: gcp_auth
+        if: vars.GCP_WIF_PROVIDER != '' && vars.GCP_TRIGGER_SA != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_TRIGGER_SA }}
+          token_format: access_token
+
+      - name: Run QA review
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GCP_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+          GCP_PROJECT_ID: aoba-personal-devin-202612
+          GCP_LOCATION: global
+          GEMINI_MODEL: gemini-3.5-flash
+        run: node scripts/qa-agent-review.mjs
