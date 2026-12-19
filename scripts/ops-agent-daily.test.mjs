@@ -7,6 +7,7 @@ import {
   buildLLMUserPrompt,
   selectNewIssuesToFile,
   appendFiledIssuesToMessage,
+  suppressGitHubEmbeds,
 } from './ops-agent-daily.mjs';
 
 test('getDailyFocus selects JST weekday focus correctly', () => {
@@ -113,10 +114,18 @@ test('selectNewIssuesToFile deduplicates by ops-dedupe marker and title and caps
   assert.equal(selected[1].dedupe_key, 'new-2');
 });
 
-test('appendFiledIssuesToMessage appends issue links cleanly', () => {
+test('appendFiledIssuesToMessage formats clickable markdown links with suppressed embeds', () => {
   const msg = appendFiledIssuesToMessage('おはようございます。', [
     { number: 316, title: 'fix(data): test', html_url: 'https://github.com/AobaIwaki123/taite-board/issues/316' },
   ]);
-  assert.match(msg, /#316 fix\(data\): test/);
-  assert.match(msg, /issues\/316/);
+  assert.match(msg, /\[#316 fix\(data\): test\]\(<https:\/\/github\.com\/AobaIwaki123\/taite-board\/issues\/316>\)/);
+});
+
+test('suppressGitHubEmbeds wraps bare GitHub URLs without double-wrapping', () => {
+  const input = '確認: https://github.com/AobaIwaki123/taite-board/pull/316 と [#317](<https://github.com/AobaIwaki123/taite-board/issues/317>)';
+  const out = suppressGitHubEmbeds(input);
+  assert.equal(
+    out,
+    '確認: <https://github.com/AobaIwaki123/taite-board/pull/316> と [#317](<https://github.com/AobaIwaki123/taite-board/issues/317>)'
+  );
 });
