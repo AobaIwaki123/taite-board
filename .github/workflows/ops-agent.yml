@@ -1,0 +1,59 @@
+name: Daily Ops & QA Agent
+
+on:
+  schedule:
+    # Every day at 09:00 JST (00:00 UTC)
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview generated message in logs without posting to Discord'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: ops-agent-daily
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  daily-checkin:
+    name: Daily Ops Check-in (Discord Webhook)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Authenticate to Google Cloud via WIF (optional for Vertex AI)
+        id: gcp_auth
+        if: vars.GCP_WIF_PROVIDER != '' && vars.GCP_TRIGGER_SA != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_TRIGGER_SA }}
+          token_format: access_token
+
+      - name: Run daily ops check-in
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GCP_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+          GCP_PROJECT_ID: aoba-personal-devin-202612
+          GCP_LOCATION: asia-northeast1
+          GEMINI_MODEL: gemini-2.5-flash
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/ops-agent-daily.mjs --dry-run
+          else
+            node scripts/ops-agent-daily.mjs
+          fi
