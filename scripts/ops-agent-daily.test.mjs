@@ -7,6 +7,8 @@ import {
   buildLLMUserPrompt,
   selectNewIssuesToFile,
   resolveIssueLabels,
+  summarizePRFiles,
+  selectPRsForDiffInspection,
   appendFiledIssuesToMessage,
   suppressGitHubEmbeds,
 } from './ops-agent-daily.mjs';
@@ -166,4 +168,29 @@ test('suppressGitHubEmbeds wraps bare GitHub URLs without double-wrapping', () =
     out,
     '確認: <https://github.com/AobaIwaki123/taite-board/pull/316> と [#317](<https://github.com/AobaIwaki123/taite-board/issues/317>)'
   );
+});
+
+test('summarizePRFiles flags large schedule.json edits and large PRs', () => {
+  const summary = summarizePRFiles([
+    { filename: 'data/generated/schedule.json', status: 'modified', additions: 4000, deletions: 500 },
+    { filename: 'internal/resolve/date.go', status: 'modified', additions: 10, deletions: 2 },
+  ]);
+  assert.equal(summary.fileCount, 2);
+  assert.equal(summary.totalAdditions, 4010);
+  assert.ok(summary.flags.includes('large_schedule_json_edit:data/generated/schedule.json'));
+  assert.ok(summary.flags.includes('large_pr'));
+});
+
+test('selectPRsForDiffInspection prioritizes agent:generated PRs on agent_retro days', () => {
+  const prs = [
+    { number: 325, merged: true, labels: [] },
+    { number: 324, merged: true, labels: [] },
+    { number: 318, merged: true, labels: ['agent:generated'] },
+    { number: 310, merged: false, labels: ['agent:generated'] },
+  ];
+  const retro = selectPRsForDiffInspection(prs, 'agent_retro', 2);
+  assert.deepEqual(retro.map((p) => p.number), [318, 325]);
+
+  const normal = selectPRsForDiffInspection(prs, 'code_review', 2);
+  assert.deepEqual(normal.map((p) => p.number), [325, 324]);
 });

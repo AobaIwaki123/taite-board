@@ -60,6 +60,17 @@ test('runDeterministicChecks catches schedule.json bloat, DEBUG prints, and in-f
   assert.match(findings[1].message, /DEBUG/);
   assert.equal(findings[2].severity, 'medium');
   assert.match(findings[2].message, /regexp\.MustCompile/);
+
+  // String literals mentioning fmt.Printf("DEBUG...") in JS files must not false-positive.
+  const noFalsePositive = runDeterministicChecks([
+    {
+      filename: 'scripts/qa-agent-review.mjs',
+      additions: 1,
+      deletions: 0,
+      patch: '+const msg = \'追加行に `fmt.Printf("DEBUG...")` が残存\';',
+    },
+  ]);
+  assert.equal(noFalsePositive.length, 0);
 });
 
 test('buildCompactDiff truncates gracefully when patch exceeds maxChars', () => {
