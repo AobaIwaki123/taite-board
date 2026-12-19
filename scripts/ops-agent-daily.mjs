@@ -263,13 +263,18 @@ export function buildLLMUserPrompt(snapshot, focus, watchlist, memory) {
   ].join('\n');
 }
 
+export function suppressGitHubEmbeds(text) {
+  // Wrap bare GitHub URLs in <...> so Discord suppresses bulky OGP preview cards while keeping links clickable.
+  return String(text || '').replace(/(?<![<(\[])(https:\/\/github\.com\/[^\s>)\]]+)/g, '<$1>');
+}
+
 export function appendFiledIssuesToMessage(message, filedIssues) {
   if (!Array.isArray(filedIssues) || filedIssues.length === 0) {
     return message;
   }
   const lines = [message.trim(), '', '気になったものは Issue 化して `agent:implement` を付与しました:'];
   for (const iss of filedIssues) {
-    lines.push(`- #${iss.number} ${iss.title} (${iss.html_url})`);
+    lines.push(`- [#${iss.number} ${iss.title}](<${iss.html_url}>)`);
   }
   return lines.join('\n');
 }
@@ -377,7 +382,10 @@ async function generatePlanWithVertexAI(prompt) {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 2048,
+        maxOutputTokens: 4096,
+        thinkingConfig: {
+          thinkingBudget: 512,
+        },
         responseMimeType: 'application/json',
       },
     }),
@@ -428,7 +436,7 @@ async function createGitHubIssue(repo, ghToken, issue) {
 }
 
 export async function postToDiscordWebhook(webhookUrl, content) {
-  const trimmed = String(content || '').trim();
+  const trimmed = suppressGitHubEmbeds(String(content || '').trim());
   if (!trimmed) {
     throw new Error('Discord message content is empty');
   }
