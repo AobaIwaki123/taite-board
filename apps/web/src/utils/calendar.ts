@@ -29,6 +29,8 @@ function formatDateTimeToken(ymd: string, totalMinutes: number): string {
   return `${addDaysToYmd(ymd, dayOffset)}T${hh}${mm}00`;
 }
 
+const DEFAULT_CALENDAR_DURATION_MINUTES = 120;
+
 function formatDatesParam(session: Session): string {
   const ymd = session.date;
   const liveStart = parseTimeMinutes(session.live?.start_time);
@@ -39,7 +41,7 @@ function formatDatesParam(session: Session): string {
   const liveEnd = parseTimeMinutes(session.live?.end_time);
   const benefitEnd = parseTimeMinutes(session.benefit?.end_time);
 
-  let end = liveStart + 30;
+  let end = liveStart + DEFAULT_CALENDAR_DURATION_MINUTES;
   if (benefitEnd !== null && benefitEnd > liveStart) {
     end = benefitEnd;
   } else if (liveEnd !== null && liveEnd > liveStart) {
