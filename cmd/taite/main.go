@@ -75,6 +75,8 @@ func main() {
 		runUpdateSession(os.Args[2:])
 	case "gcs":
 		runGCS(os.Args[2:])
+	case "metrics-export":
+		runMetricsExport(os.Args[2:])
 	case "build":
 		runBuild(os.Args[2:])
 	case "version", "-v", "--version":

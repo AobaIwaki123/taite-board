@@ -569,6 +569,125 @@ export async function postToDiscordWebhook(webhookUrl, content) {
   }
 }
 
+export function buildDailyHistoryEntry(dateStr, snapshot, metricsReport = null) {
+  const w24 = metricsReport?.windows?.['24h'] || null;
+  const groupSessions = {};
+  for (const g of snapshot?.groups || []) {
+    if (g?.groupId && typeof g.totalSessions === 'number') {
+      groupSessions[g.groupId] = g.totalSessions;
+    }
+  }
+  const openAgentPRCount = (snapshot?.github?.recentAgentPRs || []).filter((p) => p.state === 'open').length;
+
+  return {
+    date: dateStr,
+    totalRequests24h: typeof w24?.total_requests === 'number' ? w24.total_requests : null,
+    peakRps24h: typeof w24?.peak_rps === 'number' ? w24.peak_rps : null,
+    errors4xx24h: typeof w24?.errors?.status_4xx === 'number' ? w24.errors.status_4xx : null,
+    errors5xx24h: typeof w24?.errors?.status_5xx === 'number' ? w24.errors.status_5xx : null,
+    byDomain24h: w24?.by_domain || null,
+    groupSessions,
+    openIssuesCount: snapshot?.github?.openIssuesCount ?? 0,
+    openAgentPRCount,
+  };
+}
+
+export function updateShortTermHistory(existingEntries, newEntry, maxDays = 14) {
+  const byDate = new Map();
+  for (const item of Array.isArray(existingEntries) ? existingEntries : []) {
+    if (item && typeof item.date === 'string') {
+      byDate.set(item.date, item);
+    }
+  }
+  if (newEntry && typeof newEntry.date === 'string') {
+    byDate.set(newEntry.date, newEntry);
+  }
+  return Array.from(byDate.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-maxDays);
+}
+
+function pctChange(current, previous) {
+  if (typeof current !== 'number' || typeof previous !== 'number' || previous <= 0) {
+    return null;
+  }
+  return Number((((current - previous) / previous) * 100).toFixed(1));
+}
+
+export function computeHistoryDeltas(historyEntries, currentEntry) {
+  const list = Array.isArray(historyEntries) ? historyEntries : [];
+  if (!currentEntry?.date) {
+    return { historyDays: list.length, previousDay: null, previousWeek: null };
+  }
+  const curMs = Date.parse(`${currentEntry.date}T00:00:00Z`);
+  let prevDay = null;
+  let prevWeek = null;
+
+  for (const item of list) {
+    if (!item?.date || item.date >= currentEntry.date) continue;
+    const diffDays = Math.round((curMs - Date.parse(`${item.date}T00:00:00Z`)) / 86400000);
+    if (diffDays === 1) {
+      prevDay = item;
+    } else if (diffDays >= 6 && diffDays <= 8 && !prevWeek) {
+      prevWeek = item;
+    }
+  }
+
+  const compare = (base) => {
+    if (!base) return null;
+    return {
+      date: base.date,
+      requests24hDeltaPct: pctChange(currentEntry.totalRequests24h, base.totalRequests24h),
+      requests24hDiff:
+        typeof currentEntry.totalRequests24h === 'number' && typeof base.totalRequests24h === 'number'
+          ? currentEntry.totalRequests24h - base.totalRequests24h
+          : null,
+      errors5xx24hDiff:
+        typeof currentEntry.errors5xx24h === 'number' && typeof base.errors5xx24h === 'number'
+          ? currentEntry.errors5xx24h - base.errors5xx24h
+          : null,
+      openIssuesDiff: currentEntry.openIssuesCount - (base.openIssuesCount ?? 0),
+    };
+  };
+
+  return {
+    historyDays: list.length,
+    previousDay: compare(prevDay),
+    previousWeek: compare(prevWeek),
+  };
+}
+
+async function fetchGCSObjectJSON(bucket, objectName, accessToken) {
+  if (!bucket || !objectName || !accessToken) return null;
+  const encoded = encodeURIComponent(objectName);
+  const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucket)}/o/${encoded}?alt=media`;
+  const resp = await fetchJSONWithTimeout(url, { Authorization: `Bearer ${accessToken}` });
+  if (!resp.ok) {
+    return null;
+  }
+  return resp.json;
+}
+
+async function uploadGCSObjectJSON(bucket, objectName, data, accessToken) {
+  if (!bucket || !objectName || !accessToken) return false;
+  const url = `https://storage.googleapis.com/upload/storage/v1/b/${encodeURIComponent(bucket)}/o?uploadType=media&name=${encodeURIComponent(objectName)}`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-cache, max-age=0',
+    },
+    body: `${JSON.stringify(data, null, 2)}\n`,
+  });
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    console.warn(`GCS upload gs://${bucket}/${objectName} failed (HTTP ${resp.status}): ${errText.slice(0, 200)}`);
+    return false;
+  }
+  return true;
+}
+
 async function readOptionalFile(relPath) {
   try {
     return await fs.readFile(path.resolve(process.cwd(), relPath), 'utf8');
@@ -581,11 +700,28 @@ async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const now = new Date();
   const focus = getDailyFocus(now);
-  const [watchlist, memory, snapshot] = await Promise.all([
+  const stateBucket = (process.env.GCS_STATE_BUCKET || 'taite-board-state').trim();
+  const gcpToken = (process.env.GCP_ACCESS_TOKEN || '').trim();
+
+  const [watchlist, memory, snapshot, metricsReport, rawHistory] = await Promise.all([
     readOptionalFile('docs/ops-agent-watchlist.md'),
     readOptionalFile('docs/ops-qa-memory.md'),
     collectSnapshot(now, focus.key),
+    fetchGCSObjectJSON(stateBucket, 'ops/metrics/latest.json', gcpToken),
+    fetchGCSObjectJSON(stateBucket, 'ops/history.json', gcpToken),
   ]);
+
+  const existingHistory = Array.isArray(rawHistory?.entries)
+    ? rawHistory.entries
+    : Array.isArray(rawHistory)
+      ? rawHistory
+      : [];
+  const todayEntry = buildDailyHistoryEntry(focus.dateStr, snapshot, metricsReport);
+  const trends = computeHistoryDeltas(existingHistory, todayEntry);
+  const nextHistory = updateShortTermHistory(existingHistory, todayEntry, 14);
+
+  snapshot.metrics = metricsReport || null;
+  snapshot.trends = trends;
 
   const prompt = buildLLMUserPrompt(snapshot, focus, watchlist, memory);
   const aiPlan = await generatePlanWithVertexAI(prompt);
@@ -601,13 +737,26 @@ async function main() {
   );
 
   if (dryRun) {
-    console.log(`=== DRY RUN (source=${aiPlan ? 'vertex-ai' : 'fallback'}) ===`);
+    console.log(`=== DRY RUN (source=${aiPlan ? 'vertex-ai' : 'fallback'}, metrics=${Boolean(metricsReport)}, historyDays=${existingHistory.length}) ===`);
     console.log(baseMessage);
     console.log(`\n--- Proposed Issues (${issuesToFile.length}) ---`);
     for (const iss of issuesToFile) {
       console.log(`- [${iss.dedupe_key}] (${resolveIssueLabels(iss).join(', ')}) ${iss.title}`);
     }
     return;
+  }
+
+  if (gcpToken && stateBucket) {
+    await uploadGCSObjectJSON(
+      stateBucket,
+      'ops/history.json',
+      {
+        schema_version: 1,
+        updated_at: now.toISOString(),
+        entries: nextHistory,
+      },
+      gcpToken
+    );
   }
 
   const repo = process.env.GITHUB_REPOSITORY || 'AobaIwaki123/taite-board';

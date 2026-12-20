@@ -49,6 +49,7 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
           GCP_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+          GCS_STATE_BUCKET: taite-board-state
           GCP_PROJECT_ID: aoba-personal-devin-202612
           GCP_LOCATION: global
           GEMINI_MODEL: gemini-3.5-flash
