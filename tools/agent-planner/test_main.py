@@ -93,6 +93,31 @@ class HarnessHardeningTests(unittest.TestCase):
         self.assertIsNotNone(reason)
         self.assertIn("budget_limit_reached", reason)
 
+    def test_ensure_web_dependencies_runs_npm_ci_only_when_node_modules_missing(self):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            web = root / "apps" / "web"
+            web.mkdir(parents=True)
+            (web / "package.json").write_text('{"name":"web"}', encoding="utf-8")
+
+            ok, status = harness.ensure_web_dependencies_if_needed(root, runner=fake_run)
+            self.assertTrue(ok)
+            self.assertEqual(status, "installed")
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][:4], ["npm", "--prefix", "apps/web", "ci"])
+
+            (web / "node_modules").mkdir()
+            ok2, status2 = harness.ensure_web_dependencies_if_needed(root, runner=fake_run)
+            self.assertTrue(ok2)
+            self.assertEqual(status2, "ok")
+            self.assertEqual(len(calls), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

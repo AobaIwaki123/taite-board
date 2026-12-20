@@ -432,10 +432,37 @@ def audit_diff_text(diff_text: str, allow_schedule_edit: bool = False) -> list[s
     return issues
 
 
+def ensure_web_dependencies_if_needed(
+    repo_dir: Path = REPO_DIR, runner=subprocess.run
+) -> tuple[bool, str]:
+    """Install apps/web dependencies automatically when verify.sh needs node_modules."""
+    web_dir = repo_dir / "apps" / "web"
+    if not (web_dir / "package.json").is_file() or (web_dir / "node_modules").is_dir():
+        return True, "ok"
+    print("[gate] Installing missing apps/web/node_modules via npm ci...")
+    try:
+        res = runner(
+            ["npm", "--prefix", "apps/web", "ci", "--no-audit", "--no-fund"],
+            cwd=str(repo_dir),
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+    except subprocess.TimeoutExpired:
+        return False, "Installing apps/web dependencies timed out after 180s"
+    if res.returncode != 0:
+        combined = ((res.stdout or "") + ("\n" + res.stderr if res.stderr else "")).strip()
+        return False, f"npm --prefix apps/web ci failed (exit={res.returncode}):\n```\n{combined[-1500:]}\n```"
+    return True, "installed"
+
+
 def run_pre_pr_verification(repo_dir: Path = REPO_DIR) -> tuple[bool, str]:
     """Run mandatory repository verification hard gate before committing/pushing."""
     verify_script = repo_dir / "scripts" / "verify.sh"
     if verify_script.is_file():
+        deps_ok, deps_msg = ensure_web_dependencies_if_needed(repo_dir)
+        if not deps_ok:
+            return False, deps_msg
         cmd = ["bash", str(verify_script)]
         label = "./scripts/verify.sh"
     elif (repo_dir / "go.mod").is_file():
