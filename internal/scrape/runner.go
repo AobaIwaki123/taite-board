@@ -96,6 +96,17 @@ type ScheduleAccessor interface {
 	WriteSchedule(ctx context.Context, group string, data []byte) error
 }
 
+// ScheduleUpdater is an optional atomic read-modify-write extension of ScheduleAccessor
+// backed by optimistic CAS retries so concurrent updates are never lost.
+type ScheduleUpdater interface {
+	UpdateSchedule(ctx context.Context, group string, transform func(current []byte) ([]byte, error)) error
+}
+
+type appliedUpsert struct {
+	cand candidate.EventCandidate
+	post *raw.Post
+}
+
 // FileScheduleAccessor reads and writes a local schedule.json file.
 type FileScheduleAccessor struct {
 	Path string
@@ -306,6 +317,7 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 	}
 
 	scheduleDirty := false
+	var appliedUpserts []appliedUpsert
 	for _, post := range tlRes.Posts {
 		if post == nil {
 			continue
@@ -375,6 +387,7 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 					if rep, vErr := validate.ValidateBytes(updatedBytes); vErr == nil && rep != nil && rep.IsValid {
 						schedBytes = updatedBytes
 						scheduleDirty = true
+						appliedUpserts = append(appliedUpserts, appliedUpsert{cand: cand, post: evPost})
 						committed = true
 						outcome.Status = "auto_upserted"
 						outcome.SessionID = sessID
@@ -447,7 +460,27 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 
 	if !opts.DryRun {
 		if scheduleDirty && opts.Schedule != nil {
-			if err := opts.Schedule.WriteSchedule(ctx, group, schedBytes); err != nil {
+			if updater, ok := opts.Schedule.(ScheduleUpdater); ok && len(appliedUpserts) > 0 {
+				err := updater.UpdateSchedule(ctx, group, func(latest []byte) ([]byte, error) {
+					cur := latest
+					for _, op := range appliedUpserts {
+						next, sessID, uErr := applyUpsertFromCandidate(cur, op.cand, op.post)
+						if uErr != nil {
+							return nil, uErr
+						}
+						if opts.ImageFingerprinter != nil {
+							if deduped, _, dErr := schedule.VisualDedupeSessionByIDBytes(ctx, next, sessID, opts.ImageFingerprinter); dErr == nil {
+								next = deduped
+							}
+						}
+						cur = next
+					}
+					return cur, nil
+				})
+				if err != nil {
+					return report, fmt.Errorf("updating schedule via CAS: %w", err)
+				}
+			} else if err := opts.Schedule.WriteSchedule(ctx, group, schedBytes); err != nil {
 				return report, fmt.Errorf("writing updated schedule: %w", err)
 			}
 		}

@@ -4,6 +4,8 @@ import {
   shouldSkipReview,
   runDeterministicChecks,
   buildCompactDiff,
+  buildQAReviewPrompt,
+  githubRequest,
   mergeFindings,
   formatReviewComment,
   REVIEW_MARKER,
@@ -105,4 +107,59 @@ test('formatReviewComment includes idempotent marker and clean markdown', () => 
   assert.ok(body.startsWith(REVIEW_MARKER));
   assert.match(body, /問題なし \(ok\)/);
   assert.match(body, /`abcdef1`/);
+});
+
+test('buildQAReviewPrompt enforces Japanese output and forbids guessing helpers outside diff', () => {
+  const prompt = buildQAReviewPrompt({
+    pr: { number: 326, title: 'feat: english title', body: '', labels: [] },
+    files: [{ filename: 'scripts/ops-agent-daily.mjs', additions: 1, deletions: 0, patch: '+x' }],
+    deterministicFindings: [],
+    memory: '',
+    watchlist: '',
+    shotLog: '',
+  });
+  assert.match(prompt, /必ず日本語で記述/);
+  assert.match(prompt, /定義が表示されていない既存関数・ヘルパー/);
+});
+
+test('githubRequest retries transient 503 and fails immediately on 404', async () => {
+  let calls = 0;
+  const result = await githubRequest(
+    'https://api.github.com/repos/test/repo/pulls/1',
+    'tok',
+    {},
+    {
+      maxAttempts: 3,
+      baseDelayMs: 0,
+      fetchFn: async () => {
+        calls++;
+        if (calls === 1) {
+          return { ok: false, status: 503, text: async () => 'Service Unavailable' };
+        }
+        return { ok: true, status: 200, json: async () => ({ number: 1 }) };
+      },
+    }
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(result, { number: 1 });
+
+  let notFoundCalls = 0;
+  await assert.rejects(
+    () =>
+      githubRequest(
+        'https://api.github.com/repos/test/repo/pulls/999',
+        'tok',
+        {},
+        {
+          maxAttempts: 3,
+          baseDelayMs: 0,
+          fetchFn: async () => {
+            notFoundCalls++;
+            return { ok: false, status: 404, text: async () => 'Not Found' };
+          },
+        }
+      ),
+    /HTTP 404/
+  );
+  assert.equal(notFoundCalls, 1);
 });
