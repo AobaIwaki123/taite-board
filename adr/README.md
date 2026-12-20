@@ -97,3 +97,4 @@ YYYY-MM-DD
 | [ADR-0023](0023-automated-tag-version-and-build-time-embedding.md) | Git タグ起点の自動バージョニングとコンテナビルド時バージョン焼き込み | Accepted | 2026-11-23 |
 | [ADR-0024](0024-identity-platform-and-expense-cloud-sync.md) | Google Cloud Identity Platform によるユーザーID/パスワード認証と家計簿クラウド同期 | Accepted | 2026-11-23 |
 | [ADR-0025](0025-mv3-browser-extension-x-discovery.md) | Manifest V3 ブラウザ拡張による X 新着告知 URL パッシブ収集アーキテクチャ | Accepted | 2026-12-18 |
+| [ADR-0026](0026-gcs-single-object-cas-schedule-architecture.md) | GCS 単一オブジェクト正本＋楽観的 CAS による予定データの安全な更新・配信構成の確定 | Accepted | 2026-12-20 |
