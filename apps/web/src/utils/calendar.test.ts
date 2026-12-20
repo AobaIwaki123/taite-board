@@ -59,3 +59,28 @@ test('buildGoogleCalendarUrl falls back to all-day when times are TBD and omits 
   assert.equal(url.searchParams.get('dates'), '20261128/20261129');
   assert.equal(url.searchParams.get('details'), null);
 });
+
+test('buildGoogleCalendarUrl uses 2-hour default duration when end times are missing', () => {
+  const url = new URL(
+    buildGoogleCalendarUrl(
+      baseSession({
+        live: { start_time: '18:30', end_time: '--:--' },
+        benefit: { start_time: '--:--', end_time: '--:--' },
+      })
+    )
+  );
+  assert.equal(url.searchParams.get('dates'), '20261128T183000/20261128T203000');
+});
+
+test('buildGoogleCalendarUrl handles late-night rollover with 2-hour default duration', () => {
+  const url = new URL(
+    buildGoogleCalendarUrl(
+      baseSession({
+        date: '2026-11-30',
+        live: { start_time: '23:00', end_time: '--:--' },
+        benefit: { start_time: '--:--', end_time: '--:--' },
+      })
+    )
+  );
+  assert.equal(url.searchParams.get('dates'), '20261130T230000/20261201T010000');
+});
