@@ -24,6 +24,7 @@ import type {
   QueueForm,
 } from '../utils/adminForm';
 import { AdminSessionsTab } from './AdminSessionsTab';
+import { AdminPromotionsTab } from './AdminPromotionsTab';
 import { Icon } from './Icon';
 import { SyncAccountModal } from './SyncAccountModal';
 import {
@@ -44,7 +45,7 @@ import {
   X,
 } from '../utils/icons';
 
-type AdminTab = 'intake' | 'sessions';
+type AdminTab = 'intake' | 'sessions' | 'promotions';
 
 interface ScrapedPendingItem {
   id: string;
@@ -1615,7 +1616,7 @@ export function AdminView() {
                 </button>
               </form>
             </>
-          ) : (
+          ) : activeTab === 'sessions' ? (
             <AdminSessionsTab
               sessions={sessions}
               sessionsLoading={sessionsLoading}
@@ -1627,12 +1628,14 @@ export function AdminView() {
               onDeleteSession={handleDeleteSession}
               onRemoveImage={handleRemoveSessionImage}
             />
+          ) : (
+            <AdminPromotionsTab groupId={groupId} />
           )}
         </main>
 
-        {/* 下部 2 タブナビ */}
+        {/* 下部 3 タブナビ */}
         <nav class="flex-shrink-0 pt-2 pb-2.5 border-t border-white/5 bg-stone-950/80 backdrop-blur-md">
-          <div class="grid grid-cols-2 p-1 rounded-2xl bg-stone-900 border border-white/10">
+          <div class="grid grid-cols-3 p-1 rounded-2xl bg-stone-900 border border-white/10">
             <button
               type="button"
               onClick={() => setActiveTab('intake')}
@@ -1655,7 +1658,19 @@ export function AdminView() {
               }`}
             >
               <Icon icon={List} class="w-3.5 h-3.5" />
-              <span>公開中予定 ({sessions.length})</span>
+              <span>予定 ({sessions.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('promotions')}
+              class={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                activeTab === 'promotions'
+                  ? 'bg-gradient-to-r from-rose-500 to-rose-400 text-stone-950 shadow-md'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <Icon icon={Gift} class="w-3.5 h-3.5" />
+              <span>広告</span>
             </button>
           </div>
         </nav>

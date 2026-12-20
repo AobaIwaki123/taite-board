@@ -129,6 +129,7 @@ func NewHandlerWithConfig(collector *Collector, fetcher PostFetcher, resolver In
 
 	registerIntakeRoutes(mux, collector, fetcher, resolver, cfg, locker)
 	registerSessionRoutes(mux, cfg, locker)
+	registerPromotionRoutes(mux, cfg, locker)
 	registerOpsRoutes(mux, collector, fetcher, cfg, locker, heavySem)
 
 	return mux
