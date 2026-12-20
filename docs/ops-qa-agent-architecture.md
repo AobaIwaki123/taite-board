@@ -34,7 +34,7 @@
 | Phase | 構成 | できること |
 | --- | --- | --- |
 | **Phase 1 (本 MVP)** | GitHub Actions (`ops-agent.yml`) + `scripts/ops-agent-daily.mjs` + Vertex AI (WIF) + Discord Webhook | 毎日 JST 09:00（および手動 `workflow_dispatch`）に公開 `/healthz`・全グループ `schedule.json`・直近 PR (`agent:generated`)・Open Issue を収集し、`watchlist.md` と `ops-qa-memory.md` を踏まえて会話調の朝会メッセージを Discord Webhook へ投稿する。 |
-| **Phase 2** | Prometheus メトリクス連携（自宅 k8s からの日次サマリ書き出し or GCS 経由受け渡し） | ドメイン別アクセス数・ピーク RPS・4xx/5xx 推移を日次レポートと改善検討に組み込む。 |
+| **Phase 2 (完了)** | Prometheus 日次メトリクス連携（`taite metrics-export` CronJob -> `gs://taite-board-state/ops/metrics/latest.json`）+ 直近マージ PR 差分監査 + 14 日短期記憶 (`ops/history.json`) | ドメイン別アクセス数・ピーク RPS・4xx/5xx 推移・前日比/先週比トレンド・直近マージ PR のファイル差分と異常フラグを日次レポートと改善検討に組み込む。 |
 | **Phase 3 (PR QA 稼働中)** | PR 自動 QA レビュー (`.github/workflows/qa-review.yml` + `scripts/qa-agent-review.mjs`) + 将来の双方向 Discord 連携 | PR 作成・更新時に `docs/ops-qa-memory.md`・`docs/ops-agent-watchlist.md`・`note/18_edgecase_shot_fix_log.md` を参照し、機械チェック（`DEBUG` 出力残存・Git 側 `schedule.json` 大規模変更・関数内 `regexp.MustCompile`）と Vertex AI によるプロダクト固有 QA コメントを冪等投稿する。 |
 
 ---

@@ -9,6 +9,9 @@ import {
   resolveIssueLabels,
   summarizePRFiles,
   selectPRsForDiffInspection,
+  buildDailyHistoryEntry,
+  updateShortTermHistory,
+  computeHistoryDeltas,
   appendFiledIssuesToMessage,
   suppressGitHubEmbeds,
 } from './ops-agent-daily.mjs';
@@ -193,4 +196,38 @@ test('selectPRsForDiffInspection prioritizes agent:generated PRs on agent_retro 
 
   const normal = selectPRsForDiffInspection(prs, 'code_review', 2);
   assert.deepEqual(normal.map((p) => p.number), [325, 324]);
+});
+
+test('short-term history updates up to 14 days and computes day-over-day / week-over-week deltas', () => {
+  const existing = [
+    { date: '2026-12-13', totalRequests24h: 100, errors5xx24h: 2, openIssuesCount: 8 },
+    { date: '2026-12-19', totalRequests24h: 200, errors5xx24h: 0, openIssuesCount: 6 },
+  ];
+  const snapshot = {
+    groups: [{ groupId: 'ribonclock', totalSessions: 65 }],
+    github: { openIssuesCount: 5, recentAgentPRs: [{ state: 'open' }] },
+  };
+  const metrics = {
+    windows: {
+      '24h': {
+        total_requests: 300,
+        peak_rps: 1.5,
+        by_domain: { ribonclock: 250, dollykiss: 50 },
+        errors: { status_4xx: 3, status_5xx: 1 },
+      },
+    },
+  };
+
+  const today = buildDailyHistoryEntry('2026-12-20', snapshot, metrics);
+  assert.equal(today.totalRequests24h, 300);
+  assert.equal(today.groupSessions.ribonclock, 65);
+
+  const deltas = computeHistoryDeltas(existing, today);
+  assert.equal(deltas.previousDay.requests24hDeltaPct, 50);
+  assert.equal(deltas.previousDay.errors5xx24hDiff, 1);
+  assert.equal(deltas.previousDay.openIssuesDiff, -1);
+  assert.equal(deltas.previousWeek.requests24hDeltaPct, 200);
+
+  const updated = updateShortTermHistory(existing, today, 2);
+  assert.deepEqual(updated.map((e) => e.date), ['2026-12-19', '2026-12-20']);
 });

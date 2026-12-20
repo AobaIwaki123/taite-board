@@ -13,6 +13,7 @@ resources:
   - timetree-sync-cronjob.yaml
   - ticketdive-sync-cronjob.yaml
   - reconcile-cronjob.yaml
+  - ops-metrics-export-cronjob.yaml
 
 images:
   - name: ghcr.io/aobaiwaki123/taite-board
