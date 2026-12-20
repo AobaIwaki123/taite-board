@@ -69,6 +69,10 @@ func (a *monitorScheduleAccessor) WriteSchedule(ctx context.Context, group strin
 	return writeGroupSchedule(ctx, a.cfg, group, data)
 }
 
+func (a *monitorScheduleAccessor) UpdateSchedule(ctx context.Context, group string, transform func([]byte) ([]byte, error)) error {
+	return updateGroupSchedule(ctx, a.cfg, a.locker, group, transform)
+}
+
 func scrapeStateStore(cfg HandlerConfig) scrape.StateStore {
 	if cfg.Store != nil && cfg.StateBucket != "" {
 		return &scrape.GCSStateStore{

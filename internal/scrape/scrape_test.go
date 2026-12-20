@@ -592,3 +592,109 @@ func TestRunner_AutoUpsertTentativeToConcreteTime(t *testing.T) {
 		t.Fatalf("unexpected merged times: %+v", s)
 	}
 }
+
+type concurrentCASSchedule struct {
+	initial    []byte
+	concurrent []byte
+	saved      []byte
+	writeCalls int
+	casCalls   int
+}
+
+func (c *concurrentCASSchedule) ReadSchedule(_ context.Context, _ string) ([]byte, error) {
+	return append([]byte(nil), c.initial...), nil
+}
+
+func (c *concurrentCASSchedule) WriteSchedule(_ context.Context, _ string, data []byte) error {
+	c.writeCalls++
+	c.saved = append([]byte(nil), data...)
+	return nil
+}
+
+func (c *concurrentCASSchedule) UpdateSchedule(_ context.Context, _ string, transform func([]byte) ([]byte, error)) error {
+	c.casCalls++
+	updated, err := transform(append([]byte(nil), c.concurrent...))
+	if err != nil {
+		return err
+	}
+	c.saved = updated
+	return nil
+}
+
+func TestRunner_UpdateSchedulePreservesConcurrentSession(t *testing.T) {
+	tmp := t.TempDir()
+	statePath := filepath.Join(tmp, "state.json")
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.FixedZone("JST", 9*3600))
+
+	initial := `{
+		"schema_version": 1,
+		"generated_at": "2026-12-18T00:00:00+09:00",
+		"timezone": "Asia/Tokyo",
+		"target_group": {"name": "リボンクロック"},
+		"sessions": []
+	}`
+	concurrent := `{
+		"schema_version": 1,
+		"generated_at": "2026-12-18T11:59:00+09:00",
+		"timezone": "Asia/Tokyo",
+		"target_group": {"name": "リボンクロック"},
+		"sessions": [
+			{
+				"id": "20261229-1",
+				"date": "2026-12-29",
+				"title": "Concurrent TimeTree Live",
+				"venue": {"canonical_id": "venue:shibuya-ring", "name": "渋谷RING"},
+				"live": {"start_time": "19:00", "end_time": "19:20"},
+				"benefit": {"type": "並行", "start_time": "19:30", "end_time": "20:30"}
+			}
+		]
+	}`
+
+	sched := &concurrentCASSchedule{initial: []byte(initial), concurrent: []byte(concurrent)}
+	runner, _ := NewRunner("")
+	src := &URLListSource{
+		URLs: []string{"https://x.com/Ribbon_Clock/status/2132792787569459999"},
+		Fetcher: &stubPostFetcher{
+			posts: map[string]*raw.Post{
+				"https://x.com/Ribbon_Clock/status/2132792787569459999": {
+					Source:    "x",
+					SourceID:  "2132792787569459999",
+					URL:       "https://x.com/Ribbon_Clock/status/2132792787569459999",
+					Text:      "『年末対バンSP』\n日付：12/27（日）\n会場：日暮里ネコシアター\n出演：17:05-17:35\n特典会：17:45-18:45",
+					Images:    []string{"https://pbs.twimg.com/media/HZkm4k9a8AAGuIN.jpg?name=orig"},
+					FetchedAt: now.Format(time.RFC3339),
+				},
+			},
+		},
+	}
+
+	report, err := runner.Run(context.Background(), RunOptions{
+		Group:      "ribonclock",
+		Source:     src,
+		State:      &FileStateStore{Path: statePath},
+		Schedule:   sched,
+		AutoUpsert: true,
+		NowFunc:    func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if report.AutoUpsertedCount != 1 {
+		t.Fatalf("expected 1 auto_upserted, got %+v", report)
+	}
+	if sched.casCalls != 1 || sched.writeCalls != 0 {
+		t.Fatalf("expected UpdateSchedule CAS path (casCalls=1, writeCalls=0), got cas=%d write=%d", sched.casCalls, sched.writeCalls)
+	}
+
+	var doc struct {
+		Sessions []struct {
+			ID string `json:"id"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(sched.saved, &doc); err != nil {
+		t.Fatalf("unmarshal saved: %v", err)
+	}
+	if len(doc.Sessions) != 2 {
+		t.Fatalf("expected both concurrent and scraped sessions (2), got %d: %+v", len(doc.Sessions), doc.Sessions)
+	}
+}

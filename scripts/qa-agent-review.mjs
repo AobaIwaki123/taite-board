@@ -144,8 +144,10 @@ export function buildQAReviewPrompt({ pr, files, deterministicFindings, memory, 
     '',
     '## 厳守ルール',
     '- 絵文字は一切使わない。',
+    '- PR タイトルや差分コメントが英語であっても、`summary` および `findings[].message` は必ず日本語で記述する。',
     '- findings は重要度の高い最大 4 件までに絞る。本当に問題がなければ findings は空配列 []、verdict は "ok" にする。',
     '- 差分に存在しないコードや変更していない箇所への推測指摘はしない。',
+    '- 差分内に定義が表示されていない既存関数・ヘルパーのシグネチャや戻り値型を推測してバグと断定しない。',
     '- すでに機械チェック (deterministicFindings) で検知済みの項目は重複して書かず、それ以外の設計・エッジケース・仕様整合の観点に集中する。',
     '',
     '## PR メタデータ',
@@ -216,22 +218,52 @@ export function formatReviewComment({ verdict, summary, findings, source, headSh
   return lines.join('\n');
 }
 
-async function githubRequest(url, token, options = {}) {
-  const resp = await fetch(url, {
-    ...options,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'taite-qa-review-agent',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  if (!resp.ok) {
-    const errText = await resp.text().catch(() => '');
-    throw new Error(`GitHub API ${options.method || 'GET'} ${url} failed (HTTP ${resp.status}): ${errText.slice(0, 200)}`);
+const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+
+export async function githubRequest(url, token, options = {}, retryOpts = {}) {
+  const maxAttempts = Math.max(1, Number(retryOpts.maxAttempts) || 3);
+  const baseDelayMs = retryOpts.baseDelayMs ?? 1000;
+  const fetchFn = retryOpts.fetchFn || fetch;
+  const sleepFn = retryOpts.sleepFn || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const resp = await fetchFn(url, {
+        ...options,
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'taite-qa-review-agent',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(options.headers || {}),
+        },
+      });
+      if (resp.ok) {
+        return resp.json();
+      }
+      const errText = await resp.text().catch(() => '');
+      lastErr = new Error(
+        `GitHub API ${options.method || 'GET'} ${url} failed (HTTP ${resp.status}): ${errText.slice(0, 200)}`
+      );
+      if (!RETRYABLE_HTTP_STATUSES.has(resp.status) || attempt === maxAttempts) {
+        throw lastErr;
+      }
+    } catch (err) {
+      if (err === lastErr && err.message && /HTTP (4\d\d)/.test(err.message) && !/HTTP 429/.test(err.message)) {
+        throw err;
+      }
+      lastErr = err;
+      if (attempt === maxAttempts) {
+        throw lastErr;
+      }
+    }
+    const delayMs = baseDelayMs * Math.pow(2, attempt - 1);
+    if (delayMs > 0) {
+      await sleepFn(delayMs);
+    }
   }
-  return resp.json();
+  throw lastErr;
 }
 
 async function reviewWithVertexAI(prompt) {

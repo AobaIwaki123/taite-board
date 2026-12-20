@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -76,11 +78,9 @@ func runAddGroup(args []string) {
 			os.Exit(1)
 		}
 		if schedBytes, rerr := os.ReadFile(res.SchedulePath); rerr == nil {
-			if _, gerr := store.GetObject(ctx, *bucket, res.Entry.DataPath); gerr != nil {
-				if perr := store.PutObject(ctx, *bucket, res.Entry.DataPath, "application/json", "no-cache, max-age=0", schedBytes); perr != nil {
-					fmt.Fprintf(os.Stderr, "GCS initial schedule upload failed: %v\n", perr)
-					os.Exit(1)
-				}
+			if serr := seedInitialGroupObjects(ctx, store, *bucket, res.Entry.ID, res.Entry.DataPath, schedBytes, time.Now()); serr != nil {
+				fmt.Fprintf(os.Stderr, "GCS initial group objects upload failed: %v\n", serr)
+				os.Exit(1)
 			}
 		}
 		fmt.Printf("  synced registry to gs://%s/%s\n", *bucket, groups.DefaultRegistryPath)
@@ -182,4 +182,56 @@ func envOrDefault(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func seedInitialGroupObjects(
+	ctx context.Context,
+	store gcs.ObjectStore,
+	bucket, groupID, scheduleObjectPath string,
+	schedBytes []byte,
+	now time.Time,
+) error {
+	jst := time.FixedZone("Asia/Tokyo", 9*60*60)
+	promoDoc := struct {
+		SchemaVersion int      `json:"schema_version"`
+		GroupID       string   `json:"group_id"`
+		UpdatedAt     string   `json:"updated_at"`
+		Promotions    []string `json:"promotions"`
+	}{
+		SchemaVersion: 1,
+		GroupID:       groupID,
+		UpdatedAt:     now.In(jst).Format(time.RFC3339),
+		Promotions:    []string{},
+	}
+	promoBytes, err := json.MarshalIndent(promoDoc, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshaling initial promotions.json: %w", err)
+	}
+	promoBytes = append(promoBytes, '\n')
+
+	targets := []struct {
+		objectPath string
+		data       []byte
+	}{
+		{objectPath: scheduleObjectPath, data: schedBytes},
+		{objectPath: fmt.Sprintf("data/groups/%s/promotions.json", groupID), data: promoBytes},
+	}
+
+	vs, isVersioned := store.(gcs.VersionedStore)
+	for _, t := range targets {
+		if isVersioned {
+			err := vs.PutObjectIfGeneration(ctx, bucket, t.objectPath, "application/json; charset=utf-8", "no-cache, max-age=0", t.data, "0")
+			if err != nil && !errors.Is(err, gcs.ErrGenerationMismatch) {
+				return fmt.Errorf("creating gs://%s/%s: %w", bucket, t.objectPath, err)
+			}
+			continue
+		}
+		if _, gerr := store.GetObject(ctx, bucket, t.objectPath); gerr == nil {
+			continue
+		}
+		if perr := store.PutObject(ctx, bucket, t.objectPath, "application/json; charset=utf-8", "no-cache, max-age=0", t.data); perr != nil {
+			return fmt.Errorf("uploading gs://%s/%s: %w", bucket, t.objectPath, perr)
+		}
+	}
+	return nil
 }
