@@ -4,11 +4,9 @@ on:
   pull_request:
     branches:
       - main
-      - release
   push:
     branches:
       - main
-      - release
     paths-ignore:
       - 'todo/**'
       - '**.md'

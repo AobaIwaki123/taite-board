@@ -16,7 +16,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/AobaIwaki123/taite-board.git
-    targetRevision: release
+    targetRevision: main
     path: k8s/manifests
   destination:
     server: https://kubernetes.default.svc
