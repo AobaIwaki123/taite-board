@@ -23,8 +23,8 @@
 
 1. **本番正本は GCS (`gs://taite-board-data`)**:
    - ライブ予定は `data/groups/<group>/schedule.json`、広告・バナーは独立した `data/groups/<group>/promotions.json`（`/api/admin/promotions` から管理画面 CRUD）を正本とし、Git 側の `schedule.json` で丸ごと上書きしないこと。CAS（楽観的ロック）を徹底する（`AGENTS.md` セクション 15、#291）。
-2. **本番 ArgoCD は `release` ブランチ追従**:
-   - `main` へマージしただけでは本番 Pod に環境変数やマニフェスト変更が入らない場合がある。本番昇格時は `./scripts/promote.sh` で `main` -> `release` を通すこと。
+2. **本番 ArgoCD は `main` ブランチ直結（Trunk-Based CD）**:
+   - `deploy.yml` のイメージビルド（SemVer タグ）と `k8s/argocd/application.yaml` のマニフェスト追従をともに `main` へ統一済み（旧 `release` ブランチ・`promote.sh` は廃止）。`main` へマージされたコード・マニフェストはそのまま本番へ自動同期される。
 3. **Chrome 拡張の CSRF / Origin 境界**:
    - `ALLOWED_EXTENSION_ORIGINS` は Fail-Closed・完全一致のみ許可（ワイルドカード禁止）。Cookie 混入リクエストは常に `403` で遮断すること（PR #305）。
 4. **MV3 拡張のステートレス性とメッセージ境界**:
