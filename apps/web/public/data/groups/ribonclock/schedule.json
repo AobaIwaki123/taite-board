@@ -1,14 +1,20 @@
 {
+  "target_group": {
+    "name": "リボンクロック",
+    "short_name": "リボクロ",
+    "official_x": "https://x.com/Ribbon_Clock",
+    "official_tiktok": "https://www.tiktok.com/@ribbon_clock",
+    "canonical_id": "group:ribbon-clock"
+  },
   "featured_member": {
     "name": "神楽あゆ",
     "member_color": "red",
     "color_code": "#ef4444",
     "birthday_title": "神楽あゆ生誕祭 2026（20th Anniversary）",
     "crowdfunding_url": "https://x.com/Ribbon_Clock/status/2114643208710033610",
-    "banner_image": "https://pbs.twimg.com/media/HVi3dC9bsAAinY6?format=jpg\u0026name=large",
+    "banner_image": "https://pbs.twimg.com/media/HVi3dC9bsAAinY6?format=jpg&name=large",
     "canonical_id": "member:ribbon-clock:ayu-kagura"
   },
-  "generated_at": "2026-12-18T17:06:53.318Z",
   "promotions": [
     {
       "id": "promo-neru-birthday-cf",
@@ -44,7 +50,7 @@
       "subtitle": "初めての生誕祭、そして20歳という大切な節目🎀 クラファン開催中♡",
       "cta_label": "CAMPFIREで支援する ↗",
       "cta_url": "https://camp-fire.jp/projects/983246/view?utm_campaign=cp_po_share_c_msg_mypage_projects_show",
-      "image_url": "https://pbs.twimg.com/media/HVi3dC9bsAAinY6?format=jpg\u0026name=large",
+      "image_url": "https://pbs.twimg.com/media/HVi3dC9bsAAinY6?format=jpg&name=large",
       "deadline": "2026-11-22",
       "priority": 100,
       "active": false
@@ -73,136 +79,76 @@
       "active": false
     }
   ],
-  "schema_version": 1,
+  "current_next_id": "20261031-1",
   "sessions": [
     {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "",
-        "end_time": "21:30",
-        "start_time": "20:10",
-        "type": "並行"
-      },
-      "date": "2026-01-03",
-      "day_of_week": "土",
-      "id": "20260103-1",
-      "image_url": "https://pbs.twimg.com/media/HYrF2k0boAA5OO7.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYrF2k0boAA5OO7.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "18:50",
-        "stage": null,
-        "start_time": "18:30"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2128791425794150530",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2128791425794150530/photo/1?a=0IsEtX_uz_strNDbh_o\u0026s=46"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2128791425794150530/photo/1?a=0IsEtX_uz_strNDbh_o\u0026s=46",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "¥1,000",
-            "tier": "通常エリア"
-          }
-        ],
-        "url": "https://ticketdive.com/event/mint0103"
-      },
-      "title": "うぇい⤴︎うぇい⤴︎セッション in東京",
-      "venue": {
-        "canonical_id": "venue:aoyama-rizm",
-        "map_query": "青山RiZM",
-        "map_url": "https://maps.google.com/?q=青山RiZM",
-        "name": "青山RiZM"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行C",
-        "end_time": "14:20",
-        "start_time": "13:20",
-        "type": "並行"
-      },
+      "id": "20261031-1",
+      "title": "はなまるっ Vol.158～全組25分ハロウィンSP～",
       "date": "2026-10-31",
       "day_of_week": "土",
-      "id": "20261031-1",
-      "image_url": "https://pbs.twimg.com/media/HVIjWywaQAE3BM9?format=jpg\u0026name=large",
+      "session_name": "昼帯SP",
+      "venue": {
+        "canonical_id": "venue:shibuya-ring",
+        "name": "渋谷RING",
+        "map_query": "渋谷RING",
+        "map_url": "https://maps.google.com/?q=渋谷RING"
+      },
+      "live": {
+        "start_time": "12:50",
+        "end_time": "13:15",
+        "stage": null
+      },
+      "benefit": {
+        "type": "並行",
+        "start_time": "13:20",
+        "end_time": "14:20",
+        "booth": "並行C"
+      },
+      "photo": null,
+      "special_notes": "ハロウィン特別衣装での出演！全組25分枠",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
+      "ticket": {
+        "platform": "TicketDive",
+        "url": "https://ticketdive.com/event/hanamaru_158",
+        "prices": [
+          {
+            "tier": "前方エリア",
+            "price": "¥4,500",
+            "amount": 4500
+          },
+          {
+            "tier": "通常エリア",
+            "price": "¥2,500",
+            "amount": 2500
+          },
+          {
+            "tier": "当日券",
+            "price": "各+¥500 (+1D)",
+            "amount": 500
+          }
+        ]
+      },
+      "image_url": "https://pbs.twimg.com/media/HVIjWywaQAE3BM9?format=jpg&name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2112891667640656194",
       "images": [
         {
-          "label": "フライヤー (1/2)",
           "type": "flyer",
+          "label": "フライヤー (1/2)",
           "url": "https://pbs.twimg.com/media/HVIjWywaQAE3BM9.jpg?name=large"
         },
         {
-          "label": "タイムテーブル (2/2)",
           "type": "timetable",
+          "label": "タイムテーブル (2/2)",
           "url": "https://pbs.twimg.com/media/HVIjWzDbwAE3HCU.jpg?name=large"
         }
       ],
-      "live": {
-        "end_time": "13:15",
-        "stage": null,
-        "start_time": "12:50"
-      },
-      "photo": null,
-      "session_name": "昼帯SP",
       "source_refs": [
         {
-          "source_id": "2112891667640656194",
           "type": "x_post",
+          "source_id": "2112891667640656194",
           "url": "https://x.com/Ribbon_Clock/status/2112891667640656194"
         }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2112891667640656194",
-      "special_notes": "ハロウィン特別衣装での出演！全組25分枠",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 500,
-            "price": "各+¥500 (+1D)",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://ticketdive.com/event/hanamaru_158"
-      },
-      "title": "はなまるっ Vol.158～全組25分ハロウィンSP～",
-      "venue": {
-        "canonical_id": "venue:shibuya-ring",
-        "map_query": "渋谷RING",
-        "map_url": "https://maps.google.com/?q=渋谷RING",
-        "name": "渋谷RING"
-      }
+      ]
     },
     {
       "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
@@ -215,7 +161,7 @@
       "date": "2026-11-01",
       "day_of_week": "日",
       "id": "20261101-1",
-      "image_url": "https://pbs.twimg.com/media/HVYs_pwacAADw5Q?format=jpg\u0026name=large",
+      "image_url": "https://pbs.twimg.com/media/HVYs_pwacAADw5Q?format=jpg&name=large",
       "images": [
         {
           "label": "フライヤー (1/2)",
@@ -234,13 +180,9 @@
         "start_time": "15:05"
       },
       "photo": {
-        "allowed_songs": [
-          "75秒の沈黙"
-        ],
         "available": true,
         "raw_text": "①1回し目の撮影可能曲は、5曲目『75秒の沈黙』です！",
-        "rule": "5曲目『75秒の沈黙』撮影可能",
-        "song_number": 5
+        "rule": "5曲目『75秒の沈黙』撮影可能"
       },
       "session_name": "1部（昼）",
       "source_refs": [
@@ -261,19 +203,19 @@
         "platform": "TicketDive",
         "prices": [
           {
-            "amount": 4500,
             "price": "¥4,500",
-            "tier": "前方エリア"
+            "tier": "前方エリア",
+            "amount": 4500
           },
           {
-            "amount": 2500,
             "price": "¥2,500",
-            "tier": "通常エリア"
+            "tier": "通常エリア",
+            "amount": 2500
           },
           {
-            "amount": 500,
             "price": "各+¥500 (+1D)",
-            "tier": "当日券"
+            "tier": "当日券",
+            "amount": 500
           }
         ],
         "url": "https://ticketdive.com/event/hanamaru_159"
@@ -297,7 +239,7 @@
       "date": "2026-11-01",
       "day_of_week": "日",
       "id": "20261101-2",
-      "image_url": "https://pbs.twimg.com/media/HVeSDfQbEAAs_A5?format=jpg\u0026name=large",
+      "image_url": "https://pbs.twimg.com/media/HVeSDfQbEAAs_A5?format=jpg&name=large",
       "images": [
         {
           "label": "フライヤー (1/2)",
@@ -316,13 +258,9 @@
         "start_time": "18:35"
       },
       "photo": {
-        "allowed_songs": [
-          "えすえぬ・えーす"
-        ],
         "available": true,
         "raw_text": "②2回し目の撮影可能曲は、1曲目『えすえぬ・えーす』です！",
-        "rule": "1曲目『えすえぬ・えーす』撮影可能",
-        "song_number": 1
+        "rule": "1曲目『えすえぬ・えーす』撮影可能"
       },
       "session_name": "2部（夜）",
       "source_refs": [
@@ -343,14 +281,14 @@
         "platform": "TIGET",
         "prices": [
           {
-            "amount": 3200,
             "price": "¥3,200 (+1D)",
-            "tier": "前売券"
+            "tier": "前売券",
+            "amount": 3200
           },
           {
-            "amount": 3700,
             "price": "¥3,700 (+1D)",
-            "tier": "当日券"
+            "tier": "当日券",
+            "amount": 3700
           }
         ],
         "url": "http://tiget.net/events/531498"
@@ -364,2668 +302,104 @@
       }
     },
     {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行C",
-        "end_time": "13:20",
-        "start_time": "12:20",
-        "type": "並行"
-      },
-      "cross_track_event_id": "2026-11-03/mariage",
+      "id": "20261103-1",
+      "title": "アイドルマリアージュVol.79",
       "date": "2026-11-03",
       "day_of_week": "火祝",
-      "id": "20261103-1",
-      "image_url": "https://pbs.twimg.com/media/HVxASJ0a0AEORf5.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/2)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HVxASJ0a0AEORf5.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル (2/2)",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HVxASJ9aQAAb4i-.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "12:15",
-        "stage": null,
-        "start_time": "11:55"
-      },
-      "photo": null,
       "session_name": "祝日昼帯",
-      "source_refs": [
-        {
-          "source_id": "2115639776422625284",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2115639776422625284"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2115639776422625284",
-      "special_notes": "文化の日祝日！マリアージュ出演",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 5000,
-            "price": "¥5,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 500,
-            "price": "各+¥500 (+1D)",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://ticketdive.com/event/idolmariage_79"
-      },
-      "title": "アイドルマリアージュVol.79",
       "venue": {
         "canonical_id": "venue:bellesalle-toranomon",
+        "name": "ベルサール虎ノ門",
         "map_query": "ベルサール虎ノ門",
-        "map_url": "https://maps.google.com/?q=ベルサール虎ノ門",
-        "name": "ベルサール虎ノ門"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写メ+30秒トーク / ③動員ポイント）",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "20:05",
-        "start_time": "19:05",
-        "type": "並行"
+        "map_url": "https://maps.google.com/?q=ベルサール虎ノ門"
       },
-      "date": "2026-11-04",
-      "day_of_week": "水",
-      "id": "20261104-1",
-      "image_url": "https://pbs.twimg.com/media/HWBxPKuaYAAiL7E.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/2)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HWBxPKuaYAAiL7E.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル (2/2)",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HWBxPK9awAA9kLg.jpg?name=large"
-        }
-      ],
       "live": {
-        "end_time": "18:55",
-        "stage": null,
-        "start_time": "18:35"
-      },
-      "photo": null,
-      "session_name": "夜帯",
-      "source_refs": [
-        {
-          "source_id": "2116817522318250115",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2116817522318250115"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2116817522318250115",
-      "special_notes": "渋谷VIDENT開催対バン！並行特典会A",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4000,
-            "price": "¥4,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "各+¥1,000 (+1D)",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://ticketdive.com/event/AQ_1104"
-      },
-      "title": "AQUARIUM.",
-      "venue": {
-        "canonical_id": "venue:shibuya-vident",
-        "map_query": "渋谷VIDENT",
-        "map_url": "https://maps.google.com/?q=渋谷VIDENT",
-        "name": "渋谷VIDENT"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行C",
-        "end_time": "19:30",
-        "start_time": "18:30",
-        "type": "並行"
-      },
-      "date": "2026-11-05",
-      "day_of_week": "木",
-      "id": "20261105-1",
-      "image_url": "https://pbs.twimg.com/media/HWV8MZ-aYAAEVnK.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/2)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HWV8MZ-aYAAEVnK.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル (2/2)",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HWV8MaCbMAAeMVK.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "18:25",
-        "stage": null,
-        "start_time": "18:05"
-      },
-      "photo": {
-        "allowed_songs": [
-          "微々々⭐︎炭酸サイダー"
-        ],
-        "available": true,
-        "raw_text": "本日の撮影可能曲は、\n1曲目『微々々⭐︎炭酸サイダー』です！",
-        "rule": "1曲目『微々々⭐︎炭酸サイダー』撮影可能",
-        "song_number": 1
-      },
-      "session_name": "夕方無銭",
-      "source_refs": [
-        {
-          "source_id": "2109237575764656308",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2109237575764656308"
-        },
-        {
-          "source_id": "2118236876075053443",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2118236876075053443"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2118236876075053443",
-      "special_notes": "木曜無銭ライブ！ / OPEN 16:00・START 16:20",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 0,
-            "price": "¥0 (無料)",
-            "tier": "通常エリア"
-          }
-        ],
-        "url": "https://ticketdive.com/event/261105_PF"
-      },
-      "title": "POLAROID - FREE -",
-      "venue": {
-        "canonical_id": "venue:harajuku-ruido",
-        "map_query": "原宿RUIDO",
-        "map_url": "https://maps.google.com/?q=原宿RUIDO",
-        "name": "原宿RUIDO"
-      }
-    },
-    {
-      "admission_bonus": "選べる入場特典：①ビンゴ大会（3部制・FLASHスタジオ） / ②私物サイン券",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "19:10",
-        "start_time": "18:10",
-        "type": "並行"
-      },
-      "date": "2026-11-07",
-      "day_of_week": "土",
-      "id": "20261107-1",
-      "image_url": "https://pbs.twimg.com/media/HT84ZRqbQAIR3dL.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー・タイテ (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HT84ZRqbQAIR3dL.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HT84ZRfaUAEuc_l.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HT84ZRnbgAA5fmv.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "18:00",
-        "stage": null,
-        "start_time": "17:40"
-      },
-      "photo": null,
-      "session_name": "夕方帯",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2107465164685730237",
-          "type": "x_post",
-          "url": "https://x.com/ayu_rbcl/status/2107465164685730237"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ayu_rbcl/status/2107465164685730237",
-      "special_notes": "動員重要ライブ！雑誌MARQUEE主催「MARQUEE祭 mini」出演！前売り完売・当日券あり",
-      "ticket": {
-        "platform": "イープラス",
-        "prices": [
-          {
-            "amount": 3000,
-            "price": "¥3,000 (完売)",
-            "tier": "前売"
-          },
-          {
-            "amount": 3500,
-            "price": "¥3,500 (+1D)",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://eplus.jp/marquee-matsuri/"
-      },
-      "title": "MARQUEE祭 mini Vol.355",
-      "venue": {
-        "canonical_id": "venue:spotify-o-nest",
-        "map_query": "Spotify O-nest",
-        "map_url": "https://maps.google.com/?q=Spotify+O-nest",
-        "name": "渋谷 Spotify O-nest"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "告知待ち",
-        "end_time": "--:--",
-        "start_time": "--:--",
-        "type": "未定"
-      },
-      "date": "2026-11-08",
-      "day_of_week": "日",
-      "id": "20261108-1",
-      "image_url": "https://pbs.twimg.com/media/HVYEoC_agAAWg3T?format=jpg\u0026name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HVYEoC_agAAWg3T.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "21:59",
-        "stage": null,
-        "start_time": "18:00"
-      },
-      "photo": null,
-      "session_name": "昼帯",
-      "source_refs": [
-        {
-          "information_score": 4,
-          "source_id": "2113918424439296285",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2113918424439296285"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2113918424439296285",
-      "special_notes": "横浜ランドマークホール大型対バン！（OPEN 10:10 / START 10:20）※タイムテーブルは公式告知待ち",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 6000,
-            "price": "¥6,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "通常エリア"
-          }
-        ],
-        "url": "https://ticketdive.com/event/alamodepetite_142"
-      },
-      "title": "アイドルアラモードプチVol.142",
-      "venue": {
-        "canonical_id": "venue:yokohama-landmark-hall",
-        "map_query": "横浜ランドマークホール",
-        "map_url": "https://maps.google.com/?q=横浜ランドマークホール",
-        "name": "横浜ランドマークホール"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "19:50",
-        "start_time": "18:50",
-        "type": "並行"
-      },
-      "date": "2026-11-09",
-      "day_of_week": "月",
-      "id": "20261109-1",
-      "image_url": "https://pbs.twimg.com/media/HU6lnM-bgAEkjW5.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HU6lnM-bgAEkjW5.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HWlrvEEbwAAOQCi.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "18:45",
-        "stage": null,
-        "start_time": "18:25"
-      },
-      "photo": {
-        "allowed_songs": [
-          "アオハルニトロ"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "撮可: アオハルニトロ",
-        "rule": "撮可: アオハルニトロ",
-        "song_number": 2
-      },
-      "session_name": "夕方無銭",
-      "source_refs": [
-        {
-          "information_score": 11,
-          "source_id": "2111808264258089266",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2111808264258089266"
-        },
-        {
-          "source_id": "2119384450219843890",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2119384450219843890?a=tFGRymTOELQlBmccj4I\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2111808264258089266",
-      "special_notes": "月曜無銭ライブ！※タイムテーブルは公式告知待ち",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 0,
-            "price": "¥0 (無料)",
-            "tier": "通常エリア"
-          }
-        ],
-        "url": "https://ticketdive.com/event/261109_PF"
-      },
-      "title": "POLAROID - FREE -",
-      "venue": {
-        "canonical_id": "venue:harajuku-ruido",
-        "map_query": "原宿RUIDO",
-        "map_url": "https://maps.google.com/?q=原宿RUIDO",
-        "name": "原宿RUIDO"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "告知待ち",
-        "end_time": "--:--",
-        "start_time": "--:--",
-        "type": "未定"
-      },
-      "date": "2026-11-12",
-      "day_of_week": "木",
-      "id": "20261112-1",
-      "image_url": "https://pbs.twimg.com/media/HVYsxgNawAAsqxL?format=jpg\u0026name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HVYsxgNawAAsqxL.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "--:--",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "夕方帯",
-      "source_refs": [
-        {
-          "information_score": 4,
-          "source_id": "2114295917075460118",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2114295917075460118"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2114295917075460118",
-      "special_notes": "ネコシアター対バン！（OPEN 16:15 / START 16:30）※タイムテーブルは公式告知待ち",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "¥1,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "各+¥1,000 (+1D)",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://ticketdive.com/event/MOiMYfBRs7rtfnVauQ0Y"
-      },
-      "title": "Girls Carnival vol.11",
-      "venue": {
-        "canonical_id": "venue:nippori-neko-theater",
-        "map_query": "日暮里ネコシアター",
-        "map_url": "https://maps.google.com/?q=日暮里ネコシアター",
-        "name": "日暮里ネコシアター"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "並行B",
-        "end_time": "14:55",
-        "start_time": "13:55",
-        "type": "並行"
-      },
-      "date": "2026-11-14",
-      "day_of_week": "土",
-      "id": "20261114-1",
-      "image_url": "https://pbs.twimg.com/media/HW_y13nbUAA6QXE.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HW_y13nbUAA6QXE.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HW_y13saIAAl-5Z.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "13:50",
-        "stage": null,
-        "start_time": "13:30"
-      },
-      "photo": {
-        "allowed_songs": [
-          "歌は甘い砂糖菓子"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "撮可: 歌は甘い砂糖菓子",
-        "rule": "撮可: 歌は甘い砂糖菓子",
-        "song_number": 5
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2121181288191422587",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2121181288191422587?a=Xs2GuOMHsUWWrCsUqrU\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2121181288191422587?a=Xs2GuOMHsUWWrCsUqrU\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [],
-        "url": "https://ticketdive.com/event/hanamaru_160"
-      },
-      "title": "はなまるっ Vol.160",
-      "venue": {
-        "canonical_id": "venue:浅草vampkin",
-        "map_query": "浅草VAMPKIN",
-        "map_url": "https://maps.google.com/?q=浅草VAMPKIN",
-        "name": "浅草VAMPKIN"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "1F ロビーC",
+        "start_time": "11:55",
         "end_time": "12:15",
-        "start_time": "11:00",
-        "type": "並行"
+        "stage": null
       },
-      "date": "2026-11-15",
-      "day_of_week": "日",
-      "id": "20261115-1",
-      "image_url": "https://pbs.twimg.com/media/HXAhWzxaQAAsll_.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXAhWzxaQAAsll_.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXAhW0EbcAE69Nh.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "10:50",
-        "stage": null,
-        "start_time": "10:30"
+      "benefit": {
+        "type": "並行",
+        "start_time": "12:20",
+        "end_time": "13:20",
+        "booth": "並行C"
       },
       "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2121234126321918137",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2121234126321918137?a=SW1RITDSp-jbo0CpM88\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2121234126321918137?a=SW1RITDSp-jbo0CpM88\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TIGET",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "S席"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "A席"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "女性"
-          },
-          {
-            "amount": 500,
-            "price": "各+¥500",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://tiget.net/events/535944"
-      },
-      "title": "アイコレ♡君と彩る秋のメモリーズSP!!!",
-      "venue": {
-        "canonical_id": "venue:kmaパラダイスホール",
-        "map_query": "KMAパラダイスホール",
-        "map_url": "https://maps.google.com/?q=KMAパラダイスホール",
-        "name": "KMAパラダイスホール"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "20:15",
-        "start_time": "19:15",
-        "type": "並行"
-      },
-      "date": "2026-11-16",
-      "day_of_week": "月",
-      "id": "20261116-1",
-      "image_url": "https://pbs.twimg.com/media/HXJu78DbwAIGZtJ.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXJu78DbwAIGZtJ.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "19:10",
-        "stage": null,
-        "start_time": "18:45"
-      },
-      "photo": {
-        "allowed_songs": [
-          "75秒の沈黙"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "撮可: 75秒の沈黙",
-        "rule": "撮可: 75秒の沈黙",
-        "song_number": 2
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2121906063368945789",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2121906063368945789?a=nKofuWbTDDBFGuspD38\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2121906063368945789?a=nKofuWbTDDBFGuspD38\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [],
-        "url": "https://ticketdive.com/event/Au5Z2FXQ4XtnBZVLqnFP"
-      },
-      "title": "Girls Carnival vol.13",
-      "venue": {
-        "canonical_id": "venue:nippori-neko-theater",
-        "map_query": "日暮里ネコシアター",
-        "map_url": "https://maps.google.com/?q=日暮里ネコシアター",
-        "name": "日暮里ネコシアター"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "21:55",
-        "start_time": "20:55",
-        "type": "並行"
-      },
-      "date": "2026-11-19",
-      "day_of_week": "木",
-      "id": "20261119-1",
-      "image_url": "https://pbs.twimg.com/media/HXZXiFiboAAjpgn.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXZXiFiboAAjpgn.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "20:45",
-        "stage": null,
-        "start_time": "20:15"
-      },
-      "photo": {
-        "allowed_songs": [
-          "推しゴトのススメ"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "撮可: 推しゴトのススメ",
-        "rule": "撮可: 推しゴトのススメ",
-        "song_number": 5
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2122993228555370555",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2122993228555370555?a=igMeTRVA32NmbJm2rR4\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2122993228555370555?a=igMeTRVA32NmbJm2rR4\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "LivePocket",
-        "prices": [],
-        "url": "https://livepocket.jp/e/nkgk_21"
-      },
-      "title": "ネコ劇-NEKO GEKI vol.21-",
-      "venue": {
-        "canonical_id": "venue:nippori-neko-theater",
-        "map_query": "日暮里ネコシアター",
-        "map_url": "https://maps.google.com/?q=日暮里ネコシアター",
-        "name": "日暮里ネコシアター"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "終演後",
-        "end_time": "22:10",
-        "start_time": "21:10",
-        "type": "並行"
-      },
-      "date": "2026-11-21",
-      "day_of_week": "土",
-      "id": "20261121-1",
-      "image_url": "https://pbs.twimg.com/media/HXjy7R2bAAAAVy-.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXjy7R2bAAAAVy-.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXjy7R4aYAA1A4f.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "20:40",
-        "stage": null,
-        "start_time": "20:20"
-      },
-      "photo": {
-        "allowed_songs": [
-          "微々々⭐︎炭酸サイダー"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "撮可: 微々々⭐︎炭酸サイダー",
-        "rule": "撮可: 微々々⭐︎炭酸サイダー",
-        "song_number": 2
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2123733091206230393",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2123733091206230393?a=R5CbZGMM7VR2kOHVg4w\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2123733091206230393?a=R5CbZGMM7VR2kOHVg4w\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TIGET",
-        "prices": [],
-        "url": "https://tiget.net/events/530908"
-      },
-      "title": "Girls Face in RING",
-      "venue": {
-        "canonical_id": "venue:shibuya-ring",
-        "map_query": "渋谷RING",
-        "map_url": "https://maps.google.com/?q=渋谷RING",
-        "name": "渋谷RING"
-      }
-    },
-    {
-      "admission_bonus": "動員重要ライブ特典・招待特典（1人招待毎にサインありチェキ券等）",
-      "benefit": {
-        "booth": "フロア内",
-        "end_time": "16:00",
-        "start_time": "15:00",
-        "type": "終演後"
-      },
-      "date": "2026-11-22",
-      "day_of_week": "土",
-      "id": "20261122-1",
-      "image_url": "https://pbs.twimg.com/media/HT84ZRnbgAA5fmv.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー・タイテ (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HT84ZRnbgAA5fmv.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HT84ZRqbQAIR3dL.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HT84ZRfaUAEuc_l.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "13:00",
-        "stage": null,
-        "start_time": "12:30"
-      },
-      "photo": null,
-      "session_name": "昼帯",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2107465164685730237",
-          "type": "x_post",
-          "url": "https://x.com/ayu_rbcl/status/2107465164685730237"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ayu_rbcl/status/2107465164685730237",
-      "special_notes": "動員重要ライブ！トップバッター30分枠！友達招待キャンペーン実施（OPEN 12:00 / START 12:30）",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 3500,
-            "price": "¥3,500",
-            "tier": "一般"
-          },
-          {
-            "amount": 4000,
-            "price": "¥4,000 (+1D)",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://ticketdive.com/event/2CKWET0p56CMkyy3SGDn"
-      },
-      "title": "MONTHLY NAVIGATOR GIRLS LiNE",
-      "venue": {
-        "canonical_id": "venue:j-square-shinagawa",
-        "map_query": "J-SQUARE SHINAGAWA",
-        "map_url": "https://maps.google.com/?q=J-SQUARE+SHINAGAWA",
-        "name": "J-SQUARE品川"
-      }
-    },
-    {
+      "special_notes": "文化の日祝日！マリアージュ出演",
       "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "14:40",
-        "start_time": "13:40",
-        "type": "並行"
-      },
-      "date": "2026-11-23",
-      "day_of_week": "月祝",
-      "id": "20261123-1",
-      "image_url": "https://pbs.twimg.com/media/HVUljLHbwAACpZZ.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HVUljLHbwAACpZZ.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HXuo8v4aYAA54oN.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "13:35",
-        "stage": null,
-        "start_time": "13:15"
-      },
-      "photo": {
-        "allowed_songs": [
-          "えすえぬ・えーす"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "1曲目『えすえぬ・えーす』撮影可能",
-        "rule": "撮可: えすえぬ・えーす（1曲目）",
-        "song_number": 1
-      },
-      "session_name": "昼帯",
-      "source_refs": [
-        {
-          "source_id": "2113948622446571638",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2113948622446571638"
-        },
-        {
-          "information_score": 11,
-          "source_id": "2124488067855863874",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2124488067855863874?a=tx2_LLBqWq7Y4BFcZfE\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2124488067855863874?a=tx2_LLBqWq7Y4BFcZfE\u0026s=20",
-      "special_notes": "勤労感謝の日祝日！ギガ盛りMAX前夜祭（OPEN 11:00 / START 11:15） / 1曲目『えすえぬ・えーす』撮影可能",
-      "ticket": {
-        "platform": "LivePocket",
-        "prices": [
-          {
-            "amount": 4000,
-            "price": "¥4,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 500,
-            "price": "+¥500",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://livepocket.jp/e/x8-ap"
-      },
-      "title": "ギガ盛りMAX 前夜祭＠新橋",
-      "venue": {
-        "canonical_id": "venue:zeal-theater-shimbashi",
-        "map_query": "ZEAL THEATER 新橋",
-        "map_url": "https://maps.google.com/?q=ZEAL+THEATER+新橋",
-        "name": "ZEAL THEATER 新橋"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行B",
-        "end_time": "20:10",
-        "start_time": "19:10",
-        "type": "並行"
-      },
-      "date": "2026-11-25",
-      "day_of_week": "水",
-      "id": "20261125-1",
-      "image_url": "https://pbs.twimg.com/media/HU6lt88bIAAGXKa.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HU6lt88bIAAGXKa.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXpR3ECakAA0W8T.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "19:05",
-        "stage": null,
-        "start_time": "18:45"
-      },
-      "photo": {
-        "allowed_songs": [
-          "えすえぬ・えーす"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "撮可: えすえぬ・えーす",
-        "rule": "撮可: えすえぬ・えーす",
-        "song_number": 1
-      },
-      "session_name": "夕方無銭",
-      "source_refs": [
-        {
-          "source_id": "2111809522243117188",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2111809522243117188"
-        },
-        {
-          "information_score": 11,
-          "source_id": "2124125682888290737",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2124125682888290737?a=jiu_uyK1e4D7_ZsmsLQ\u0026s=46"
-        },
-        {
-          "source_id": "2125167544894198124",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2125167544894198124?a=U22NESOZDnF7336Z8W4\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2124125682888290737?a=jiu_uyK1e4D7_ZsmsLQ\u0026s=46",
-      "special_notes": "11月ラストの原宿RUIDO無銭！",
       "ticket": {
         "platform": "TicketDive",
+        "url": "https://ticketdive.com/event/idolmariage_79",
         "prices": [
           {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 0,
-            "price": "¥0 (無料)",
-            "tier": "通常エリア"
-          }
-        ],
-        "url": "https://ticketdive.com/event/261125_PF"
-      },
-      "title": "POLAROID - FREE -",
-      "venue": {
-        "canonical_id": "venue:harajuku-ruido",
-        "map_query": "原宿RUIDO",
-        "map_url": "https://maps.google.com/?q=原宿RUIDO",
-        "name": "原宿RUIDO"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "ロビーB",
-        "end_time": "12:05",
-        "start_time": "11:05",
-        "type": "並行"
-      },
-      "date": "2026-11-28",
-      "day_of_week": "土",
-      "id": "20261128-1",
-      "image_url": "https://attachments.timetreeapp.com/public_event/b434/2026-11-14/0-1794642960784.jpg",
-      "images": [
-        {
-          "label": "フライヤー",
-          "type": "flyer",
-          "url": "https://attachments.timetreeapp.com/public_event/b434/2026-11-14/0-1794642960784.jpg"
-        },
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://attachments.timetreeapp.com/public_event/c70f/2026-11-14/0-1794642961682.jpg"
-        }
-      ],
-      "live": {
-        "end_time": "11:00",
-        "stage": null,
-        "start_time": "10:45"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2121498371148202474",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2121498371148202474?a=vurK00I1EZW3kvyor-Y\u0026s=20"
-        },
-        {
-          "source_id": "3093691568935820727",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3093691568935820727"
-        },
-        {
-          "information_score": 9,
-          "source_id": "2126296228841316691",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2126296228841316691?a=JVxoD7Eq9RxjPMl4iIE\u0026s=46"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2121498371148202474?a=vurK00I1EZW3kvyor-Y\u0026s=20",
-      "special_notes": "全曲撮影可能",
-      "ticket": {
-        "platform": "TIGET",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "S席"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "A席"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "女性チケット"
-          },
-          {
-            "amount": 500,
-            "price": "各+¥500",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://tiget.net/events/537396"
-      },
-      "title": "アイコレ 君ときらめく冬のはじまりSP!!!",
-      "venue": {
-        "canonical_id": "venue:lumine-0",
-        "map_query": "LUMINE 0 新宿",
-        "map_url": "https://maps.google.com/?q=LUMINE+0+新宿",
-        "name": "LUMINE 0"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "特典会A",
-        "end_time": "16:30",
-        "start_time": "15:30",
-        "type": "並行"
-      },
-      "date": "2026-11-29",
-      "day_of_week": "日",
-      "id": "20261129-2",
-      "image_url": "https://pbs.twimg.com/media/HX2woJ_aIAAYcIF.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HX2woJ_aIAAYcIF.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HYM8kxibQAAFEoN.jpg?name=orig"
-        }
-      ],
-      "live": {
-        "end_time": "15:25",
-        "stage": null,
-        "start_time": "15:00"
-      },
-      "photo": {
-        "allowed_songs": [
-          "いろとりどりのパレード"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "rule": "4曲目『いろとりどりのパレード』撮影可能",
-        "song_number": 4
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2125212853695087089",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2125212853695087089?a=WdG3cbqunJTbMCh2tRQ\u0026s=20"
-        },
-        {
-          "source_id": "3072472310608452973",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3072472310608452973"
-        },
-        {
-          "observed_at": "2026-11-28T19:00:02+09:00",
-          "source_id": "2126617104392806525",
-          "type": "x",
-          "url": "https://x.com/ribbon_clock/status/2126617104392806525"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2125212853695087089?a=WdG3cbqunJTbMCh2tRQ\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 500,
-            "price": "各+¥500",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://ticketdive.com/event/hanamaru_161"
-      },
-      "title": "はなまるっVol.161～全組25分SP～",
-      "venue": {
-        "canonical_id": "venue:otsuka-future",
-        "map_query": "Otsuka FUTURE",
-        "map_url": "https://maps.google.com/?q=Otsuka FUTURE",
-        "name": "Otsuka FUTURE"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "ロビーA",
-        "end_time": "20:30",
-        "start_time": "19:30",
-        "type": "並行"
-      },
-      "date": "2026-11-29",
-      "day_of_week": "日",
-      "id": "20261129-1",
-      "image_url": "https://pbs.twimg.com/media/HXo2CeeaIAA0Gve.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXo2CeeaIAA0Gve.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HYM8kxmbwAAPQjP.jpg?name=orig"
-        }
-      ],
-      "live": {
-        "end_time": "19:25",
-        "stage": null,
-        "start_time": "19:05"
-      },
-      "photo": {
-        "allowed_songs": [
-          "歌は甘い砂糖菓子"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "rule": "1曲目『歌は甘い砂糖菓子』撮影可能",
-        "song_number": 1
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2124125689204908528",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2124125689204908528?a=CGsYtPyfYl-xOXgEeLc\u0026s=20"
-        },
-        {
-          "source_id": "3099384891331731274",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099384891331731274"
-        },
-        {
-          "observed_at": "2026-11-28T19:00:02+09:00",
-          "source_id": "2126617104392806525",
-          "type": "x",
-          "url": "https://x.com/ribbon_clock/status/2126617104392806525"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2124125689204908528?a=CGsYtPyfYl-xOXgEeLc\u0026s=20",
-      "special_notes": "11:00までの入場で早割¥1,000のキャッシュバックございます！",
-      "ticket": {
-        "platform": "TIGET",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "S席"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "A席"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "女性"
-          }
-        ],
-        "url": "https://tiget.net/events/539757"
-      },
-      "title": "アイコレ〜君ときらめく冬のはじまりSP!!!〜",
-      "venue": {
-        "canonical_id": "venue:bellesalle-toranomon",
-        "map_query": "ベルサール虎ノ門",
-        "map_url": "https://maps.google.com/?q=ベルサール虎ノ門",
-        "name": "ベルサール虎ノ門"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行B",
-        "end_time": "20:05",
-        "start_time": "19:05",
-        "type": "並行"
-      },
-      "date": "2026-11-30",
-      "day_of_week": "月",
-      "id": "20261130-1",
-      "image_url": "https://pbs.twimg.com/media/HW6ivVcbEAAa7gf.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HW6ivVcbEAAa7gf.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HYRHC3ibsAA3aaK.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "18:55",
-        "stage": null,
-        "start_time": "18:35"
-      },
-      "photo": {
-        "allowed_songs": [
-          "微々々⭐︎炭酸サイダー"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "4曲目『微々々⭐︎炭酸サイダー』撮影可能",
-        "rule": "4曲目『微々々⭐︎炭酸サイダー』撮影可能",
-        "song_number": 4
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2121181285397741618",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2121181285397741618?a=_y6UsI-A3TI5qxA8fAM\u0026s=20"
-        },
-        {
-          "source_id": "2125529942914109537",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2125529942914109537?a=K7-ZKKZBf6lQVYT0uvM\u0026s=46"
-        },
-        {
-          "source_id": "3072472440422161477",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3072472440422161477"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2126964393858445546",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2126964393858445546?a=Dxrnz1SwcqJ8-hsEcBA\u0026s=46"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2121181285397741618?a=_y6UsI-A3TI5qxA8fAM\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "¥1,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "各+¥1,000",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://ticketdive.com/event/xkAvMW8dlRguokzvw8Xn"
-      },
-      "title": "Girls Carnival vol.15",
-      "venue": {
-        "canonical_id": "venue:nippori-neko-theater",
-        "map_query": "日暮里ネコシアター",
-        "map_url": "https://maps.google.com/?q=日暮里ネコシアター",
-        "name": "日暮里ネコシアター"
-      }
-    },
-    {
-      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "19:50",
-        "start_time": "18:50",
-        "type": "並行"
-      },
-      "date": "2026-12-02",
-      "day_of_week": "水",
-      "id": "20261202-1",
-      "image_url": "https://pbs.twimg.com/media/HXuoS23agAArPHA.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HXuoS23agAArPHA.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HYYPz_1bYAA9bh-.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "18:45",
-        "stage": null,
-        "start_time": "18:25"
-      },
-      "photo": {
-        "allowed_songs": [
-          "いろとりどりのパレード"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "4曲目『いろとりどりのパレード』撮影可能",
-        "rule": "4曲目『いろとりどりのパレード』撮影可能",
-        "song_number": 4
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2124480514828415477",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2124480514828415477?a=1xYppHkGVXN4AxjX480\u0026s=20"
-        },
-        {
-          "source_id": "3072473058519965659",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3072473058519965659"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2127689164066046033",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2127689164066046033?a=yLvL63Npz5_OMNKoZ8M\u0026s=46"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2124480514828415477?a=1xYppHkGVXN4AxjX480\u0026s=20",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 0,
-            "price": "¥0 (別途1D)",
-            "tier": "通常エリア"
-          }
-        ],
-        "url": "http://ticketdive.com/event/261202_PF"
-      },
-      "title": "POLAROID - FREE -",
-      "venue": {
-        "canonical_id": "venue:harajuku-ruido",
-        "map_query": "原宿RUIDO",
-        "map_url": "https://maps.google.com/?q=原宿RUIDO",
-        "name": "原宿RUIDO"
-      }
-    },
-    {
-      "admission_bonus": "お目当て3択（①10秒動画券(複数使用可) / ②写真+30秒トーク(複数使用不可) / ③券5枚⇒集合写真 / 券10枚⇒私物サイン）・新規特典：写真+30秒トーク(×6人)",
-      "benefit": {
-        "booth": "並行C",
-        "end_time": "16:10",
-        "start_time": "15:10",
-        "type": "並行"
-      },
-      "date": "2026-12-05",
-      "day_of_week": "土",
-      "id": "20261205-1",
-      "image_url": "https://pbs.twimg.com/media/HYt6aY5aEAAloBC.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYt6aY5aEAAloBC.jpg?name=large"
-        },
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HYt6aY3bgAABXPU.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "15:05",
-        "stage": null,
-        "start_time": "14:35"
-      },
-      "photo": {
-        "allowed_songs": [
-          "歌は甘い砂糖菓子"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "1曲目『歌は甘い砂糖菓子』撮影可能",
-        "rule": "1曲目『歌は甘い砂糖菓子』撮影可能",
-        "song_number": 1
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 11,
-          "source_id": "2128987719636238345",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2128987719636238345"
-        },
-        {
-          "source_id": "3110953278780366755",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3110953278780366755"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2127734462196908395",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2127734462196908395"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2128987719636238345",
-      "special_notes": "OPEN 10:20 / START 10:30 / 当日券各+¥500 / 各チケット+1D / 12/2(水)21:00〜発売",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "通常エリア"
-          }
-        ],
-        "url": "https://ticketdive.com/event/hanamaru_162"
-      },
-      "title": "はなまるっ Vol.162～全組30分SP～",
-      "venue": {
-        "canonical_id": "venue:浅草vampkin",
-        "map_query": "浅草VAMPKIN",
-        "map_url": "https://maps.google.com/?q=浅草VAMPKIN",
-        "name": "浅草VAMPKIN"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "終演後",
-        "end_time": "",
-        "start_time": "20:00",
-        "type": "終演後"
-      },
-      "date": "2026-12-06",
-      "day_of_week": "日",
-      "id": "20261206-1",
-      "image_url": "https://pbs.twimg.com/media/HYWxYyPaEAA9s2H.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYWxYyPaEAA9s2H.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYWxYyLbEAAJo0r.jpg?name=large"
-        },
-        {
-          "label": "グッズメニュー",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYvo9hNa8AEc2Pm.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "18:30"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3072473384341888478",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3072473384341888478"
-        },
-        {
-          "information_score": 7,
-          "source_id": "2127311671094091937",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2127311671094091937?a=MqmqLTuqKiz_MUo9T0Q\u0026s=46"
-        },
-        {
-          "information_score": 6,
-          "source_id": "2127364620268826874",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2127364620268826874?a=t1_6nfv4l0FmzJnOlQs\u0026s=46"
-        },
-        {
-          "source_id": "2129063217813217590",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2129063217813217590?a=KxOH9mPgp1tWh1nQpWI\u0026s=20"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2127311671094091937?a=MqmqLTuqKiz_MUo9T0Q\u0026s=46",
-      "special_notes": "前物販（あゆのみ・入場無料）: 16:30-17:30 / OPEN 18:00 / 特典会: あゆは21:00以降列途切れ次第終了・他メンバーは21:00まで / 各チケット+1D / 12/1(火)22:00〜発売 / 前物販（あゆのみ）:16:30-17:30 / あゆ以外のメンバーの特典会は、21:00までとなります。 / グッズ販売: 16:30-17:30（前物販・入場無料）・20:00-21:00（終演後） / 生誕グッズ（数量限定）: 生誕イラストTシャツ ¥4,000（お1人様1枚まで）・生誕衣装実写アクスタ ¥2,500・生誕衣装実写アクキー ¥2,000・生誕イラストアクキー ¥1,500 / グッズ注意: 生誕Tシャツへの私物サイン券使用不可・終演後特典会での私物サイン券使用不可（前物販時は使用可）",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4000,
-            "price": "¥4,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 500,
-            "price": "+¥500",
-            "tier": "当日券 各"
-          }
-        ],
-        "url": "https://ticketdive.com/event/VyebhDsTYgTZU6uQYfxc"
-      },
-      "title": "神楽あゆ生誕祭",
-      "venue": {
-        "canonical_id": "venue:anthem-akiba",
-        "map_query": "ANTHEM AKIBA",
-        "map_url": "https://maps.google.com/?q=ANTHEM AKIBA",
-        "name": "ANTHEM AKIBA"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行B",
-        "end_time": "20:05",
-        "start_time": "18:55",
-        "type": "並行"
-      },
-      "date": "2026-12-08",
-      "day_of_week": "火",
-      "id": "20261208-1",
-      "image_url": "https://pbs.twimg.com/media/HYhkKJSbQAACf8L.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYhkKJSbQAACf8L.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYhkKJRbQAA9_09.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "18:45",
-        "stage": null,
-        "start_time": "18:20"
-      },
-      "photo": {
-        "allowed_songs": [
-          "75秒の沈黙"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "2曲目『75秒の沈黙』撮影可能",
-        "rule": "2曲目『75秒の沈黙』撮影可能",
-        "song_number": 2
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2128096855318024460",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2128096855318024460?a=RRWl3LFGyxYTsu0J39k\u0026s=46"
-        },
-        {
-          "source_id": "3110159298257902923",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3110159298257902923"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2129878604045488582",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2129878604045488582?a=4xkRisJCGb9wXCucV4Y\u0026s=46"
-        },
-        {
-          "source_id": "KP_1208",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/KP_1208"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2128096855318024460?a=RRWl3LFGyxYTsu0J39k\u0026s=46",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4000,
-            "price": "¥4,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "+¥1,000",
-            "tier": "当日券 各"
-          }
-        ],
-        "url": "https://ticketdive.com/event/KP_1208"
-      },
-      "title": "KAWAII PARTY",
-      "venue": {
-        "canonical_id": "venue:スターラウンジ",
-        "map_query": "スターラウンジ",
-        "map_url": "https://maps.google.com/?q=スターラウンジ",
-        "name": "スターラウンジ"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "19:30",
-        "start_time": "18:40",
-        "type": "並行"
-      },
-      "date": "2026-12-09",
-      "day_of_week": "水",
-      "id": "20261209-2",
-      "image_url": "https://pbs.twimg.com/media/HY8EZygbMAAElFn.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HY8EZygbMAAElFn.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/5TQgQY3swWykjmDW13nv_941532_1796571543295.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://attachments.timetreeapp.com/public_event/bff9/2026-12-07/0-1796649457161.jpg"
-        }
-      ],
-      "live": {
-        "end_time": "18:35",
-        "stage": null,
-        "start_time": "18:20"
-      },
-      "photo": {
-        "allowed_songs": [
-          "微々々⭐︎炭酸サイダー"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "3曲目『微々々⭐︎炭酸サイダー』撮影可能",
-        "rule": "3曲目『微々々⭐︎炭酸サイダー』撮影可能",
-        "song_number": 3
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2129927658452435368",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2129927658452435368?a=SeZHNSDiQMZ9Uq3hV4w\u0026s=46"
-        },
-        {
-          "source_id": "idolegion153",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/idolegion153"
-        },
-        {
-          "source_id": "3116094554500652438",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116094554500652438"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2130240978048926050",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2130240978048926050?a=x8yl3SBU5l3ZwcqheHQ\u0026s=46"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2129927658452435368?a=SeZHNSDiQMZ9Uq3hV4w\u0026s=46",
-      "special_notes": "イベント OPEN 15:30 / START 15:40",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 5000,
-            "price": "¥5,000",
-            "tier": "最優先エリア"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 0,
-            "price": "¥0",
-            "tier": "一般エリア"
-          },
-          {
-            "amount": 500,
-            "price": "+¥500",
-            "tier": "当日券 各"
-          }
-        ],
-        "url": "https://ticketdive.com/event/idolegion153"
-      },
-      "title": "NEO IDOLEGION FREELIVE Vol 153",
-      "venue": {
-        "canonical_id": "venue:shinjuku-dhnoa",
-        "map_query": "新宿DHNoA",
-        "map_url": "https://maps.google.com/?q=新宿DHNoA",
-        "name": "新宿DHNoA"
-      }
-    },
-    {
-      "admission_bonus": "ソロワイドチェキ券（推しメンからのサイン入り ※12/13のみ使用可能・2回し目でもOK）＋ チェキ券4枚（MARQUEE祭mini Vol.362での使用不可） / 招待特典あり（告知画像参照） / 2回し特典：囲み写メ",
-      "benefit": {
-        "booth": "ブースA",
-        "end_time": "13:35",
-        "start_time": "12:35",
-        "type": "並行"
-      },
-      "date": "2026-12-13",
-      "day_of_week": "日",
-      "id": "20261213-1",
-      "image_url": "https://pbs.twimg.com/media/HVxnfJUbcAAolxm.jpg?name=large",
-      "images": [
-        {
-          "label": "フライヤー・タイテ (1/1)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HVxnfJUbcAAolxm.jpg?name=large"
-        },
-        {
-          "label": "告知画像 (1/4)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZVOasTaQAA7cQQ.jpg?name=large"
-        },
-        {
-          "label": "告知画像 (2/4)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZVOasYa0AAnZ8o.jpg?name=large"
-        },
-        {
-          "label": "告知画像 (3/4)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZVOasbaYAAdu5O.jpg?name=large"
-        },
-        {
-          "label": "告知画像 (4/4)",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZVOasWaQAAHTzn.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "12:25",
-        "stage": null,
-        "start_time": "12:05"
-      },
-      "photo": {
-        "allowed_songs": [
-          "アオハルニトロ"
-        ],
-        "available": true,
-        "raw_text": "①の撮影可能曲は、4曲目『アオハルニトロ』です！",
-        "rule": "4曲目『アオハルニトロ』撮影可能",
-        "song_number": 4
-      },
-      "session_name": "昼帯",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2116002151944401001",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2116002151944401001"
-        },
-        {
-          "source_id": "3093689286840180143",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3093689286840180143"
-        },
-        {
-          "source_id": "2129048121539989663",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2129048121539989663?a=6zyDMM4eXLODkNWAVdk\u0026s=46"
-        },
-        {
-          "source_id": "2131698079183388701",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2131698079183388701"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2116002151944401001",
-      "special_notes": "前売りチケットは予定枚数終了となっておりますので、ぜひ当日券にてリボンクロックをお目当てにご入場ください / 動員重要ライブ！雑誌MARQUEE主催「MARQUEE祭 mini」出演！（OPEN 10:30 / START 11:00） / 動員重要ライブ / 嬉しいお知らせあり",
-      "ticket": {
-        "platform": "イープラス",
-        "prices": [
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "前売"
-          },
-          {
-            "amount": 3500,
-            "price": "¥3,500 (+1D)",
-            "tier": "当日券"
-          }
-        ],
-        "url": "http://eplus.jp/marquee-matsuri/"
-      },
-      "title": "MARQUEE祭 mini Vol.362",
-      "venue": {
-        "canonical_id": "venue:spotify-o-nest",
-        "map_query": "Spotify O-nest",
-        "map_url": "https://maps.google.com/?q=Spotify+O-nest",
-        "name": "渋谷 Spotify O-nest"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン） / 2回し特典：囲み写メ",
-      "benefit": {
-        "booth": "1F ロビーA",
-        "end_time": "18:40",
-        "start_time": "17:25",
-        "type": "並行"
-      },
-      "date": "2026-12-13",
-      "day_of_week": "日",
-      "id": "20261213-2",
-      "image_url": "https://pbs.twimg.com/media/HY_PlZiagAAgD37.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HY_PlZiagAAgD37.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HY_PlaXaQAAlagM.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "17:00",
-        "stage": null,
-        "start_time": "16:40"
-      },
-      "photo": {
-        "allowed_songs": [
-          "推しゴトのススメ"
-        ],
-        "available": true,
-        "raw_text": "②の撮影可能曲は、2曲目『推しゴトのススメ』です！",
-        "rule": "2曲目『推しゴトのススメ』撮影可能",
-        "song_number": 2
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2130150379962941713",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2130150379962941713?a=HMJ-U-g0NCTxAUbr84s\u0026s=46"
-        },
-        {
-          "source_id": "3116707255065141051",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116707255065141051"
-        },
-        {
-          "source_id": "2131698079183388701",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2131698079183388701"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2130150379962941713?a=HMJ-U-g0NCTxAUbr84s\u0026s=46",
-      "special_notes": "2回し特典：囲み写メ",
-      "ticket": {
-        "platform": "TIGET",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "一般エリア"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "女性エリア"
-          },
-          {
-            "amount": 500,
-            "price": "+¥500",
-            "tier": "当日券 各"
-          }
-        ],
-        "url": "https://tiget.net/events/543905"
-      },
-      "title": "アイコレ〜君とあたたまる冬ライブSP!!!〜",
-      "venue": {
-        "canonical_id": "venue:kmaパラダイスホール",
-        "map_query": "KMAパラダイスホール",
-        "map_url": "https://maps.google.com/?q=KMAパラダイスホール",
-        "name": "KMAパラダイスホール"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行B",
-        "end_time": "21:50",
-        "start_time": "21:00",
-        "type": "並行"
-      },
-      "date": "2026-12-16",
-      "day_of_week": "水",
-      "id": "20261216-1",
-      "image_url": "https://storage.googleapis.com/playyte-ticket-prod_event/5TQgQY3swWykjmDW13nv_456964_1796800679648.webp",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/5TQgQY3swWykjmDW13nv_456964_1796800679648.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZmNBRVbYAAkOji.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://attachments.timetreeapp.com/public_event/4605/2026-12-12/0-1797071568841.jpg"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZmNBRNaAAA3C-J.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "20:55",
-        "stage": null,
-        "start_time": "20:40"
-      },
-      "photo": {
-        "allowed_songs": [
-          "えすえぬ・えーす"
-        ],
-        "available": true,
-        "device": "photo_ok",
-        "raw_text": "1曲目『えすえぬ・えーす』撮影可能",
-        "rule": "1曲目『えすえぬ・えーす』撮影可能",
-        "song_number": 1
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116094975441002329",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116094975441002329"
-        },
-        {
-          "source_id": "dolegion153",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/dolegion153"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2133034390083047593",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2133034390083047593"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2131705644063379655",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2131705644063379655"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133034390083047593",
-      "special_notes": "イベント OPEN 15:30 / START 15:40",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 5000,
-            "price": "¥5,000",
-            "tier": "最優先"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "優先"
-          },
-          {
-            "amount": 0,
-            "price": "¥0",
-            "tier": "一般"
-          }
-        ],
-        "url": "https://ticketdive.com/event/dolegion153"
-      },
-      "title": "NEO IDOLEGION FREELIVE Vol 154",
-      "venue": {
-        "canonical_id": "venue:shinjuku-dhnoa",
-        "map_query": "新宿DHNoA",
-        "map_url": "https://maps.google.com/?q=新宿DHNoA",
-        "name": "新宿DHNoA"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行G・H",
-        "end_time": "16:25",
-        "start_time": "15:25",
-        "type": "並行"
-      },
-      "date": "2026-12-19",
-      "day_of_week": "土",
-      "id": "20261219-1",
-      "image_url": "https://pbs.twimg.com/media/HZ0J1W3bMAAgPA7.jpg?name=large",
-      "images": [
-        {
-          "label": "タイムテーブル",
-          "type": "timetable",
-          "url": "https://pbs.twimg.com/media/HZ0J1W3bMAAgPA7.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZ0J1W3bQAAls4X.jpg?name=large"
-        },
-        {
-          "label": "衣装＆髪型チェンジ",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZ0J1WqagAE46Zb.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "15:20",
-        "stage": null,
-        "start_time": "15:00"
-      },
-      "photo": {
-        "available": true,
-        "raw_text": "そして、全曲撮影可能となります！",
-        "rule": "全曲撮影可能"
-      },
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3093692367187369180",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3093692367187369180"
-        },
-        {
-          "information_score": 3,
-          "source_id": "2126994594432766310",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2126994594432766310?a=5zogpZY2Fwe0XlfOlqE\u0026s=46"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2133879965443608727",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2133879965443608727"
-        },
-        {
-          "information_score": 9,
-          "source_id": "2132717623167287446",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132717623167287446"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133879965443608727",
-      "special_notes": "メンバー同士で衣装＆髪型チェンジ / 全曲撮影可能 / 最前VIPチケットについて / 前方エリアチケット、一般エリアチケットいずれか購入者のみ追加購入可能となります。 / VIPチケットのみではご使用いただけません。 / グループ毎のVIPチケットになりますので、ご購入いただいたお目当てグループのみ使用可能です。",
-      "ticket": {
-        "platform": "LivePocket",
-        "prices": [
-          {
-            "amount": 2000,
-            "price": "+¥2,000",
-            "tier": "最前VIPチケット"
-          },
-          {
-            "amount": 5500,
-            "price": "¥5,500",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 500,
-            "price": "+¥500",
-            "tier": "当日券 各"
-          },
-          {
-            "amount": 200,
-            "price": "¥200",
-            "tier": "通常"
-          }
-        ],
-        "url": "https://livepocket.jp/e/2j9kc"
-      },
-      "title": "ギガ盛りMAX LIVE - TWIN STAGE - DAY1",
-      "venue": {
-        "canonical_id": "venue:代々木公園-野外ステージ/代々木公園-特設ステージ",
-        "map_query": "代々木公園 野外ステージ/代々木公園 特設ステージ",
-        "map_url": "https://maps.google.com/?q=代々木公園 野外ステージ/代々木公園 特設ステージ",
-        "name": "代々木公園 野外ステージ/代々木公園 特設ステージ"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行B",
-        "end_time": "14:35",
-        "start_time": "13:35",
-        "type": "並行"
-      },
-      "date": "2026-12-20",
-      "day_of_week": "日",
-      "id": "20261220-2",
-      "image_url": "https://storage.googleapis.com/playyte-ticket-prod_event/EAfYkXCWELSbQJFN4ImI_99644_1797051799470.webp",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/EAfYkXCWELSbQJFN4ImI_99644_1797051799470.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/EAfYkXCWELSbQJFN4ImI_468275_1797051799471.jpeg"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZVSsmwbMAAfiGh.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZVSsmubIAA4dTT.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "13:30",
-        "stage": null,
-        "start_time": "13:05"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3119753659874434587",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3119753659874434587"
-        },
-        {
-          "information_score": 9,
-          "source_id": "2132354907051311579",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132354907051311579"
-        },
-        {
-          "source_id": "hanamaru_164",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/hanamaru_164"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2132098223112077618",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132098223112077618"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2132098223112077618",
-      "special_notes": "クリスマス衣装公演",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "Sチケ（前方エリア）"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "Aチケ（一般エリア）"
-          }
-        ],
-        "url": "https://ticketdive.com/event/hanamaru_164"
-      },
-      "title": "はなまるっVol.164～全組25分もうすぐクリスマスSP～",
-      "venue": {
-        "canonical_id": "venue:otsuka-future",
-        "map_query": "Otsuka FUTURE",
-        "map_url": "https://maps.google.com/?q=Otsuka+FUTURE",
-        "name": "Otsuka FUTURE"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "ロビーD",
-        "end_time": "21:35",
-        "start_time": "20:35",
-        "type": "並行"
-      },
-      "date": "2026-12-20",
-      "day_of_week": "日",
-      "id": "20261220-1",
-      "image_url": "https://pbs.twimg.com/media/HZEuXUrbYAAaq5Z.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZEuXUrbYAAaq5Z.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZEuXVOb0AAlJ8L.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "20:30",
-        "stage": null,
-        "start_time": "20:10"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3093692664873901299",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3093692664873901299"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2131011052489912810",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2131011052489912810?a=0M8Q-jsHzzRyT02W_IY\u0026s=46"
-        },
-        {
-          "source_id": "2132354907051311579",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132354907051311579"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2131011052489912810?a=0M8Q-jsHzzRyT02W_IY\u0026s=46",
-      "special_notes": "クリスマス衣装公演",
-      "ticket": {
-        "platform": "TIGET",
-        "prices": [
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2500,
-            "price": "¥2,500",
-            "tier": "一般エリア"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "女性エリア"
-          },
-          {
-            "amount": 500,
-            "price": "+¥500",
-            "tier": "当日券 各"
-          }
-        ],
-        "url": "https://tiget.net/events/545347"
-      },
-      "title": "アイコレ〜ひと足早いクリスマス！可愛いサンタが大集合SP!!!〜",
-      "venue": {
-        "canonical_id": "venue:bellesalle-toranomon",
-        "map_query": "ベルサール虎ノ門",
-        "map_url": "https://maps.google.com/?q=ベルサール虎ノ門",
-        "name": "ベルサール虎ノ門"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "並行C",
-        "end_time": "16:10",
-        "start_time": "15:10",
-        "type": "並行"
-      },
-      "date": "2026-12-21",
-      "day_of_week": "月",
-      "id": "20261221-1",
-      "image_url": "https://pbs.twimg.com/media/HYqFzn_aQAAcA4k.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYqFzn_aQAAcA4k.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYqFznxa4AARh53.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "15:00",
-        "stage": null,
-        "start_time": "14:40"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 10,
-          "source_id": "2128663075876381175",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2128663075876381175?a=mIZ7xcMxBCd1P46hmVw\u0026s=46"
-        },
-        {
-          "source_id": "KP__1221",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/KP__1221"
-        },
-        {
-          "source_id": "3110159513283092401",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3110159513283092401"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2128663075876381175?a=mIZ7xcMxBCd1P46hmVw\u0026s=46",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 4000,
-            "price": "¥4,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 2000,
-            "price": "¥2,000",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "+¥1,000",
-            "tier": "当日券 各"
-          }
-        ],
-        "url": "https://ticketdive.com/event/KP__1221"
-      },
-      "title": "KAWAII PARTY",
-      "venue": {
-        "canonical_id": "venue:viblue-ebisu",
-        "map_query": "Viblue Ebisu",
-        "map_url": "https://maps.google.com/?q=Viblue Ebisu",
-        "name": "Viblue Ebisu"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン） / 新規特典：写真+30秒トーク(×6人)",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2026-12-23",
-      "day_of_week": "水",
-      "id": "20261223-1",
-      "image_url": "https://pbs.twimg.com/media/HZudIS5aQAAPWEc.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZudIS5aQAAPWEc.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116095180022373652",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116095180022373652"
-        },
-        {
-          "source_id": "idolegion155",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/idolegion155"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2133479816061948182",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2133479816061948182"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133479816061948182",
-      "special_notes": "イベント OPEN 13:05 / START 13:20 / 各チケット+1D（¥700）",
-      "ticket": {
-        "platform": "TicketDive",
-        "url": "https://ticketdive.com/event/idolegion155",
-        "prices": [
-          {
-            "tier": "最優先エリア",
+            "tier": "前方エリア",
             "price": "¥5,000",
             "amount": 5000
           },
           {
-            "tier": "前方エリア",
-            "price": "¥2,000",
-            "amount": 2000
+            "tier": "通常エリア",
+            "price": "¥3,000",
+            "amount": 3000
           },
           {
-            "tier": "一般エリア",
-            "price": "¥0",
-            "amount": 0
-          },
-          {
-            "tier": "当日券 各",
-            "price": "+¥500",
+            "tier": "当日券",
+            "price": "各+¥500 (+1D)",
             "amount": 500
           }
         ]
       },
-      "title": "NEO IDOLEGION FREELIVE Vol.155 クリスマススペシャル",
-      "venue": {
-        "canonical_id": "venue:shinjuku-dhnoa",
-        "map_query": "新宿DHNoA",
-        "map_url": "https://maps.google.com/?q=新宿DHNoA",
-        "name": "新宿DHNoA"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "start_time": "20:00",
-        "end_time": "",
-        "type": "終演後",
-        "booth": ""
-      },
-      "date": "2026-12-24",
-      "day_of_week": "木",
-      "id": "20261224-1",
-      "image_url": "https://pbs.twimg.com/media/HZzzKZ0akAALSOm.jpg?name=large",
+      "image_url": "https://pbs.twimg.com/media/HVxASJ0a0AEORf5.jpg?name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2115639776422625284",
       "images": [
         {
-          "label": "告知画像",
           "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZzzKZ0akAALSOm.jpg?name=large"
+          "label": "フライヤー (1/2)",
+          "url": "https://pbs.twimg.com/media/HVxASJ0a0AEORf5.jpg?name=large"
         },
         {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZzzKaBaQAAiLQ-.jpg?name=large"
+          "type": "timetable",
+          "label": "タイムテーブル (2/2)",
+          "url": "https://pbs.twimg.com/media/HVxASJ9aQAAb4i-.jpg?name=large"
         }
       ],
-      "live": {
-        "start_time": "18:30",
-        "end_time": "",
-        "stage": null
-      },
-      "photo": null,
-      "session_name": "",
       "source_refs": [
         {
-          "source_id": "3072473509525085980",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3072473509525085980"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2133849766031495498",
           "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2133849766031495498"
+          "source_id": "2115639776422625284",
+          "url": "https://x.com/Ribbon_Clock/status/2115639776422625284"
         }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133849766031495498",
-      "special_notes": "開演 18:30〜 / 終演後特典会 20:00〜 / 各チケット+1D / チケット12/18(金)21:00〜販売開始",
+      ]
+    },
+    {
+      "id": "20261104-1",
+      "title": "AQUARIUM.",
+      "date": "2026-11-04",
+      "day_of_week": "水",
+      "session_name": "夜帯",
+      "venue": {
+        "canonical_id": "venue:shibuya-vident",
+        "name": "渋谷VIDENT",
+        "map_query": "渋谷VIDENT",
+        "map_url": "https://maps.google.com/?q=渋谷VIDENT"
+      },
+      "live": {
+        "start_time": "18:35",
+        "end_time": "18:55",
+        "stage": null
+      },
+      "benefit": {
+        "type": "並行",
+        "start_time": "19:05",
+        "end_time": "20:05",
+        "booth": "並行A"
+      },
+      "photo": null,
+      "special_notes": "渋谷VIDENT開催対バン！並行特典会A",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写メ+30秒トーク / ③動員ポイント）",
       "ticket": {
         "platform": "TicketDive",
-        "url": "https://ticketdive.com/event/gwyrni7SQv68wPFQuhU3",
+        "url": "https://ticketdive.com/event/AQ_1104",
         "prices": [
-          {
-            "tier": "最前確約チケット",
-            "price": "¥8,000",
-            "amount": 8000
-          },
           {
             "tier": "前方エリア",
             "price": "¥4,000",
@@ -3037,80 +411,313 @@
             "amount": 2000
           },
           {
-            "tier": "当日券 各",
-            "price": "+¥500",
-            "amount": 500
+            "tier": "当日券",
+            "price": "各+¥1,000 (+1D)",
+            "amount": 1000
           }
         ]
       },
-      "title": "絵夢ころん生誕祭",
-      "venue": {
-        "canonical_id": "venue:anthem-akiba",
-        "name": "ANTHEM AKIBA",
-        "map_query": "ANTHEM AKIBA",
-        "map_url": "https://maps.google.com/?q=ANTHEM+AKIBA"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン） / 新規特典：写真+30秒トーク(×6人)",
-      "benefit": {
-        "start_time": "21:05",
-        "end_time": "22:05",
-        "type": "並行",
-        "booth": ""
-      },
-      "date": "2026-12-25",
-      "day_of_week": "金",
-      "id": "20261225-1",
-      "image_url": "https://pbs.twimg.com/media/HZkOLkcbwAEeKru.jpg?name=large",
+      "image_url": "https://pbs.twimg.com/media/HWBxPKuaYAAiL7E.jpg?name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2116817522318250115",
       "images": [
         {
-          "label": "告知画像",
           "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZkOLkcbwAEeKru.jpg?name=large"
+          "label": "フライヤー (1/2)",
+          "url": "https://pbs.twimg.com/media/HWBxPKuaYAAiL7E.jpg?name=large"
         },
         {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZkOLkda8AAZ2BT.jpg?name=large"
+          "type": "timetable",
+          "label": "タイムテーブル (2/2)",
+          "url": "https://pbs.twimg.com/media/HWBxPK9awAA9kLg.jpg?name=large"
         }
       ],
-      "live": {
-        "start_time": "20:20",
-        "end_time": "20:40",
-        "stage": null
-      },
-      "photo": null,
-      "session_name": "",
       "source_refs": [
         {
-          "information_score": 0,
-          "source_id": "2132354907051311579",
           "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132354907051311579"
-        },
-        {
-          "source_id": "ColorGroove-Christmas2026",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/ColorGroove-Christmas2026"
-        },
-        {
-          "source_id": "3121864259081493595",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3121864259081493595"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2132762598839869584",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132762598839869584"
+          "source_id": "2116817522318250115",
+          "url": "https://x.com/Ribbon_Clock/status/2116817522318250115"
         }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2132762598839869584",
-      "special_notes": "クリスマス衣装での出演 / 各チケット+1D",
+      ]
+    },
+    {
+      "id": "20261105-1",
+      "title": "POLAROID - FREE -",
+      "date": "2026-11-05",
+      "day_of_week": "木",
+      "session_name": "夕方無銭",
+      "venue": {
+        "canonical_id": "venue:harajuku-ruido",
+        "name": "原宿RUIDO",
+        "map_query": "原宿RUIDO",
+        "map_url": "https://maps.google.com/?q=原宿RUIDO"
+      },
+      "live": {
+        "start_time": "18:05",
+        "end_time": "18:25",
+        "stage": null
+      },
+      "benefit": {
+        "type": "並行",
+        "start_time": "18:30",
+        "end_time": "19:30",
+        "booth": "並行C"
+      },
+      "photo": {
+        "available": true,
+        "raw_text": "本日の撮影可能曲は、\n1曲目『微々々⭐︎炭酸サイダー』です！",
+        "rule": "1曲目『微々々⭐︎炭酸サイダー』撮影可能"
+      },
+      "special_notes": "木曜無銭ライブ！ / OPEN 16:00・START 16:20",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
       "ticket": {
         "platform": "TicketDive",
-        "url": "https://ticketdive.com/event/ColorGroove-Christmas2026",
+        "url": "https://ticketdive.com/event/261105_PF",
+        "prices": [
+          {
+            "tier": "前方エリア",
+            "price": "¥2,000",
+            "amount": 2000
+          },
+          {
+            "tier": "通常エリア",
+            "price": "¥0 (無料)",
+            "amount": 0
+          }
+        ]
+      },
+      "image_url": "https://pbs.twimg.com/media/HWV8MZ-aYAAEVnK.jpg?name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2118236876075053443",
+      "images": [
+        {
+          "type": "flyer",
+          "label": "フライヤー (1/2)",
+          "url": "https://pbs.twimg.com/media/HWV8MZ-aYAAEVnK.jpg?name=large"
+        },
+        {
+          "type": "timetable",
+          "label": "タイムテーブル (2/2)",
+          "url": "https://pbs.twimg.com/media/HWV8MaCbMAAeMVK.jpg?name=large"
+        }
+      ],
+      "source_refs": [
+        {
+          "type": "x_post",
+          "source_id": "2109237575764656308",
+          "url": "https://x.com/Ribbon_Clock/status/2109237575764656308"
+        },
+        {
+          "type": "x_post",
+          "source_id": "2118236876075053443",
+          "url": "https://x.com/Ribbon_Clock/status/2118236876075053443"
+        }
+      ]
+    },
+    {
+      "id": "20261107-1",
+      "title": "MARQUEE祭 mini Vol.355",
+      "date": "2026-11-07",
+      "day_of_week": "土",
+      "session_name": "夕方帯",
+      "venue": {
+        "canonical_id": "venue:spotify-o-nest",
+        "name": "渋谷 Spotify O-nest",
+        "map_query": "Spotify O-nest",
+        "map_url": "https://maps.google.com/?q=Spotify+O-nest"
+      },
+      "live": {
+        "start_time": "17:40",
+        "end_time": "18:00",
+        "stage": null
+      },
+      "benefit": {
+        "type": "並行",
+        "start_time": "18:10",
+        "end_time": "19:10",
+        "booth": "並行A"
+      },
+      "photo": null,
+      "special_notes": "動員重要ライブ！雑誌MARQUEE主催「MARQUEE祭 mini」出演！前売り完売・当日券あり",
+      "admission_bonus": "選べる入場特典：①ビンゴ大会（3部制・FLASHスタジオ） / ②私物サイン券",
+      "ticket": {
+        "platform": "イープラス",
+        "url": "https://eplus.jp/marquee-matsuri/",
+        "prices": [
+          {
+            "tier": "前売",
+            "price": "¥3,000 (完売)",
+            "amount": 3000
+          },
+          {
+            "tier": "当日券",
+            "price": "¥3,500 (+1D)",
+            "amount": 3500
+          }
+        ]
+      },
+      "image_url": "https://pbs.twimg.com/media/HT84ZRqbQAIR3dL.jpg?name=large",
+      "source_tweet_url": "https://x.com/ayu_rbcl/status/2107465164685730237",
+      "images": [
+        {
+          "type": "flyer",
+          "label": "フライヤー・タイテ (1/1)",
+          "url": "https://pbs.twimg.com/media/HT84ZRqbQAIR3dL.jpg?name=large"
+        }
+      ],
+      "source_refs": [
+        {
+          "type": "x_post",
+          "source_id": "2107465164685730237",
+          "url": "https://x.com/ayu_rbcl/status/2107465164685730237"
+        }
+      ]
+    },
+    {
+      "id": "20261108-1",
+      "title": "アイドルアラモードプチVol.142",
+      "date": "2026-11-08",
+      "day_of_week": "日",
+      "session_name": "昼帯",
+      "venue": {
+        "canonical_id": "venue:yokohama-landmark-hall",
+        "name": "横浜ランドマークホール",
+        "map_query": "横浜ランドマークホール",
+        "map_url": "https://maps.google.com/?q=横浜ランドマークホール"
+      },
+      "live": {
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "stage": null
+      },
+      "benefit": {
+        "type": "未定",
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "booth": "告知待ち"
+      },
+      "photo": null,
+      "special_notes": "横浜ランドマークホール大型対バン！（OPEN 10:10 / START 10:20）※タイムテーブルは公式告知待ち",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
+      "ticket": {
+        "platform": "TicketDive",
+        "url": "https://ticketdive.com/event/alamodepetite_142",
+        "prices": [
+          {
+            "tier": "前方エリア",
+            "price": "¥6,000",
+            "amount": 6000
+          },
+          {
+            "tier": "通常エリア",
+            "price": "¥3,000",
+            "amount": 3000
+          }
+        ]
+      },
+      "image_url": "https://pbs.twimg.com/media/HVYEoC_agAAWg3T?format=jpg&name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2113918424439296285",
+      "images": [
+        {
+          "type": "flyer",
+          "label": "フライヤー (1/1)",
+          "url": "https://pbs.twimg.com/media/HVYEoC_agAAWg3T.jpg?name=large"
+        }
+      ],
+      "source_refs": [
+        {
+          "type": "x_post",
+          "source_id": "2113918424439296285",
+          "url": "https://x.com/Ribbon_Clock/status/2113918424439296285"
+        }
+      ]
+    },
+    {
+      "id": "20261109-1",
+      "title": "POLAROID - FREE -",
+      "date": "2026-11-09",
+      "day_of_week": "月",
+      "session_name": "夕方無銭",
+      "venue": {
+        "canonical_id": "venue:harajuku-ruido",
+        "name": "原宿RUIDO",
+        "map_query": "原宿RUIDO",
+        "map_url": "https://maps.google.com/?q=原宿RUIDO"
+      },
+      "live": {
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "stage": null
+      },
+      "benefit": {
+        "type": "未定",
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "booth": "告知待ち"
+      },
+      "photo": null,
+      "special_notes": "月曜無銭ライブ！※タイムテーブルは公式告知待ち",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
+      "ticket": {
+        "platform": "TicketDive",
+        "url": "https://ticketdive.com/event/261109_PF",
+        "prices": [
+          {
+            "tier": "前方エリア",
+            "price": "¥2,000",
+            "amount": 2000
+          },
+          {
+            "tier": "通常エリア",
+            "price": "¥0 (無料)",
+            "amount": 0
+          }
+        ]
+      },
+      "image_url": "https://pbs.twimg.com/media/HU6lnM-bgAEkjW5.jpg?name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2111808264258089266",
+      "images": [
+        {
+          "type": "flyer",
+          "label": "フライヤー (1/1)",
+          "url": "https://pbs.twimg.com/media/HU6lnM-bgAEkjW5.jpg?name=large"
+        }
+      ],
+      "source_refs": [
+        {
+          "type": "x_post",
+          "source_id": "2111808264258089266",
+          "url": "https://x.com/Ribbon_Clock/status/2111808264258089266"
+        }
+      ]
+    },
+    {
+      "id": "20261112-1",
+      "title": "Girls Carnival vol.11",
+      "date": "2026-11-12",
+      "day_of_week": "木",
+      "session_name": "夕方帯",
+      "venue": {
+        "canonical_id": "venue:nippori-neko-theater",
+        "name": "日暮里ネコシアター",
+        "map_query": "日暮里ネコシアター",
+        "map_url": "https://maps.google.com/?q=日暮里ネコシアター"
+      },
+      "live": {
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "stage": null
+      },
+      "benefit": {
+        "type": "未定",
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "booth": "告知待ち"
+      },
+      "photo": null,
+      "special_notes": "ネコシアター対バン！（OPEN 16:15 / START 16:30）※タイムテーブルは公式告知待ち",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
+      "ticket": {
+        "platform": "TicketDive",
+        "url": "https://ticketdive.com/event/MOiMYfBRs7rtfnVauQ0Y",
         "prices": [
           {
             "tier": "前方エリア",
@@ -3123,1494 +730,273 @@
             "amount": 1000
           },
           {
-            "tier": "当日券 各",
-            "price": "+¥500",
-            "amount": 500
-          }
-        ]
-      },
-      "title": "Color Groove 〜X'mas Special Edition〜",
-      "venue": {
-        "canonical_id": "venue:アキバステラキューブ",
-        "map_query": "アキバステラキューブ",
-        "map_url": "https://maps.google.com/?q=アキバステラキューブ",
-        "name": "アキバステラキューブ"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン） / 新規特典：写真+30秒トーク(×6人)",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2026-12-26",
-      "day_of_week": "土",
-      "id": "20261226-1",
-      "image_url": "https://pbs.twimg.com/media/HZzyZQ1bwAAvPpk.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZzyZQ1bwAAvPpk.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116095421412957986",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116095421412957986"
-        },
-        {
-          "source_id": "KP_1226",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/KP_1226"
-        },
-        {
-          "source_id": "2132354907051311579",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132354907051311579"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2133864872014405798",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2133864872014405798"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133864872014405798",
-      "special_notes": "イベント OPEN 10:30 / START 10:45（※変更の可能性あり） / クリスマス衣装公演 / 各チケット+1D",
-      "ticket": {
-        "platform": "TicketDive",
-        "url": "https://ticketdive.com/event/KP_1226",
-        "prices": [
-          {
-            "tier": "前方エリア",
-            "price": "¥4,000",
-            "amount": 4000
-          },
-          {
-            "tier": "通常エリア",
-            "price": "¥2,500",
-            "amount": 2500
-          },
-          {
-            "tier": "当日券 各",
-            "price": "+¥1,000",
+            "tier": "当日券",
+            "price": "各+¥1,000 (+1D)",
             "amount": 1000
           }
         ]
       },
-      "title": "KAWAII PARTY X'mas!!",
-      "venue": {
-        "canonical_id": "venue:shibuya-ring",
-        "map_query": "渋谷RING",
-        "map_url": "https://maps.google.com/?q=渋谷RING",
-        "name": "渋谷RING"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "並行A",
-        "end_time": "13:15",
-        "start_time": "12:15",
-        "type": "並行"
-      },
-      "date": "2026-12-27",
-      "day_of_week": "日",
-      "id": "20261227-2",
-      "image_url": "https://pbs.twimg.com/media/HZkIuefaAAAR87O.jpg?name=large",
+      "image_url": "https://pbs.twimg.com/media/HVYsxgNawAAsqxL?format=jpg&name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2114295917075460118",
       "images": [
         {
-          "label": "告知画像",
           "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZkIuefaAAAR87O.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZkIueka8AAHK7A.jpg?name=large"
+          "label": "フライヤー (1/1)",
+          "url": "https://pbs.twimg.com/media/HVYsxgNawAAsqxL.jpg?name=large"
         }
       ],
-      "live": {
-        "end_time": "12:10",
-        "stage": null,
-        "start_time": "11:50"
-      },
-      "photo": null,
-      "session_name": "",
       "source_refs": [
         {
-          "source_id": "3121863784361778315",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3121863784361778315"
-        },
-        {
-          "information_score": 8,
-          "source_id": "2132815440636236269",
           "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132815440636236269"
+          "source_id": "2114295917075460118",
+          "url": "https://x.com/Ribbon_Clock/status/2114295917075460118"
         }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2132815440636236269",
-      "special_notes": "『namco TOKYO presents タタリナムコトーキョー-忘年会編-』 / イベントルールでライブ中の動画・静止画撮影は禁止となります / 詳細は添付画像をご覧ください",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "namco TOKYO presents タタリナムコトーキョー〜忘年会編〜",
-      "venue": {
-        "canonical_id": "venue:namcotokyo",
-        "map_query": "namcoTOKYO",
-        "map_url": "https://maps.google.com/?q=namcoTOKYO",
-        "name": "namcoTOKYO"
-      }
+      ]
     },
     {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン） / 新規特典：写真+30秒トーク(×6人)",
-      "benefit": {
-        "start_time": "17:45",
-        "end_time": "18:45",
-        "type": "並行",
-        "booth": "並行A"
+      "id": "20261122-1",
+      "title": "MONTHLY NAVIGATOR GIRLS LiNE",
+      "date": "2026-11-22",
+      "day_of_week": "土",
+      "session_name": "昼帯",
+      "venue": {
+        "canonical_id": "venue:j-square-shinagawa",
+        "name": "J-SQUARE品川",
+        "map_query": "J-SQUARE SHINAGAWA",
+        "map_url": "https://maps.google.com/?q=J-SQUARE+SHINAGAWA"
       },
-      "date": "2026-12-27",
-      "day_of_week": "日",
-      "id": "20261227-1",
-      "image_url": "https://pbs.twimg.com/media/HZkm4k9a8AAGuIN.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZkm4k9a8AAGuIN.jpg?name=large"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZkm4lJbAAACJoq.jpg?name=large"
-        }
-      ],
       "live": {
-        "start_time": "17:05",
-        "end_time": "17:35",
+        "start_time": "12:30",
+        "end_time": "13:00",
         "stage": null
       },
+      "benefit": {
+        "type": "終演後",
+        "start_time": "15:00",
+        "end_time": "16:00",
+        "booth": "フロア内"
+      },
       "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116095581752810966",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116095581752810966"
-        },
-        {
-          "information_score": 6,
-          "source_id": "2130225883923480663",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2130225883923480663/photo/1?a=esTaQZ_HARkL6-cGxlE\u0026s=46"
-        },
-        {
-          "source_id": "2132354907051311579",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132354907051311579"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2132792787569459648",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2132792787569459648"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2132792787569459648",
-      "special_notes": "再入場無料 / 当日前方エリアへのアップグレード：¥1,000 / 各チケット+1D",
+      "special_notes": "動員重要ライブ！トップバッター30分枠！友達招待キャンペーン実施（OPEN 12:00 / START 12:30）",
+      "admission_bonus": "動員重要ライブ特典・招待特典（1人招待毎にサインありチェキ券等）",
       "ticket": {
-        "platform": "LivePocket",
-        "url": "http://livepocket.jp/e/iprime_15",
+        "platform": "TicketDive",
+        "url": "https://ticketdive.com/event/2CKWET0p56CMkyy3SGDn",
         "prices": [
           {
-            "tier": "前方エリア",
+            "tier": "一般",
             "price": "¥3,500",
             "amount": 3500
           },
           {
+            "tier": "当日券",
+            "price": "¥4,000 (+1D)",
+            "amount": 4000
+          }
+        ]
+      },
+      "image_url": "https://pbs.twimg.com/media/HT84ZRnbgAA5fmv.jpg?name=large",
+      "source_tweet_url": "https://x.com/ayu_rbcl/status/2107465164685730237",
+      "images": [
+        {
+          "type": "flyer",
+          "label": "フライヤー・タイテ (1/1)",
+          "url": "https://pbs.twimg.com/media/HT84ZRnbgAA5fmv.jpg?name=large"
+        }
+      ],
+      "source_refs": [
+        {
+          "type": "x_post",
+          "source_id": "2107465164685730237",
+          "url": "https://x.com/ayu_rbcl/status/2107465164685730237"
+        }
+      ]
+    },
+    {
+      "id": "20261123-1",
+      "title": "ギガ盛りMAX 前夜祭＠新橋",
+      "date": "2026-11-23",
+      "day_of_week": "月祝",
+      "session_name": "昼帯",
+      "venue": {
+        "canonical_id": "venue:zeal-theater-shimbashi",
+        "name": "ZEAL THEATER 新橋",
+        "map_query": "ZEAL THEATER 新橋",
+        "map_url": "https://maps.google.com/?q=ZEAL+THEATER+新橋"
+      },
+      "live": {
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "stage": null
+      },
+      "benefit": {
+        "type": "未定",
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "booth": "告知待ち"
+      },
+      "photo": null,
+      "special_notes": "勤労感謝の日祝日！ギガ盛りMAX前夜祭（OPEN 11:00 / START 11:15）※タイムテーブルは公式告知待ち",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
+      "ticket": {
+        "platform": "LivePocket",
+        "url": "https://livepocket.jp/e/x8-ap",
+        "prices": [
+          {
+            "tier": "前方エリア",
+            "price": "¥4,000",
+            "amount": 4000
+          },
+          {
             "tier": "通常エリア",
             "price": "¥2,500",
             "amount": 2500
           },
           {
-            "tier": "当日券 各",
+            "tier": "当日券",
             "price": "+¥500",
             "amount": 500
           }
         ]
       },
-      "title": "IDOL PRIME -powered by gekimori- Vol.15",
-      "venue": {
-        "canonical_id": "venue:nippori-neko-theater",
-        "map_query": "日暮里ネコシアター",
-        "map_url": "https://maps.google.com/?q=日暮里ネコシアター",
-        "name": "日暮里ネコシアター"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2026-12-28",
-      "day_of_week": "月",
-      "id": "20261228-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116095790377492365",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116095790377492365"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@大塚",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2026-12-30",
-      "day_of_week": "水",
-      "id": "20261230-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116095933503921376",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116095933503921376"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2026-12-31",
-      "day_of_week": "木",
-      "id": "20261231-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116096480155951065",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116096480155951065"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@大塚",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "21:30",
-        "start_time": "20:10",
-        "type": "終演後"
-      },
-      "date": "2027-01-03",
-      "day_of_week": "日",
-      "id": "20270103-1",
-      "image_url": "https://storage.googleapis.com/playyte-ticket-prod_event/bfAxCPGHylDKh4zFHLWr_58592_1796363440713.webp",
+      "image_url": "https://pbs.twimg.com/media/HVUljLHbwAACpZZ?format=jpg&name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2113948622446571638",
       "images": [
         {
-          "label": "告知画像",
           "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/bfAxCPGHylDKh4zFHLWr_58592_1796363440713.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://attachments.timetreeapp.com/public_event/b91a/2026-12-07/0-1796649825816.jpg"
+          "label": "フライヤー (1/1)",
+          "url": "https://pbs.twimg.com/media/HVUljLHbwAACpZZ.jpg?name=large"
         }
       ],
-      "live": {
-        "end_time": "18:50",
-        "stage": null,
-        "start_time": "18:30"
-      },
-      "photo": null,
-      "session_name": "",
       "source_refs": [
         {
-          "source_id": "3110159781215231123",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3110159781215231123"
-        },
-        {
-          "source_id": "mint0103",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/mint0103"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 1000,
-            "price": "¥1,000",
-            "tier": "一般チケット(当日1D)"
-          },
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "前方チケット(当日1D)"
-          }
-        ],
-        "url": "https://ticketdive.com/event/mint0103"
-      },
-      "title": "うぇい⤴うぇい⤴セッション in東京",
-      "venue": {
-        "canonical_id": "venue:aoyama-rizm",
-        "map_query": "青山RiZM",
-        "map_url": "https://maps.google.com/?q=青山RiZM",
-        "name": "青山RiZM"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-06",
-      "day_of_week": "水",
-      "id": "20270106-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116096764471041194",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116096764471041194"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-09",
-      "day_of_week": "土",
-      "id": "20270109-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3099385457780874359",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099385457780874359"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@新橋",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-10",
-      "day_of_week": "日",
-      "id": "20270110-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3099385638270164870",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099385638270164870"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@新橋",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン） / 新規特典：写真+30秒トーク(×6人)",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-11",
-      "day_of_week": "月",
-      "id": "20270111-1",
-      "image_url": "https://pbs.twimg.com/media/HZ0NG1IaUAERQoF.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZ0NG1IaUAERQoF.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116096932075429018",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116096932075429018"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2133876216084267125",
           "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2133876216084267125"
+          "source_id": "2113948622446571638",
+          "url": "https://x.com/Ribbon_Clock/status/2113948622446571638"
         }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133876216084267125",
-      "special_notes": "イベント OPEN 10:30 / START 10:45 / 成人式につき、あゆが振袖姿でライブ・特典会に参加 / 各チケット+1D",
+      ]
+    },
+    {
+      "id": "20261125-1",
+      "title": "POLAROID - FREE -",
+      "date": "2026-11-25",
+      "day_of_week": "水",
+      "session_name": "夕方無銭",
+      "venue": {
+        "canonical_id": "venue:harajuku-ruido",
+        "name": "原宿RUIDO",
+        "map_query": "原宿RUIDO",
+        "map_url": "https://maps.google.com/?q=原宿RUIDO"
+      },
+      "live": {
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "stage": null
+      },
+      "benefit": {
+        "type": "未定",
+        "start_time": "--:--",
+        "end_time": "--:--",
+        "booth": "告知待ち"
+      },
+      "photo": null,
+      "special_notes": "11月ラストの原宿RUIDO無銭！※タイムテーブルは公式告知待ち",
+      "admission_bonus": "指名入場特典：お目当て3択（①10秒動画券 / ②写真+30秒トーク / ③券5枚⇒集合写真/券10枚⇒私物サイン）",
       "ticket": {
-        "platform": "do-ticket",
-        "url": "http://do-ticket.jp/events/GF_0111",
+        "platform": "公式アナウンス待ち",
+        "url": "https://x.com/Ribbon_Clock/status/2111809522243117188",
         "prices": [
           {
             "tier": "前方エリア",
+            "price": "¥2,000",
+            "amount": 2000
+          },
+          {
+            "tier": "通常エリア",
+            "price": "¥0 (無料)",
+            "amount": 0
+          }
+        ]
+      },
+      "image_url": "https://pbs.twimg.com/media/HU6lt88bIAAGXKa.jpg?name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2111809522243117188",
+      "images": [
+        {
+          "type": "flyer",
+          "label": "フライヤー (1/1)",
+          "url": "https://pbs.twimg.com/media/HU6lt88bIAAGXKa.jpg?name=large"
+        }
+      ],
+      "source_refs": [
+        {
+          "type": "x_post",
+          "source_id": "2111809522243117188",
+          "url": "https://x.com/Ribbon_Clock/status/2111809522243117188"
+        }
+      ]
+    },
+    {
+      "id": "20261213-1",
+      "title": "MARQUEE祭 mini Vol.362",
+      "date": "2026-12-13",
+      "day_of_week": "日",
+      "session_name": "昼帯",
+      "venue": {
+        "canonical_id": "venue:spotify-o-nest",
+        "name": "渋谷 Spotify O-nest",
+        "map_query": "Spotify O-nest",
+        "map_url": "https://maps.google.com/?q=Spotify+O-nest"
+      },
+      "live": {
+        "start_time": "12:05",
+        "end_time": "12:25",
+        "stage": null
+      },
+      "benefit": {
+        "type": "並行",
+        "start_time": "12:35",
+        "end_time": "13:35",
+        "booth": "ブースA"
+      },
+      "photo": null,
+      "special_notes": "動員重要ライブ！雑誌MARQUEE主催「MARQUEE祭 mini」出演！（OPEN 10:30 / START 11:00）",
+      "admission_bonus": "お目当て特典：決まり次第お知らせ / 新規特典：写真+30秒トーク(×6人)",
+      "ticket": {
+        "platform": "イープラス",
+        "url": "http://eplus.jp/marquee-matsuri/",
+        "prices": [
+          {
+            "tier": "前売",
             "price": "¥3,000",
             "amount": 3000
           },
           {
-            "tier": "通常エリア",
-            "price": "¥1,500",
-            "amount": 1500
-          },
-          {
-            "tier": "当日券 各",
-            "price": "+¥500",
-            "amount": 500
+            "tier": "当日券",
+            "price": "¥3,500 (+1D)",
+            "amount": 3500
           }
         ]
       },
-      "title": "Girls Face in SUB",
-      "venue": {
-        "canonical_id": "venue:sub-tokyo",
-        "name": "SUB TOKYO",
-        "map_query": "SUB TOKYO",
-        "map_url": "https://maps.google.com/?q=SUB+TOKYO"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-12",
-      "day_of_week": "火",
-      "id": "20270112-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116097298674376616",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116097298674376616"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@新宿",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-13",
-      "day_of_week": "水",
-      "id": "20270113-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116097976692006273",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116097976692006273"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-15",
-      "day_of_week": "金",
-      "id": "20270115-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3099385777219067454",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099385777219067454"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "月乃ねる生誕祭@渋谷",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "通常のお目当て特典券（全員） ＋ 私物サイン券（全員） ＋ 選べる特典（①サイン入りチェキ1枚 or ②推しと通話3分券）",
-      "benefit": {
-        "start_time": "13:40",
-        "end_time": "14:40",
-        "type": "並行",
-        "booth": "ブースA"
-      },
-      "date": "2027-01-16",
-      "day_of_week": "土",
-      "id": "20270116-1",
-      "image_url": "https://pbs.twimg.com/media/HYrnX-va0AEz3zy.jpg?name=large",
+      "image_url": "https://pbs.twimg.com/media/HVxnfJUbcAAolxm.jpg?name=large",
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2116002151944401001",
       "images": [
         {
-          "label": "告知画像",
           "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYrnX-va0AEz3zy.jpg?name=large"
-        },
-        {
-          "label": "招待特典",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HYrnX-rbcAAWpZ7.jpg?name=large"
+          "label": "フライヤー・タイテ (1/1)",
+          "url": "https://pbs.twimg.com/media/HVxnfJUbcAAolxm.jpg?name=large"
         }
       ],
-      "live": {
-        "start_time": "13:10",
-        "end_time": "13:30",
-        "stage": null
-      },
-      "photo": null,
-      "session_name": "",
       "source_refs": [
         {
-          "source_id": "3099386029665836157",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099386029665836157"
-        },
-        {
-          "information_score": 9,
-          "source_id": "2128685976390365267",
           "type": "x_post",
-          "url": "https://x.com/marquee_matsuri/status/2128685976390365267?a=hZNlmWqK7W2tGio5XuQ\u0026s=46"
-        },
-        {
-          "information_score": 10,
-          "source_id": "2128768775545831708",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2128768775545831708"
+          "source_id": "2116002151944401001",
+          "url": "https://x.com/Ribbon_Clock/status/2116002151944401001"
         }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2128768775545831708",
-      "special_notes": "①②は共通の特典券となります。当日物販卓にて、通話時間を選択されなかった場合は、自動的に「①サイン入りチェキ1枚」の特典となります。 / 特典券は原則、入口でのお渡しのみとなります。 / 招待特典あり（詳細は画像参照） / 各チケット+1D",
-      "ticket": {
-        "platform": "イープラス",
-        "prices": [
-          {
-            "amount": 3000,
-            "price": "¥3,000",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 3500,
-            "price": "¥3,500",
-            "tier": "当日券"
-          }
-        ],
-        "url": "https://eplus.jp/marquee-matsuri/"
-      },
-      "title": "MARQUEE祭mini Vol.368",
-      "venue": {
-        "canonical_id": "venue:spotify-o-nest",
-        "map_query": "Spotify O-nest",
-        "map_url": "https://maps.google.com/?q=Spotify+O-nest",
-        "name": "渋谷 Spotify O-nest"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-17",
-      "day_of_week": "日",
-      "id": "20270117-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116098132778835197",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116098132778835197"
-        },
-        {
-          "source_id": "3116098309040267255",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116098309040267255"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@浅草",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-20",
-      "day_of_week": "水",
-      "id": "20270120-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116098576620085114",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116098576620085114"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-23",
-      "day_of_week": "土",
-      "id": "20270123-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116098777611132421",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116098777611132421"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-24",
-      "day_of_week": "日",
-      "id": "20270124-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116098945374903786",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116098945374903786"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@新橋",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-26",
-      "day_of_week": "火",
-      "id": "20270126-1",
-      "image_url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_754146_1797162242434.webp",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_754146_1797162242434.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_208823_1797077205912.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_742489_1796979126070.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_11131_1796807307682.jpeg"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_294262_1796807307682.jpeg"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_937698_1796044844459.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_839933_1795706493479.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_791053_1795253312995.webp"
-        },
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://storage.googleapis.com/playyte-ticket-prod_event/wWGrU5hKC34GVkZquhEE_751523_1795706435617.jpeg"
-        }
-      ],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3110159989806358493",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3110159989806358493"
-        },
-        {
-          "source_id": "KP_0126",
-          "type": "ticketdive_event",
-          "url": "https://ticketdive.com/event/KP_0126"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "イベント START 00:00",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 8500,
-            "price": "¥8,500",
-            "tier": "前方チケット"
-          }
-        ],
-        "url": "https://ticketdive.com/event/KP_0126"
-      },
-      "title": "KAWAII PARTY CIRCUIT DX",
-      "venue": {
-        "canonical_id": "venue:渋谷14会場",
-        "map_query": "渋谷14会場",
-        "map_url": "https://maps.google.com/?q=渋谷14会場",
-        "name": "渋谷14会場"
-      }
-    },
-    {
-      "admission_bonus": "下記3つの中から選択（①10秒動画券（複数使用可） / ② 写真＋30秒トーク（複数使用不可） / ③ 券5枚⇒集合写真/券10枚⇒私物サイン）",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-26",
-      "day_of_week": "火",
-      "id": "20270126-2",
-      "image_url": "https://pbs.twimg.com/media/HZbaaiyaUAAbdz4.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZbaaiyaUAAbdz4.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 4,
-          "source_id": "2132309614783774847",
-          "type": "x_post",
-          "url": "https://x.com/ribbon_clock/status/2132309614783774847?a=lNDlKkd8IKjvqiEDu0I\u0026s=46"
-        }
-      ],
-      "source_tweet_url": "https://x.com/ribbon_clock/status/2132309614783774847?a=lNDlKkd8IKjvqiEDu0I\u0026s=46",
-      "special_notes": "変更の可能性あり",
-      "ticket": {
-        "platform": "TicketDive",
-        "prices": [
-          {
-            "amount": 8500,
-            "price": "¥8,500",
-            "tier": "前方エリア"
-          },
-          {
-            "amount": 4500,
-            "price": "¥4,500",
-            "tier": "通常エリア"
-          },
-          {
-            "amount": 1000,
-            "price": "+¥1,000",
-            "tier": "当日券 各"
-          }
-        ],
-        "url": "https://ticketdive.com/event/KP_0126"
-      },
-      "title": "KAWAII PARTY CIRCUIT DX",
-      "venue": {
-        "canonical_id": "venue:shibuya-vident",
-        "map_query": "渋谷VIDENT",
-        "map_url": "https://maps.google.com/?q=渋谷VIDENT",
-        "name": "渋谷VIDENT"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-27",
-      "day_of_week": "水",
-      "id": "20270127-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116099208768806312",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116099208768806312"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-29",
-      "day_of_week": "金",
-      "id": "20270129-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3099386511473925879",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099386511473925879"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-30",
-      "day_of_week": "土",
-      "id": "20270130-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3099386231109868975",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099386231109868975"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-01-31",
-      "day_of_week": "日",
-      "id": "20270131-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3099386333568327580",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3099386333568327580"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-02-07",
-      "day_of_week": "日",
-      "id": "20270207-1",
-      "image_url": "https://pbs.twimg.com/media/HZ07jtkbsAAZAKW.jpg?name=large",
-      "images": [
-        {
-          "label": "告知画像",
-          "type": "flyer",
-          "url": "https://pbs.twimg.com/media/HZ07jtkbsAAZAKW.jpg?name=large"
-        }
-      ],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "12:00"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "information_score": 5,
-          "source_id": "2133927292682502272",
-          "type": "x_post",
-          "url": "https://x.com/Ribbon_Clock/status/2133927292682502272"
-        }
-      ],
-      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133927292682502272",
-      "special_notes": "1日券+1D / 通し券+2D",
-      "ticket": {
-        "platform": "チケットぴあ",
-        "prices": [
-          {
-            "amount": 5600,
-            "price": "¥5,600",
-            "tier": "1日券"
-          },
-          {
-            "amount": 10000,
-            "price": "¥10,000",
-            "tier": "通し券"
-          }
-        ],
-        "url": "https://t.pia.jp/pia/event/event.do?eventBundleCd=b2669489"
-      },
-      "title": "でらロックフェスティバル 2027",
-      "venue": {
-        "canonical_id": "venue:栄・新栄エリア15会場以上",
-        "map_query": "栄・新栄エリア15会場以上",
-        "map_url": "https://maps.google.com/?q=栄・新栄エリア15会場以上",
-        "name": "栄・新栄エリア15会場以上"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-02-11",
-      "day_of_week": "木",
-      "id": "20270211-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3116099714878692362",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3116099714878692362"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定@新宿",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
-    },
-    {
-      "admission_bonus": "",
-      "benefit": {
-        "booth": "",
-        "end_time": "",
-        "start_time": "--:--",
-        "type": "並行"
-      },
-      "date": "2027-02-20",
-      "day_of_week": "土",
-      "id": "20270220-1",
-      "image_url": "",
-      "images": [],
-      "live": {
-        "end_time": "",
-        "stage": null,
-        "start_time": "--:--"
-      },
-      "photo": null,
-      "session_name": "",
-      "source_refs": [
-        {
-          "source_id": "3072473656074067294",
-          "type": "timetree_event",
-          "url": "https://timetr.ee/p/ribbon_clock/3072473656074067294"
-        }
-      ],
-      "source_tweet_url": "",
-      "special_notes": "",
-      "ticket": {
-        "platform": "",
-        "prices": [],
-        "url": null
-      },
-      "title": "ライブ予定",
-      "venue": {
-        "canonical_id": "venue:未定",
-        "map_query": "未定",
-        "map_url": "https://maps.google.com/?q=未定",
-        "name": "未定"
-      }
+      ]
     }
   ],
-  "target_group": {
-    "name": "リボンクロック",
-    "short_name": "リボクロ",
-    "official_x": "https://x.com/Ribbon_Clock",
-    "official_tiktok": "https://www.tiktok.com/@ribbon_clock",
-    "canonical_id": "group:ribbon-clock"
-  },
-  "timezone": "Asia/Tokyo"
+  "schema_version": 1,
+  "generated_at": "2026-11-05T12:20:39.000Z",
+  "timezone": "Asia/Tokyo",
+  "group_id": "ribonclock"
 }

@@ -22,7 +22,7 @@
 ## 2. インフラ・セキュリティ・運用前提
 
 1. **本番正本は GCS (`gs://taite-board-data`)**:
-   - `sessions` の正本は GCS にあり、Git 側の `schedule.json` で丸ごと上書きしないこと。CAS（楽観的ロック）を徹底する（`AGENTS.md` セクション 15）。
+   - ライブ予定は `data/groups/<group>/schedule.json`、広告・バナーは独立した `data/groups/<group>/promotions.json`（`/api/admin/promotions` から管理画面 CRUD）を正本とし、Git 側の `schedule.json` で丸ごと上書きしないこと。CAS（楽観的ロック）を徹底する（`AGENTS.md` セクション 15、#291）。
 2. **本番 ArgoCD は `release` ブランチ追従**:
    - `main` へマージしただけでは本番 Pod に環境変数やマニフェスト変更が入らない場合がある。本番昇格時は `./scripts/promote.sh` で `main` -> `release` を通すこと。
 3. **Chrome 拡張の CSRF / Origin 境界**:

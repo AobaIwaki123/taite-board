@@ -2,8 +2,9 @@
  * Application Data Fetching and Local Cache Management
  */
 
-import { ScheduleData } from './types/schedule';
+import type { ScheduleData } from './types/schedule';
 import { resolveCurrentGroup, GroupConfig } from './config/group';
+import { extractPromotionsPayload, resolvePromotionsUrl } from './utils/promotions';
 
 export interface LoadScheduleResult {
   data: ScheduleData;
@@ -29,13 +30,30 @@ export async function loadScheduleData(customGroup?: GroupConfig): Promise<LoadS
   let isFallback = false;
 
   try {
-    // group.dataUrl を優先取得 (フォールバックとして group.fallbackDataUrl も試行)
-    let res = await fetch(`${group.dataUrl}?t=${Date.now()}`).catch(() => null);
+    const ts = Date.now();
+    // group.dataUrl と独立 promotions.json を並行取得 (promotions.json 不在時は schedule.json 内に後方互換フォールバック)
+    const [scheduleResInitial, promoRes] = await Promise.all([
+      fetch(`${group.dataUrl}?t=${ts}`).catch(() => null),
+      fetch(`${resolvePromotionsUrl(group)}?t=${ts}`).catch(() => null),
+    ]);
+
+    let res = scheduleResInitial;
     if (!res || !res.ok) {
-      res = await fetch(`${group.fallbackDataUrl}?t=${Date.now()}`).catch(() => null);
+      res = await fetch(`${group.fallbackDataUrl}?t=${ts}`).catch(() => null);
     }
     if (res && res.ok) {
       data = (await res.json()) as ScheduleData;
+      if (promoRes && promoRes.ok) {
+        try {
+          const promoJson = await promoRes.json();
+          const independentPromos = extractPromotionsPayload(promoJson);
+          if (independentPromos !== null) {
+            data.promotions = independentPromos;
+          }
+        } catch {
+          // Keep schedule.json promotions fallback if promotions.json is malformed
+        }
+      }
       try {
         localStorage.setItem(cacheKey, JSON.stringify(data));
       } catch {
