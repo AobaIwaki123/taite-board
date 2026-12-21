@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AobaIwaki123/taite-board/internal/candidate"
@@ -316,6 +317,11 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 		FetchErrors:    tlRes.FetchErrors,
 	}
 
+	imageFingerprinter := opts.ImageFingerprinter
+	if imageFingerprinter != nil {
+		imageFingerprinter = newRunMemoizedFingerprinter(imageFingerprinter)
+	}
+
 	scheduleDirty := false
 	var appliedUpserts []appliedUpsert
 	for _, post := range tlRes.Posts {
@@ -377,8 +383,8 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 			canAutoUpsert := opts.AutoUpsert && opts.Schedule != nil && len(schedBytes) > 0 && cand.Date != "" && (!needsAI || cand.IsPatch)
 			if canAutoUpsert {
 				updatedBytes, sessID, uErr := applyUpsertFromCandidate(schedBytes, cand, evPost)
-				if uErr == nil && opts.ImageFingerprinter != nil {
-					if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sessID, opts.ImageFingerprinter); dedupeErr == nil {
+				if uErr == nil && imageFingerprinter != nil {
+					if deduped, _, dedupeErr := schedule.VisualDedupeSessionByIDBytes(ctx, updatedBytes, sessID, imageFingerprinter); dedupeErr == nil {
 						updatedBytes = deduped
 					}
 				}
@@ -468,8 +474,8 @@ func (r *Runner) Run(ctx context.Context, opts RunOptions) (*RunReport, error) {
 						if uErr != nil {
 							return nil, uErr
 						}
-						if opts.ImageFingerprinter != nil {
-							if deduped, _, dErr := schedule.VisualDedupeSessionByIDBytes(ctx, next, sessID, opts.ImageFingerprinter); dErr == nil {
+						if imageFingerprinter != nil {
+							if deduped, _, dErr := schedule.VisualDedupeSessionByIDBytes(ctx, next, sessID, imageFingerprinter); dErr == nil {
 								next = deduped
 							}
 						}
@@ -639,4 +645,40 @@ func applyUpsertFromCandidate(schedBytes []byte, cand candidate.EventCandidate, 
 		PhotoDevice:      cand.PhotoDevice,
 		PhotoAvailable:   cand.PhotoAllowed,
 	})
+}
+
+type memoizedFingerprintEntry struct {
+	sig schedule.ImageSignature
+	err error
+}
+
+// runMemoizedFingerprinter prevents re-downloading and re-decoding the same image URL
+// across validation and CAS write passes inside a single Runner.Run invocation.
+type runMemoizedFingerprinter struct {
+	base  schedule.ImageFingerprinter
+	mu    sync.Mutex
+	cache map[string]memoizedFingerprintEntry
+}
+
+func newRunMemoizedFingerprinter(base schedule.ImageFingerprinter) *runMemoizedFingerprinter {
+	return &runMemoizedFingerprinter{
+		base:  base,
+		cache: make(map[string]memoizedFingerprintEntry),
+	}
+}
+
+func (m *runMemoizedFingerprinter) Fingerprint(ctx context.Context, rawURL string) (schedule.ImageSignature, error) {
+	key := strings.TrimSpace(rawURL)
+	m.mu.Lock()
+	if hit, ok := m.cache[key]; ok {
+		m.mu.Unlock()
+		return hit.sig, hit.err
+	}
+	m.mu.Unlock()
+
+	sig, err := m.base.Fingerprint(ctx, rawURL)
+	m.mu.Lock()
+	m.cache[key] = memoizedFingerprintEntry{sig: sig, err: err}
+	m.mu.Unlock()
+	return sig, err
 }

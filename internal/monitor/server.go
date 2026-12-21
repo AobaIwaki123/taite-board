@@ -31,6 +31,8 @@ type HandlerConfig struct {
 	CloudRunJob         string
 	CloudRunAPIBase     string
 	ScrapeStatePath     string
+	ScrapeQueuePath     string
+	WorkerContext       context.Context
 	DocsDir             string
 	TriggerReconcileJob func(ctx context.Context, group string, dryRun bool) (string, error)
 	ImageFingerprinter  schedule.ImageFingerprinter

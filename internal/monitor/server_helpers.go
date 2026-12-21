@@ -92,6 +92,25 @@ func scrapeStateStore(cfg HandlerConfig) scrape.StateStore {
 	return &scrape.FileStateStore{Path: path}
 }
 
+func scrapeQueueStore(cfg HandlerConfig) scrape.QueueStore {
+	if cfg.Store != nil && cfg.StateBucket != "" {
+		return &scrape.GCSQueueStore{
+			Store:  cfg.Store,
+			Bucket: cfg.StateBucket,
+			Object: scrape.DefaultGCSQueueObject,
+		}
+	}
+	path := strings.TrimSpace(cfg.ScrapeQueuePath)
+	if path == "" {
+		if _, err := os.Stat("/var/log/ribonclock"); err == nil {
+			path = "/var/log/ribonclock/scrape_queue.json"
+		} else {
+			path = "data/scrape_queue.json"
+		}
+	}
+	return &scrape.FileQueueStore{Path: path}
+}
+
 func defaultTriggerCloudRunJob(ctx context.Context, cfg HandlerConfig, group string, dryRun bool) (string, error) {
 	jobName := strings.TrimSpace(cfg.CloudRunJob)
 	client, ok := cfg.Store.(*gcs.Client)

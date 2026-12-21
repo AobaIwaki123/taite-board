@@ -1483,3 +1483,118 @@ func TestServer_SessionsListDeleteAndRemoveImage(t *testing.T) {
 		t.Fatalf("expected 404 after delete, got %d", del404.Code)
 	}
 }
+
+func TestServer_ScrapeQueueEnqueueDedupeAndWorkerDrain(t *testing.T) {
+	store := newMemoryObjectStore()
+	initialSched := `{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T00:00:00Z",
+  "timezone": "Asia/Tokyo",
+  "target_group": {"name": "リボンクロック"},
+  "sessions": [
+    {
+      "id": "20261219-1",
+      "date": "2026-12-19",
+      "title": "既存ライブ",
+      "venue": {"name": "渋谷RING"},
+      "live": {"start_time": "18:00"},
+      "benefit": {"type": "並行", "start_time": "19:00"},
+      "ticket": {"prices": []},
+      "source_tweet_url": "https://x.com/Ribbon_Clock/status/2133000000000000001"
+    }
+  ]
+}`
+	_ = store.PutObject(context.Background(), "taite-board-data", "data/groups/ribonclock/schedule.json", "", "", []byte(initialSched))
+
+	fetcher := &mockFetcher{
+		post: &raw.Post{
+			Source:    "x",
+			SourceID:  "2133000000000000002",
+			URL:       "https://x.com/Ribbon_Clock/status/2133000000000000002",
+			Author:    "リボンクロック",
+			Text:      "ライブ出演告知\n12/29(火) 渋谷RING\n『キューテスト公演』\n出演 18:30-18:55\n入場特典: 2S写メ券",
+			Images:    []string{"https://pbs.twimg.com/media/queue1.jpg?name=large"},
+			FetchedAt: time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	defer cancelWorker()
+
+	handler := NewHandlerWithConfig(NewCollector("test-v1"), fetcher, nil, HandlerConfig{
+		Store:         store,
+		DataBucket:    "taite-board-data",
+		StateBucket:   "taite-board-state",
+		WorkerContext: workerCtx,
+	})
+
+	// Enqueue 1 already-in-schedule URL, 1 brand-new URL, and 1 duplicate of the new URL with query params.
+	enqBody := `{
+		"group": "ribonclock",
+		"auto_upsert": true,
+		"urls": [
+			"https://x.com/Ribbon_Clock/status/2133000000000000001",
+			"https://x.com/Ribbon_Clock/status/2133000000000000002?s=20",
+			"https://twitter.com/ribbon_clock/status/2133000000000000002/photo/1"
+		]
+	}`
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/scrape/enqueue", strings.NewReader(enqBody)))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on /api/scrape/enqueue, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var enqResp struct {
+		EnqueuedCount         int `json:"enqueued_count"`
+		SkippedDuplicateCount int `json:"skipped_duplicate_count"`
+		SkippedKnownCount     int `json:"skipped_known_count"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &enqResp); err != nil {
+		t.Fatalf("decode enqueue response: %v", err)
+	}
+	if enqResp.EnqueuedCount != 1 || enqResp.SkippedDuplicateCount != 1 || enqResp.SkippedKnownCount != 1 {
+		t.Fatalf("unexpected enqueue dedupe counts: %+v", enqResp)
+	}
+
+	// Wait for the background worker to drain the single queued item.
+	deadline := time.Now().Add(5 * time.Second)
+	var doneCount int
+	for time.Now().Before(deadline) {
+		qRec := httptest.NewRecorder()
+		handler.ServeHTTP(qRec, httptest.NewRequest(http.MethodGet, "/api/scrape/queue?group=ribonclock", nil))
+		if qRec.Code != http.StatusOK {
+			t.Fatalf("GET /api/scrape/queue got %d: %s", qRec.Code, qRec.Body.String())
+		}
+		var snap struct {
+			Queued     int `json:"queued"`
+			Processing int `json:"processing"`
+			Done       int `json:"done"`
+			Failed     int `json:"failed"`
+		}
+		if err := json.Unmarshal(qRec.Body.Bytes(), &snap); err != nil {
+			t.Fatal(err)
+		}
+		if snap.Done == 1 && snap.Queued == 0 && snap.Processing == 0 {
+			doneCount = snap.Done
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if doneCount != 1 {
+		t.Fatalf("expected worker to complete queued item within deadline")
+	}
+
+	// Re-submitting the completed URL must be skipped immediately with 0 enqueued.
+	recDup := httptest.NewRecorder()
+	handler.ServeHTTP(recDup, httptest.NewRequest(http.MethodPost, "/api/scrape/enqueue", strings.NewReader(`{"group":"ribonclock","urls":["https://x.com/Ribbon_Clock/status/2133000000000000002"]}`)))
+	if recDup.Code != http.StatusAccepted {
+		t.Fatalf("expected 202 on duplicate enqueue, got %d", recDup.Code)
+	}
+	var dupResp struct {
+		EnqueuedCount         int `json:"enqueued_count"`
+		SkippedDuplicateCount int `json:"skipped_duplicate_count"`
+	}
+	_ = json.Unmarshal(recDup.Body.Bytes(), &dupResp)
+	if dupResp.EnqueuedCount != 0 || dupResp.SkippedDuplicateCount != 1 {
+		t.Fatalf("expected completed item to be skipped as duplicate, got %+v", dupResp)
+	}
+}

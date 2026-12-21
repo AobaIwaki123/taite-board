@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -346,5 +347,205 @@ func registerOpsRoutes(mux *http.ServeMux, collector *Collector, fetcher PostFet
 
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_ = json.NewEncoder(w).Encode(report)
+	})
+
+	qStore := scrapeQueueStore(cfg)
+	queueWorker := scrape.NewQueueWorker(scrape.QueueWorkerConfig{
+		Store:    qStore,
+		HeavySem: heavySem,
+		ProcessItem: func(ctx context.Context, item scrape.QueueItem) (string, string, error) {
+			runner, err := scrape.NewRunner("")
+			if err != nil {
+				return "", "", err
+			}
+			var aiClient scrape.AIParserClient
+			if parserURL := strings.TrimSpace(os.Getenv("AI_PARSER_URL")); parserURL != "" {
+				aiClient = &scrape.HTTPAIParserClient{
+					BaseURL: parserURL,
+					Token:   strings.TrimSpace(os.Getenv("AI_PARSER_TOKEN")),
+				}
+			}
+			report, err := runner.Run(ctx, scrape.RunOptions{
+				Group:              item.Group,
+				IgnoreCheckpoint:   true,
+				MaxAgeHours:        -1,
+				AutoUpsert:         item.AutoUpsert,
+				DryRun:             false,
+				RegistryStore:      cfg.Store,
+				RegistryBucket:     cfg.DataBucket,
+				Source:             &scrape.URLListSource{URLs: []string{item.URL}, Fetcher: fetcher, Timeout: 15 * time.Second, Workers: 1},
+				State:              scrapeStateStore(cfg),
+				Schedule:           &monitorScheduleAccessor{cfg: cfg, locker: locker},
+				AIParser:           aiClient,
+				ImageFingerprinter: cfg.ImageFingerprinter,
+			})
+			if err != nil {
+				return "", "", err
+			}
+			if len(report.FetchErrors) > 0 {
+				for _, fetchErr := range report.FetchErrors {
+					return "", "", fmt.Errorf("fetch failed: %s", fetchErr)
+				}
+			}
+			outcome := "skipped"
+			sessionID := ""
+			for _, o := range report.Outcomes {
+				if o.Status == "auto_upserted" {
+					outcome = o.Status
+					if sessionID == "" {
+						sessionID = o.SessionID
+					}
+					break
+				}
+				if outcome == "skipped" && o.Status != "" {
+					outcome = o.Status
+					sessionID = o.SessionID
+				}
+			}
+			return outcome, sessionID, nil
+		},
+	})
+	if cfg.WorkerContext != nil {
+		go queueWorker.Run(cfg.WorkerContext)
+	}
+
+	mux.HandleFunc("/api/scrape/enqueue", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Group      string   `json:"group"`
+			URLs       []string `json:"urls"`
+			AutoUpsert *bool    `json:"auto_upsert"`
+			Force      bool     `json:"force"`
+		}
+		if !decodeJSONBody(w, r, &req, false) {
+			return
+		}
+		if len(req.URLs) == 0 {
+			writeJSONError(w, http.StatusBadRequest, "urls is required")
+			return
+		}
+		if len(req.URLs) > 200 {
+			writeJSONError(w, http.StatusBadRequest, "too many urls in single request (max 200)")
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+
+		group := normalizeGroupName(req.Group)
+		autoUpsert := true
+		if req.AutoUpsert != nil {
+			autoUpsert = *req.AutoUpsert
+		}
+
+		knownIDs := make(map[string]bool)
+		if !req.Force {
+			if stDoc, err := scrapeStateStore(cfg).Load(ctx); err == nil && stDoc != nil {
+				if cp := stDoc.Checkpoints[group]; cp != nil {
+					for _, id := range cp.ProcessedIDs {
+						knownIDs[id] = true
+					}
+				}
+			}
+			if schedBytes, _, err := readGroupSchedule(ctx, cfg, group); err == nil && len(schedBytes) > 0 {
+				for k, v := range scrape.LoadKnownKeysFromScheduleBytes(schedBytes) {
+					if v {
+						knownIDs[k] = true
+					}
+				}
+			}
+		}
+
+		res, err := scrape.EnqueueURLs(ctx, qStore, scrape.EnqueueOptions{
+			Group:      group,
+			URLs:       req.URLs,
+			AutoUpsert: autoUpsert,
+			Force:      req.Force,
+			KnownIDs:   knownIDs,
+		})
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if res.EnqueuedCount > 0 {
+			queueWorker.Notify()
+		}
+
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(res)
+	})
+
+	mux.HandleFunc("/api/scrape/queue", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+
+		switch r.Method {
+		case http.MethodGet:
+			doc, err := qStore.Load(ctx)
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			groupFilter := strings.TrimSpace(r.URL.Query().Get("group"))
+			limit := 30
+			if rawLimit := strings.TrimSpace(r.URL.Query().Get("limit")); rawLimit != "" {
+				if parsed, pErr := strconv.Atoi(rawLimit); pErr == nil && parsed > 0 {
+					if parsed > 200 {
+						parsed = 200
+					}
+					limit = parsed
+				}
+			}
+			snap := scrape.BuildQueueSnapshot(doc, groupFilter, limit)
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+			_ = json.NewEncoder(w).Encode(snap)
+		case http.MethodDelete:
+			targetKey := strings.TrimSpace(r.URL.Query().Get("key"))
+			targetStatus := strings.TrimSpace(strings.ToLower(r.URL.Query().Get("status")))
+			if targetKey == "" && targetStatus == "" {
+				writeJSONError(w, http.StatusBadRequest, "key or status query parameter is required")
+				return
+			}
+			removed := 0
+			err := scrape.UpdateQueue(ctx, qStore, func(doc *scrape.QueueDoc) (bool, error) {
+				removed = 0
+				kept := make([]scrape.QueueItem, 0, len(doc.Items))
+				for _, item := range doc.Items {
+					if item.Status == scrape.QueueStatusProcessing {
+						kept = append(kept, item)
+						continue
+					}
+					matchKey := targetKey != "" && item.Key == targetKey
+					matchStatus := targetStatus != "" && string(item.Status) == targetStatus
+					if matchKey || matchStatus {
+						removed++
+						continue
+					}
+					kept = append(kept, item)
+				}
+				if removed == 0 {
+					return false, nil
+				}
+				doc.Items = kept
+				return true, nil
+			})
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status":  "ok",
+				"removed": removed,
+			})
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
 	})
 }
