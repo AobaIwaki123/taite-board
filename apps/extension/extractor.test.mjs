@@ -93,6 +93,27 @@ test('extractOwnStatusURLsFromLinks keeps only timestamped own posts and exclude
   ]);
 });
 
+test('extractOwnStatusURLsFromLinks falls back to own status links when <time> anchors are absent (e.g. /media grid)', () => {
+  const mediaGridLinks = [
+    { href: '/Ribbon_Clock/status/2133879965443608727/photo/1', hasTimeChild: false },
+    { href: '/Ribbon_Clock/status/2133879965443608727/analytics', hasTimeChild: false },
+    { href: '/marquee_matsuri/status/2128685976390365267/photo/1', hasTimeChild: false },
+    { href: '/ribbon_clock/status/2133849766031495498/video/1', hasTimeChild: false },
+  ];
+
+  const out = extractOwnStatusURLsFromLinks(mediaGridLinks, 'Ribbon_Clock');
+  assert.deepEqual(out, [
+    {
+      url: 'https://x.com/Ribbon_Clock/status/2133879965443608727',
+      statusId: '2133879965443608727',
+    },
+    {
+      url: 'https://x.com/Ribbon_Clock/status/2133849766031495498',
+      statusId: '2133849766031495498',
+    },
+  ]);
+});
+
 test('isValidCanonicalStatusURL enforces strict canonical URL shape', () => {
   assert.equal(isValidCanonicalStatusURL('https://x.com/Ribbon_Clock/status/2133879965443608727'), true);
   assert.equal(isValidCanonicalStatusURL('https://x.com/Ribbon_Clock/status/2133879965443608727?s=20'), false);

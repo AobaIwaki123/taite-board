@@ -77,28 +77,44 @@
     return typeof rawUrl === 'string' && STRICT_STATUS_URL_RE.test(rawUrl);
   }
 
+  const IGNORED_STATUS_SUBPATH_RE = /\/status\/\d+\/(?:analytics|quotes|retweets|likes|hidden)(?:\/|$)/i;
+
   /**
    * Extracts own-post status URLs from an array of anchor-like objects ({ href, hasTimeChild }).
-   * Only anchors wrapping a <time> element (tweet timestamp) whose account matches targetAccount are accepted.
+   * Prefers anchors wrapping a <time> element (standard timeline cards) whose account matches targetAccount.
+   * When no <time> anchors are present (e.g. X /media grid or changed DOM), falls back to matching
+   * own-account status links (excluding analytics/engagement subpaths).
    */
   function extractOwnStatusURLsFromLinks(links, targetAccount) {
     if (!Array.isArray(links)) {
       return [];
     }
-    const seen = new Set();
-    const out = [];
-    for (const link of links) {
-      if (!link || !link.hasTimeChild) {
-        continue;
+    const collect = (requireTime) => {
+      const seen = new Set();
+      const out = [];
+      for (const link of links) {
+        if (!link) continue;
+        if (requireTime && !link.hasTimeChild) {
+          continue;
+        }
+        if (!requireTime && typeof link.href === 'string' && IGNORED_STATUS_SUBPATH_RE.test(link.href)) {
+          continue;
+        }
+        const norm = normalizeOwnStatusURL(link.href, targetAccount);
+        if (!norm || seen.has(norm.statusId)) {
+          continue;
+        }
+        seen.add(norm.statusId);
+        out.push(norm);
       }
-      const norm = normalizeOwnStatusURL(link.href, targetAccount);
-      if (!norm || seen.has(norm.statusId)) {
-        continue;
-      }
-      seen.add(norm.statusId);
-      out.push(norm);
+      return out;
+    };
+
+    const strict = collect(true);
+    if (strict.length > 0) {
+      return strict;
     }
-    return out;
+    return collect(false);
   }
 
   /**

@@ -241,6 +241,13 @@ async function handleSubmitURLsSerialized(message) {
   if (!localAuth[STORAGE_KEYS.REFRESH_TOKEN]) {
     await chrome.action.setBadgeText({ text: '!' });
     await chrome.action.setBadgeBackgroundColor({ color: '#d97706' });
+    await appendHistory({
+      at: new Date().toISOString(),
+      groupId: targetGroup.groupId,
+      sent: 0,
+      error: '未ログインのため送信できませんでした',
+      ok: false,
+    });
     return { ok: false, error: 'Not logged in' };
   }
 

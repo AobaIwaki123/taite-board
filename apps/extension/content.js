@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const CONTENT_VERSION = 3;
+  const CONTENT_VERSION = 4;
   if (globalThis.__taiteContentVersion === CONTENT_VERSION) {
     return;
   }
@@ -28,7 +28,11 @@
   }
 
   function collectCandidateLinksFromDOM() {
-    const anchors = document.querySelectorAll('article a[href*="/status/"]');
+    const scope =
+      document.querySelector('[data-testid="primaryColumn"]') ||
+      document.querySelector('main') ||
+      document;
+    const anchors = scope.querySelectorAll('a[href*="/status/"]');
     const links = [];
     for (const a of anchors) {
       const href = a.getAttribute('href') || '';
@@ -50,7 +54,7 @@
     const links = collectCandidateLinksFromDOM();
     const entries = extractor.extractOwnStatusURLsFromLinks(links, target.xAccount);
     if (entries.length === 0) {
-      return { matched: true, groupId: target.groupId, count: 0 };
+      return { matched: true, groupId: target.groupId, count: 0, domAnchors: links.length };
     }
 
     chrome.runtime.sendMessage({
