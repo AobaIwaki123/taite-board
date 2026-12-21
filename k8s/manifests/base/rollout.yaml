@@ -59,6 +59,8 @@ spec:
           image: ghcr.io/aobaiwaki123/taite-board-monitor:sha-b64d705
           imagePullPolicy: IfNotPresent
           env:
+            - name: GOMEMLIMIT
+              value: "300MiB"
             - name: ALLOWED_EXTENSION_ORIGINS
               value: "chrome-extension://baklmbefdbjmjnilomgehofcdnjbpmck"
             - name: AI_PARSER_URL
@@ -118,11 +120,11 @@ spec:
             periodSeconds: 15
           resources:
             requests:
-              cpu: 10m
-              memory: 16Mi
-            limits:
-              cpu: 100m
+              cpu: 20m
               memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
           securityContext:
             allowPrivilegeEscalation: false
           volumeMounts:
