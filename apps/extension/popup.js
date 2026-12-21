@@ -124,28 +124,48 @@ function runAutoScrollInPage(targetGroupId, targetAccount, totalSteps) {
   const cleanTarget = String(targetAccount || '').replace(/^@/, '').trim();
   const targetLower = cleanTarget.toLowerCase();
   const statusRe = /^\/([A-Za-z0-9_]+)\/status\/(\d+)(?:\/.*)?$/;
+  const ignoredSubpathRe = /\/status\/\d+\/(?:analytics|quotes|retweets|likes|hidden)(?:\/|$)/i;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const collected = new Map();
 
   const harvest = () => {
-    const anchors = document.querySelectorAll('article a[href*="/status/"]');
-    for (const a of anchors) {
-      if (!a.querySelector('time')) continue;
-      const href = a.getAttribute('href') || '';
-      let pathname = '';
-      try {
-        const u = new URL(href, 'https://x.com');
-        if (u.hostname !== 'x.com' && u.hostname !== 'www.x.com' && u.hostname !== 'twitter.com') continue;
-        pathname = u.pathname;
-      } catch {
-        continue;
+    const scope =
+      document.querySelector('[data-testid="primaryColumn"]') ||
+      document.querySelector('main') ||
+      document;
+    const anchors = Array.from(scope.querySelectorAll('a[href*="/status/"]'));
+    const addFromAnchors = (requireTime) => {
+      let added = 0;
+      for (const a of anchors) {
+        if (requireTime && !a.querySelector('time')) continue;
+        const href = a.getAttribute('href') || '';
+        if (!requireTime && ignoredSubpathRe.test(href)) continue;
+        let pathname = '';
+        try {
+          const u = new URL(href, 'https://x.com');
+          if (u.hostname !== 'x.com' && u.hostname !== 'www.x.com' && u.hostname !== 'twitter.com') continue;
+          pathname = u.pathname;
+        } catch {
+          continue;
+        }
+        const m = statusRe.exec(pathname);
+        if (!m || m[1].toLowerCase() !== targetLower) continue;
+        const statusId = m[2];
+        if (!collected.has(statusId)) {
+          collected.set(statusId, `https://x.com/${cleanTarget}/status/${statusId}`);
+          added++;
+        }
       }
-      const m = statusRe.exec(pathname);
-      if (!m || m[1].toLowerCase() !== targetLower) continue;
-      const statusId = m[2];
-      if (!collected.has(statusId)) {
-        collected.set(statusId, `https://x.com/${cleanTarget}/status/${statusId}`);
+      return added;
+    };
+    const hasAnyTimeAnchor = anchors.some((a) => a.querySelector('time') !== null);
+    if (hasAnyTimeAnchor) {
+      const strictAdded = addFromAnchors(true);
+      if (strictAdded === 0 && collected.size === 0) {
+        addFromAnchors(false);
       }
+    } else {
+      addFromAnchors(false);
     }
   };
 
@@ -253,7 +273,11 @@ el.scanTabBtn.addEventListener('click', async () => {
     showStatus('登録済みグループの X プロフィールページではありません', true);
     return;
   }
-  showStatus(`${res.groupId}: ${res.count} 件を検出・送信しました`, false);
+  if (res.count === 0) {
+    showStatus(`${res.groupId}: 0 件を検出（DOM 内リンク: ${res.domAnchors ?? 0} 件。X ページを読み込み後・スクロール後に再試行してください）`, true);
+  } else {
+    showStatus(`${res.groupId}: ${res.count} 件を検出・送信しました`, false);
+  }
   setTimeout(refreshUI, 1200);
 });
 
