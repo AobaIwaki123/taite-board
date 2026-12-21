@@ -1,10 +1,18 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestBuildMonitorHandlerConfig_IncludesImageFingerprinter(t *testing.T) {
-	cfg := buildMonitorHandlerConfig(nil, "data-bkt", "state-bkt", "")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cfg := buildMonitorHandlerConfig(ctx, nil, "data-bkt", "state-bkt", "")
 	if cfg.ImageFingerprinter == nil {
 		t.Fatal("expected buildMonitorHandlerConfig to wire ImageFingerprinter so promote/patch/scrape deduplicate images in production")
+	}
+	if cfg.WorkerContext == nil {
+		t.Fatal("expected buildMonitorHandlerConfig to wire WorkerContext so scrape queue worker runs in production")
 	}
 }

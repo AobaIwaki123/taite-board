@@ -79,7 +79,7 @@ func main() {
 	webhookURL := strings.TrimSpace(os.Getenv("DISCORD_WEBHOOK_URL"))
 	collector.SetDiscordNotifyEnabled(webhookURL != "")
 
-	handler := monitor.NewHandlerWithConfig(collector, nil, nil, buildMonitorHandlerConfig(gcsStore, dataBucket, stateBucket, webhookURL))
+	handler := monitor.NewHandlerWithConfig(collector, nil, nil, buildMonitorHandlerConfig(ctx, gcsStore, dataBucket, stateBucket, webhookURL))
 
 	// Metrics Server (port 9090, separate port for internal Prometheus scraping)
 	metricsMux := http.NewServeMux()
@@ -142,7 +142,7 @@ func main() {
 	slog.Info("Monitor cleanly stopped")
 }
 
-func buildMonitorHandlerConfig(store gcs.ObjectStore, dataBucket, stateBucket, webhookURL string) monitor.HandlerConfig {
+func buildMonitorHandlerConfig(workerCtx context.Context, store gcs.ObjectStore, dataBucket, stateBucket, webhookURL string) monitor.HandlerConfig {
 	return monitor.HandlerConfig{
 		Store:              store,
 		DataBucket:         dataBucket,
@@ -150,6 +150,7 @@ func buildMonitorHandlerConfig(store gcs.ObjectStore, dataBucket, stateBucket, w
 		WebhookURL:         webhookURL,
 		CloudRunJob:        strings.TrimSpace(os.Getenv("CLOUD_RUN_RECONCILE_JOB")),
 		CloudRunAPIBase:    strings.TrimSpace(os.Getenv("CLOUD_RUN_API_BASE")),
+		WorkerContext:      workerCtx,
 		ImageFingerprinter: schedule.NewHTTPImageFingerprinter(8 * time.Second),
 	}
 }

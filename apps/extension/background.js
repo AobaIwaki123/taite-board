@@ -6,7 +6,7 @@ const API_BASE = 'https://ribonclock.iorin.net';
 const GROUPS_CACHE_TTL_MS = 60 * 60 * 1000;
 const MAX_SENT_IDS_PER_GROUP = 200;
 const MAX_HISTORY_ITEMS = 20;
-const SUBMIT_CHUNK_SIZE = 10;
+const SUBMIT_CHUNK_SIZE = 100;
 
 // Serialize concurrent SUBMIT_URLS calls within an active worker lifetime to prevent GCS CAS 422 races.
 let submitChain = Promise.resolve();
@@ -176,6 +176,30 @@ async function authenticatedPost(path, payload) {
   return body;
 }
 
+async function authenticatedGet(path) {
+  let token = await getValidIdToken();
+  const doGet = (bearer) =>
+    fetch(`${API_BASE}${path}`, {
+      method: 'GET',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+      },
+    });
+
+  let resp = await doGet(token);
+  if (resp.status === 401) {
+    token = await refreshIdToken();
+    resp = await doGet(token);
+  }
+  const body = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(body.error || `API error (HTTP ${resp.status})`);
+  }
+  return body;
+}
+
 async function appendHistory(entry) {
   const data = await chrome.storage.local.get(STORAGE_KEYS.HISTORY);
   const list = Array.isArray(data[STORAGE_KEYS.HISTORY]) ? data[STORAGE_KEYS.HISTORY] : [];
@@ -252,49 +276,56 @@ async function handleSubmitURLsSerialized(message) {
   }
 
   const chunks = extractor.chunkArray(toSend, SUBMIT_CHUNK_SIZE);
-  let totalUpserted = 0;
-  let totalStaged = 0;
-  let totalSkipped = 0;
+  let totalEnqueued = 0;
+  let totalSkippedDuplicate = 0;
+  let totalSkippedKnown = 0;
+  let lastQueueDepth = 0;
   let sentCount = 0;
 
   try {
     for (const chunk of chunks) {
-      const report = await authenticatedPost('/api/admin/scrape/run', {
+      const report = await authenticatedPost('/api/admin/scrape/enqueue', {
         group: targetGroup.groupId,
         urls: chunk.map((e) => e.url),
         auto_upsert: Boolean(settings.autoUpsert),
-        ignore_checkpoint: true,
       });
       sentCount += chunk.length;
-      totalUpserted += Number(report.auto_upserted_count || 0);
-      totalStaged += Number(report.staged_count || 0);
-      totalSkipped += Number(report.skipped_count || 0);
+      totalEnqueued += Number(report.enqueued_count || 0);
+      totalSkippedDuplicate += Number(report.skipped_duplicate_count || 0);
+      totalSkippedKnown += Number(report.skipped_known_count || 0);
+      lastQueueDepth = Number(report.queue_depth || 0);
     }
 
     sentMap[targetGroup.groupId] = nextSentIds;
     await chrome.storage.local.set({ [STORAGE_KEYS.SENT_IDS]: sentMap });
 
-    if (totalUpserted > 0 || totalStaged > 0) {
-      await chrome.action.setBadgeText({ text: `+${totalUpserted + totalStaged}` });
+    if (totalEnqueued > 0) {
+      await chrome.action.setBadgeText({ text: `+${totalEnqueued}` });
       await chrome.action.setBadgeBackgroundColor({ color: '#059669' });
+    } else {
+      await chrome.action.setBadgeText({ text: '' });
     }
 
     await appendHistory({
       at: new Date().toISOString(),
+      mode: 'queue',
       groupId: targetGroup.groupId,
       sent: sentCount,
-      upserted: totalUpserted,
-      staged: totalStaged,
-      skipped: totalSkipped,
+      enqueued: totalEnqueued,
+      skippedDuplicate: totalSkippedDuplicate,
+      skippedKnown: totalSkippedKnown,
+      queueDepth: lastQueueDepth,
       ok: true,
     });
 
     return {
       ok: true,
+      mode: 'queue',
       submitted: sentCount,
-      upserted: totalUpserted,
-      staged: totalStaged,
-      skipped: totalSkipped,
+      enqueued: totalEnqueued,
+      skippedDuplicate: totalSkippedDuplicate,
+      skippedKnown: totalSkippedKnown,
+      queueDepth: lastQueueDepth,
     };
   } catch (err) {
     await chrome.action.setBadgeText({ text: 'ERR' });
@@ -316,13 +347,19 @@ async function getPopupState() {
     getSettings(),
     fetchGroupsRegistry(false).catch(() => []),
   ]);
+  const loggedIn = Boolean(localData[STORAGE_KEYS.REFRESH_TOKEN]);
+  let queueStatus = null;
+  if (loggedIn) {
+    queueStatus = await authenticatedGet('/api/admin/scrape/queue?limit=5').catch(() => null);
+  }
   return {
     ok: true,
     extensionOrigin: `chrome-extension://${chrome.runtime.id}`,
-    loggedIn: Boolean(localData[STORAGE_KEYS.REFRESH_TOKEN]),
+    loggedIn,
     userId: localData[STORAGE_KEYS.USER_ID] || '',
     settings,
     groups,
+    queueStatus,
     history: Array.isArray(localData[STORAGE_KEYS.HISTORY]) ? localData[STORAGE_KEYS.HISTORY] : [],
   };
 }

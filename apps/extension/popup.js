@@ -14,6 +14,7 @@ const el = {
   autoScrollBtn: document.getElementById('auto-scroll-btn'),
   scanTabBtn: document.getElementById('scan-tab-btn'),
   openAllBtn: document.getElementById('open-all-btn'),
+  queueStatus: document.getElementById('queue-status'),
   statusMsg: document.getElementById('status-msg'),
   historyList: document.getElementById('history-list'),
   extOrigin: document.getElementById('ext-origin'),
@@ -39,7 +40,12 @@ function renderHistory(items) {
     const li = document.createElement('li');
     const timeLabel = item.at ? new Date(item.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
     if (item.ok) {
-      li.textContent = `${timeLabel} [${item.groupId}] 送信${item.sent} / 反映${item.upserted} / 保留${item.staged} / 除外${item.skipped}`;
+      if (item.mode === 'queue') {
+        const skippedTotal = Number(item.skippedDuplicate || 0) + Number(item.skippedKnown || 0);
+        li.textContent = `${timeLabel} [${item.groupId}] 新規受付${item.enqueued} / 既知スキップ${skippedTotal} (待機${item.queueDepth})`;
+      } else {
+        li.textContent = `${timeLabel} [${item.groupId}] 送信${item.sent} / 反映${item.upserted} / 保留${item.staged} / 除外${item.skipped}`;
+      }
     } else {
       li.textContent = `${timeLabel} [${item.groupId}] エラー: ${item.error || 'unknown'}`;
     }
@@ -66,6 +72,14 @@ async function refreshUI() {
     el.authBadge.textContent = 'ログイン済み';
     el.authBadge.className = 'badge badge-ok';
     el.loggedInUser.textContent = `管理者: ${state.userId}`;
+    if (el.queueStatus) {
+      if (state.queueStatus && typeof state.queueStatus.queued === 'number') {
+        const q = state.queueStatus;
+        el.queueStatus.textContent = `サーバキュー: 処理中 ${q.processing || 0} / 待機 ${q.queued || 0} / 完了 ${q.done || 0} / 失敗 ${q.failed || 0}`;
+      } else {
+        el.queueStatus.textContent = '';
+      }
+    }
     el.loginSection.classList.add('hidden');
     el.mainSection.classList.remove('hidden');
   } else {
